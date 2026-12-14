@@ -229,6 +229,17 @@ h1, h2, p { margin: 0; }
   list-style: none;
 }
 .x-post-list > li { width: 100%; max-width: 550px; min-width: 0; }
+.x-post-list[data-masonry] {
+  position: relative;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  min-height: var(--x-list-height, 0);
+}
+.x-post-list[data-masonry] > li {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--x-column-width);
+  translate: var(--x-card-left, 0) var(--x-card-top, 0);
+}
 .x-post-widget { overflow-wrap: anywhere; }
 .x-post-widget iframe { max-width: 100%; }
 .x-post-fallback {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Topic } from "../lib/briefing";
 import { choose, type Locale } from "../lib/locale";
 import { XPostEmbed } from "./x-post-embed";
@@ -19,8 +19,13 @@ function metricValue(post: Topic, metric: Metric): number | null {
   return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
 }
 
+function pixels(value: string): number {
+  return Number.parseFloat(value) || 0;
+}
+
 export function XFeed({ locale, posts }: { locale: Locale; posts: readonly Topic[] }) {
   const [sort, setSort] = useState<Sort>("viewCount");
+  const listRef = useRef<HTMLOListElement>(null);
   const orderedPosts = useMemo(() => {
     return posts.map((post) => {
       const publishedAt = Date.parse(post.publishedAt);
@@ -36,6 +41,58 @@ export function XFeed({ locale, posts }: { locale: Locale; posts: readonly Topic
     );
   }, [posts, sort]);
   const missing = sort !== "latest" && orderedPosts.some(({ score }) => score === null);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || !list.children.length || typeof ResizeObserver === "undefined") return;
+    const cards = Array.from(list.querySelectorAll<HTMLLIElement>(":scope > li"));
+    let frame = 0;
+    let listWidth = 0;
+
+    function layout() {
+      if (!list || !list.clientWidth) return;
+      listWidth = list.clientWidth;
+      list.dataset.masonry = "";
+
+      const style = getComputedStyle(list);
+      const tracks = style.gridTemplateColumns.match(/[\d.]+px/g) ?? ["0px"];
+      const columns = Math.min(cards.length, tracks.length);
+      const left = pixels(style.paddingLeft);
+      const top = pixels(style.paddingTop);
+      const gap = pixels(style.columnGap);
+      const contentWidth = listWidth - left - pixels(style.paddingRight);
+      const columnWidth = (contentWidth - (columns - 1) * gap) / columns;
+      list.style.setProperty("--x-column-width", `${columnWidth}px`);
+
+      const measurements = cards.map((card) => card.getBoundingClientRect());
+      const nextTop = Array<number>(columns).fill(top);
+      cards.forEach((card, index) => {
+        const column = nextTop.indexOf(Math.min(...nextTop));
+        const { width, height } = measurements[index];
+        const x = left + column * (columnWidth + gap) + (columnWidth - width) / 2;
+        card.style.setProperty("--x-card-left", `${x}px`);
+        card.style.setProperty("--x-card-top", `${nextTop[column]}px`);
+        nextTop[column] += height + gap;
+      });
+      list.style.setProperty("--x-list-height", `${Math.max(...nextTop) - gap + pixels(style.paddingBottom) + pixels(style.borderTopWidth)}px`);
+    }
+
+    layout();
+    const observer = new ResizeObserver((entries) => {
+      if (!frame && entries.some(({ target }) => target !== list || list.clientWidth !== listWidth)) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          layout();
+        });
+      }
+    });
+    observer.observe(list);
+    cards.forEach((card) => observer.observe(card));
+    return () => {
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [orderedPosts]);
 
   return (
     <>
@@ -53,7 +110,7 @@ export function XFeed({ locale, posts }: { locale: Locale; posts: readonly Topic
           {choose(locale, "缺少所选指标的帖子排在末尾。", "Posts without this metric appear last.")}
         </p>
       )}
-      <ol className="x-post-list" aria-label={choose(locale, "X 帖子", "X posts")}>
+      <ol ref={listRef} className="x-post-list" aria-label={choose(locale, "X 帖子", "X posts")}>
         {orderedPosts.map(({ post }) => (
           <li key={post.id}>
             <XPostEmbed topic={post} locale={locale} />
