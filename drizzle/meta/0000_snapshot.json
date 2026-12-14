@@ -1,0 +1,202 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "0803024f-a7b2-4735-ab66-dc9c13b1b64d",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "grok_x_published_posts": {
+      "name": "grok_x_published_posts",
+      "columns": {
+        "post_id": {
+          "name": "post_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "report_day": {
+          "name": "report_day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "report_digest": {
+          "name": "report_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "grok_x_published_feed": {
+          "name": "grok_x_published_feed",
+          "columns": [
+            "published_at",
+            "post_id"
+          ],
+          "isUnique": false
+        },
+        "grok_x_published_approval": {
+          "name": "grok_x_published_approval",
+          "columns": [
+            "approved_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "grok_x_published_posts_report_day_report_digest_grok_x_reviews_day_digest_fk": {
+          "name": "grok_x_published_posts_report_day_report_digest_grok_x_reviews_day_digest_fk",
+          "tableFrom": "grok_x_published_posts",
+          "tableTo": "grok_x_reviews",
+          "columnsFrom": [
+            "report_day",
+            "report_digest"
+          ],
+          "columnsTo": [
+            "day",
+            "digest"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "grok_x_published_payload_json": {
+          "name": "grok_x_published_payload_json",
+          "value": "json_valid(\"grok_x_published_posts\".\"payload\")"
+        }
+      }
+    },
+    "grok_x_reviews": {
+      "name": "grok_x_reviews",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "decision_id": {
+          "name": "decision_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reviewer_id": {
+          "name": "reviewer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "received_count": {
+          "name": "received_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "approved_count": {
+          "name": "approved_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "selected_post_ids": {
+          "name": "selected_post_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "grok_x_reviews_decision_id_unique": {
+          "name": "grok_x_reviews_decision_id_unique",
+          "columns": [
+            "decision_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "grok_x_reviews_day_digest_pk": {
+          "columns": [
+            "day",
+            "digest"
+          ],
+          "name": "grok_x_reviews_day_digest_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "grok_x_review_received_count": {
+          "name": "grok_x_review_received_count",
+          "value": "\"grok_x_reviews\".\"received_count\" >= 0"
+        },
+        "grok_x_review_approved_count": {
+          "name": "grok_x_review_approved_count",
+          "value": "\"grok_x_reviews\".\"approved_count\" BETWEEN 0 AND \"grok_x_reviews\".\"received_count\""
+        },
+        "grok_x_review_selected_ids_json": {
+          "name": "grok_x_review_selected_ids_json",
+          "value": "json_valid(\"grok_x_reviews\".\"selected_post_ids\")"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}
