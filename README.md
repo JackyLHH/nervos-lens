@@ -19,9 +19,17 @@ The Chinese and English editions are at `/zh` and `/en`. Switching languages kee
 
 ## Data and deployment · 数据与部署
 
-The preview reads public topic metadata from the Nervos Talk forum. Daily Briefing groups recently fetched topics by publication date in Asia/Shanghai. X intake and review, Reddit, Telegram, persistent briefing history, and alert delivery are pending migration or connection.
+Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing groups recently fetched topics by publication date in Asia/Shanghai. The X feed receives published posts from the scheduled Grok collector. Reddit, Telegram, persistent briefing history, and alert delivery are pending connection.
 
-预览读取 Nervos Talk 公开主题元数据。日报页以北京时间按发帖日期展示近期收录。X 接收与审核、Reddit、Telegram、日报持久归档及告警送达仍待迁移或接入。
+网站读取 Nervos Talk 公开主题元数据。日报页以北京时间按发帖日期展示近期收录。X 分区展示 Grok 定时采集并发布的帖子。Reddit、Telegram、日报持久归档和告警送达仍待接入。
+
+The Grok collection windows use Beijing time and exclude the ending timestamp. The 08:00 run covers the previous day at 20:00 through 08:00. The 20:00 run covers 08:00 through 20:00 on the same day.
+
+Grok 采集窗口使用北京时间，起点包含，终点不包含。08:00 一批覆盖前一天 20:00 至当天 08:00，20:00 一批覆盖当天 08:00 至 20:00。
+
+In production, configure the connected private Vercel Blob store and the dedicated `NERVOS_X_EXPORT_SECRET` for the snapshot receiver. The sender uses the same dedicated key and transmits only posts selected for public display.
+
+生产环境需要私有 Vercel Blob 存储和专用的 `NERVOS_X_EXPORT_SECRET`。发送端使用同一专用密钥，仅发送供公开展示的帖子。
 
 Use the Next.js framework preset and the repository root on Vercel. Link the GitHub repository and select `main` as the Production Branch. Review changes in a PR preview, then merge to `main` for production deployment. The project owner controls preview access in Vercel.
 
