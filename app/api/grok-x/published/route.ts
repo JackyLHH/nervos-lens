@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import type { Topic } from "../../../../lib/briefing";
 
 const snapshotPath = "x-approved/snapshot.json";
@@ -159,8 +159,13 @@ async function readJson(body: ReadableStream<Uint8Array> | null): Promise<unknow
   }
 }
 
-async function storedSnapshot(signal: AbortSignal) {
-  const result = await get(snapshotPath, { access: "private", useCache: false, abortSignal: signal });
+async function storedSnapshot(signal: AbortSignal, forWrite = false) {
+  const result = await get(snapshotPath, {
+    access: "private",
+    useCache: false,
+    abortSignal: signal,
+    headers: forWrite ? { "Accept-Encoding": "identity" } : undefined,
+  });
   if (!result) return null;
   if (result.statusCode !== 200 || !result.blob.etag) throw new Error("Unreadable approved X snapshot");
   if (result.blob.size > maximumSnapshotBytes) {
@@ -260,11 +265,19 @@ export async function PUT(request: Request) {
   const signal = AbortSignal.timeout(requestTimeoutMs);
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const current = await storedSnapshot(signal);
+      const current = await storedSnapshot(signal, true);
       if (current && snapshot.capturedAt < current.snapshot.capturedAt) return receipt(current.snapshot, true);
       if (current && snapshot.capturedAt === current.snapshot.capturedAt) {
         if (serialized === JSON.stringify(current.snapshot)) return receipt(snapshot);
         return writeError(409, "A different X snapshot already has this capture time.");
+      }
+
+      let etag = current?.etag;
+      if (etag?.startsWith("W/")) {
+        // The download CDN can return a weak tag. Only use the strong tag for the version we read.
+        const metadata = await head(snapshotPath, { abortSignal: signal });
+        if (metadata.etag !== etag.slice(2)) continue;
+        etag = metadata.etag;
       }
 
       try {
@@ -273,7 +286,7 @@ export async function PUT(request: Request) {
           contentType: "application/json",
           addRandomSuffix: false,
           allowOverwrite: current !== null,
-          ifMatch: current?.etag,
+          ifMatch: etag,
           abortSignal: signal,
         });
         return receipt(snapshot);
@@ -283,7 +296,6 @@ export async function PUT(request: Request) {
           console.warn("X snapshot Blob write failed", {
             conflict: error instanceof BlobPreconditionFailedError,
             errorType: error instanceof Error ? error.constructor.name : "UnknownError",
-            weakEtag: current?.etag.startsWith("W/") ?? false,
           });
           throw error;
         }
