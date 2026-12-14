@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { beijingDay, deriveBriefing, getExternalUrl, sourceLabels, type SourceId, type Topic } from "../lib/briefing";
+import { isInDiscussionWindow } from "../lib/discussion-window";
 import { choose, languageTag, type Locale } from "../lib/locale";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
@@ -130,6 +131,7 @@ export default function Dashboard({ locale }: { locale: Locale }) {
         if (controller.signal.aborted) return;
         setXSnapshot(data);
         setXFailed(false);
+        setNow(Date.now());
       } catch {
         if (!controller.signal.aborted) setXFailed(true);
       } finally {
@@ -167,12 +169,13 @@ export default function Dashboard({ locale }: { locale: Locale }) {
   const topics = useMemo(() => (
     [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])]
       .filter((topic) => (sourceId === "all" || topic.source === sourceId) &&
+        (now === null || isInDiscussionWindow(topic.publishedAt, now)) &&
         `${topic.title} ${topic.author ? `@${topic.author}` : ""}`.toLowerCase().includes(normalizedQuery))
       .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
-  ), [snapshot, xSnapshot, sourceId, normalizedQuery]);
+  ), [snapshot, xSnapshot, sourceId, normalizedQuery, now]);
   const xLoading = xSnapshot === null && !xFailed;
   const xConnected = xSnapshot?.status === "active";
-  const showsTopicCount = (isForumView && snapshot !== null) || (isXView && xConnected);
+  const showsTopicCount = isForumView && snapshot !== null;
 
   function go(next: View, options: { source?: FeedSource; day?: string; id?: string } = {}) {
     const nextParams = new URLSearchParams();
@@ -303,7 +306,7 @@ export default function Dashboard({ locale }: { locale: Locale }) {
                 <div className="feed-toolbar">
                   <div className="feed-scope">
                     <h2>{sourceId === "all" ? t("全部来源", "All sources") : choose(locale, feedTitles[sourceId][0], feedTitles[sourceId][1])}</h2>
-                    {showsTopicCount && <span className="topic-count">{t(`${topics.length} 条`, `${topics.length} ${isXView ? "posts" : "topics"}`)}</span>}
+                    {showsTopicCount && <span className="topic-count">{t(`${topics.length} 条`, `${topics.length} topics`)}</span>}
                   </div>
                   <div className="feed-controls">
                     {sourceId !== "all" && (
@@ -324,7 +327,7 @@ export default function Dashboard({ locale }: { locale: Locale }) {
                 {isXView && xSnapshot?.hasMore && (
                   <p className="x-sort-note">{t("显示最近发布的 2,000 条帖子。", "Showing the 2,000 most recent published posts.")}</p>
                 )}
-                {isXView && topics.length > 0 ? <XFeed locale={locale} posts={topics} /> : topics.length > 0 ? (
+                {isXView && xConnected ? <XFeed locale={locale} posts={topics} now={now} searchActive={!!normalizedQuery} /> : topics.length > 0 ? (
                   <ol className="topic-list">
                     {topics.map((topic) => {
                       const href = getExternalUrl(topic.url);
@@ -350,9 +353,7 @@ export default function Dashboard({ locale }: { locale: Locale }) {
                   <p className="empty-state" role="status">{isXView ? (
                     xLoading ? t("正在读取 X 帖子。", "Loading X posts.") :
                       xFailed ? t("请稍后刷新重试。", "Please refresh and try again later.") :
-                        !xConnected ? t("X 数据源尚未配置。", "The X source is pending setup.") :
-                          normalizedQuery && xSnapshot?.items.length ? t("没有符合条件的 X 帖子。", "No X posts match your search.") :
-                            t("暂无已采集的 X 帖子。下一批采集成功后会自动显示在这里。", "No X posts have been collected yet. The next successful collection will appear here.")
+                        t("X 数据源尚未配置。", "The X source is pending setup.")
                   ) : !isForumView ? t("此来源正在接入。", "This source is pending setup.") :
                     loading ? t("正在读取讨论。", "Loading discussions.") :
                       normalizedQuery ? t("没有符合条件的讨论。", "No topics match your search.") :

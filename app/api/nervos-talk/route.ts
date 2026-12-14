@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import type { Topic } from "../../../lib/briefing";
+import { isInDiscussionWindow } from "../../../lib/discussion-window";
 
 const forumOrigin = "https://talk.nervos.org";
 const refreshSeconds = 1800;
@@ -96,22 +98,32 @@ function snapshot(items: Topic[], asOf: string | null, status: "active" | "degra
   }, { status: httpStatus, headers: { "Cache-Control": "no-store" } });
 }
 
+const publicForumSnapshot = unstable_cache(async () => {
+  const response = await fetch(`${forumOrigin}/latest.json`, {
+    headers: { Accept: "application/json", "User-Agent": "NervosLens/1.0" },
+    cache: "no-store",
+    redirect: "manual",
+    signal: AbortSignal.timeout(requestTimeoutMs),
+  });
+  if (!response.ok || Number(response.headers.get("Content-Length")) > maximumResponseBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error("Nervos Talk request unavailable");
+  }
+
+  const topics = publicTopics(await readForumJson(response));
+  const now = Date.now();
+  return {
+    items: topics.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now)),
+    asOf: observedAt(response, topics, now),
+  };
+}, ["nervos-talk-public-topics"], { revalidate: refreshSeconds });
+
 export async function GET() {
   try {
-    const response = await fetch(`${forumOrigin}/latest.json`, {
-      headers: { Accept: "application/json", "User-Agent": "NervosLens/1.0" },
-      redirect: "manual",
-      signal: AbortSignal.timeout(requestTimeoutMs),
-      next: { revalidate: refreshSeconds },
-    });
-    if (!response.ok || Number(response.headers.get("Content-Length")) > maximumResponseBytes) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new Error("Nervos Talk request unavailable");
-    }
-
-    const items = publicTopics(await readForumJson(response));
+    const forum = await publicForumSnapshot();
     const now = Date.now();
-    const asOf = observedAt(response, items, now);
+    const { asOf } = forum;
+    const items = forum.items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now));
     if (asOf && now - Date.parse(asOf) > refreshSeconds * 1000 + clockToleranceMs) {
       return snapshot(items, asOf, "degraded", "Showing a cached public topic list past its update interval.");
     }

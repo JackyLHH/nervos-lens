@@ -1,13 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import type { Topic } from "../../../../lib/briefing";
+import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "../../../../lib/discussion-window";
 
 const snapshotPath = "x-approved/snapshot.json";
 const requestTimeoutMs = 8_000;
 const maximumSnapshotBytes = 4 * 1024 * 1024;
 const maximumPosts = 2_000;
 const clockToleranceMs = 60_000;
-const dayMs = 24 * 60 * 60 * 1000;
 const responseHeaders = { "Cache-Control": "no-store" };
 
 type SourceStatus = "active" | "pending" | "degraded";
@@ -21,6 +21,7 @@ type Snapshot = {
   collection?: Collection;
 };
 type CapturedSnapshot = Snapshot & { capturedAt: string };
+type StoredSnapshot = { etag: string; snapshot: CapturedSnapshot };
 
 const emptySnapshot: Snapshot = { asOf: null, items: [], hasMore: false, sources: [] };
 const activeDescription = "Published X posts.";
@@ -159,7 +160,7 @@ async function readJson(body: ReadableStream<Uint8Array> | null): Promise<unknow
   }
 }
 
-async function storedSnapshot(signal: AbortSignal, forWrite = false) {
+async function storedSnapshot(signal: AbortSignal, forWrite = false): Promise<StoredSnapshot | null> {
   const result = await get(snapshotPath, {
     access: "private",
     useCache: false,
@@ -175,29 +176,39 @@ async function storedSnapshot(signal: AbortSignal, forWrite = false) {
   return { etag: result.blob.etag, snapshot: readSnapshot(await readJson(result.stream)) };
 }
 
+function removeExpired(snapshot: CapturedSnapshot, now: number): CapturedSnapshot {
+  const cutoff = now - discussionRetentionDays * discussionDayMs;
+  const items = snapshot.items.filter(({ publishedAt }) => Date.parse(publishedAt) >= cutoff);
+  if (items.length === snapshot.items.length) return snapshot;
+  if (items.length === 0) return { capturedAt: snapshot.capturedAt, ...emptySnapshot, collection: snapshot.collection };
+  // The collector exports the newest posts first, so any omitted posts are also past the cutoff.
+  return { ...snapshot, items, hasMore: false };
+}
+
 function rollingCounts(items: readonly Topic[], now: number): Counts {
   const counts = { last24Hours: 0, last7Days: 0, last30Days: 0 };
   for (const { publishedAt } of items) {
     const age = now - Date.parse(publishedAt);
-    if (age < 0 || age > 30 * dayMs) continue;
+    if (age < 0 || age > discussionRetentionDays * discussionDayMs) continue;
     counts.last30Days += 1;
-    if (age <= 7 * dayMs) counts.last7Days += 1;
-    if (age <= dayMs) counts.last24Hours += 1;
+    if (age <= 7 * discussionDayMs) counts.last7Days += 1;
+    if (age <= discussionDayMs) counts.last24Hours += 1;
   }
   return counts;
 }
 
-function snapshotResponse(status: SourceStatus, description: string, data: CapturedSnapshot | null = null) {
-  const { asOf, items, hasMore, collection } = data ?? emptySnapshot;
+function snapshotResponse(status: SourceStatus, description: string, data: CapturedSnapshot | null = null, now = Date.now()) {
+  const { asOf, items, hasMore, collection } = data ? removeExpired(data, now) : emptySnapshot;
+  const visibleItems = items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now));
   const capturedCounts = hasMore ? collection?.countsAtCapture : undefined;
   return Response.json({
     asOf,
-    items,
+    items: visibleItems,
     hasMore,
     status,
     sources: [xSource(status, asOf, description)],
     lastCollectedAt: collection?.lastCollectedAt ?? null,
-    counts: capturedCounts ?? rollingCounts(items, Date.now()),
+    counts: capturedCounts ?? rollingCounts(visibleItems, now),
     countsAsOf: capturedCounts && data ? data.capturedAt : null,
     countsArePartial: status !== "active" || (!collection && hasMore),
   }, { status: status === "degraded" ? 503 : 200, headers: responseHeaders });
@@ -207,7 +218,8 @@ function blobConfigured() {
   return Boolean(process.env.BLOB_STORE_ID?.trim() || process.env.BLOB_READ_WRITE_TOKEN?.trim());
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (request.headers.has("x-vercel-cron-schedule")) return pruneExpired(request);
   if (!blobConfigured()) {
     return snapshotResponse("pending", "The X feed has not been connected.");
   }
@@ -215,17 +227,13 @@ export async function GET() {
   try {
     const stored = await storedSnapshot(AbortSignal.timeout(requestTimeoutMs));
     if (!stored) return snapshotResponse("pending", "The first X snapshot is still pending.");
-    return snapshotResponse(
-      "active",
-      stored.snapshot.items.length ? activeDescription : "No X posts have been published yet.",
-      stored.snapshot,
-    );
+    return snapshotResponse("active", activeDescription, stored.snapshot);
   } catch {
     return snapshotResponse("degraded", "The X feed is temporarily unavailable.");
   }
 }
 
-function exportKeyMatches(sent: string | null, expected: string): boolean {
+function secretMatches(sent: string | null, expected: string): boolean {
   if (sent === null) return false;
   return timingSafeEqual(createHash("sha256").update(sent).digest(), createHash("sha256").update(expected).digest());
 }
@@ -239,10 +247,61 @@ function receipt(snapshot: CapturedSnapshot, superseded = false) {
   return Response.json({ capturedAt, asOf, receivedCount: items.length, hasMore, superseded }, { headers: responseHeaders });
 }
 
+async function writeSnapshot(serialized: string, current: StoredSnapshot | null, signal: AbortSignal) {
+  let etag = current?.etag;
+  if (etag?.startsWith("W/")) {
+    // A weak CDN tag can only become a strong tag after verifying the storage version.
+    const metadata = await head(snapshotPath, { abortSignal: signal });
+    if (metadata.etag !== etag.slice(2)) return false;
+    etag = metadata.etag;
+  }
+
+  try {
+    await put(snapshotPath, serialized, {
+      access: "private",
+      contentType: "application/json",
+      addRandomSuffix: false,
+      allowOverwrite: current !== null,
+      ifMatch: etag,
+      abortSignal: signal,
+    });
+    return true;
+  } catch (error) {
+    // A competing first write can appear as a duplicate pathname instead of an ETag mismatch.
+    if (error instanceof BlobPreconditionFailedError || current === null) return false;
+    throw error;
+  }
+}
+
+async function pruneExpired(request: Request) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret || !secretMatches(request.headers.get("Authorization"), `Bearer ${cronSecret}`)) {
+    return writeError(401, "Unauthorized snapshot cleanup.");
+  }
+  if (!blobConfigured()) return writeError(503, "Snapshot cleanup is unavailable.");
+
+  const signal = AbortSignal.timeout(requestTimeoutMs);
+  const now = Date.now();
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const current = await storedSnapshot(signal, true);
+      if (!current) return Response.json({ removed: 0 }, { headers: responseHeaders });
+      const retained = removeExpired(current.snapshot, now);
+      const removed = current.snapshot.items.length - retained.items.length;
+      if (!removed || await writeSnapshot(JSON.stringify(retained), current, signal)) {
+        return Response.json({ removed }, { headers: responseHeaders });
+      }
+    }
+  } catch (error) {
+    console.warn("X snapshot cleanup failed", error instanceof Error ? error.constructor.name : "UnknownError");
+  }
+  return writeError(503, "Snapshot cleanup is temporarily unavailable.");
+}
+
 export async function PUT(request: Request) {
   const exportSecret = process.env.NERVOS_X_EXPORT_SECRET?.trim();
   if (!exportSecret) return writeError(503, "Snapshot import is unavailable.");
-  if (!exportKeyMatches(request.headers.get("X-Nervos-Export-Key"), exportSecret)) {
+  if (!secretMatches(request.headers.get("X-Nervos-Export-Key"), exportSecret)) {
     return writeError(401, "Unauthorized snapshot import.");
   }
   if (!blobConfigured()) return writeError(503, "Snapshot import is unavailable.");
@@ -252,8 +311,9 @@ export async function PUT(request: Request) {
 
   let snapshot: CapturedSnapshot;
   let serialized: string;
+  const now = Date.now();
   try {
-    snapshot = readSnapshot(await readJson(request.body));
+    snapshot = removeExpired(readSnapshot(await readJson(request.body)), now);
     serialized = JSON.stringify(snapshot);
     if (Buffer.byteLength(serialized) > maximumSnapshotBytes) throw new SnapshotTooLarge();
   } catch (error) {
@@ -266,43 +326,16 @@ export async function PUT(request: Request) {
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const current = await storedSnapshot(signal, true);
-      if (current && snapshot.capturedAt < current.snapshot.capturedAt) return receipt(current.snapshot, true);
+      if (current && snapshot.capturedAt < current.snapshot.capturedAt) return receipt(removeExpired(current.snapshot, now), true);
       if (current && snapshot.capturedAt === current.snapshot.capturedAt) {
-        if (serialized === JSON.stringify(current.snapshot)) return receipt(snapshot);
+        if (serialized === JSON.stringify(removeExpired(current.snapshot, now))) return receipt(snapshot);
         return writeError(409, "A different X snapshot already has this capture time.");
       }
 
-      let etag = current?.etag;
-      if (etag?.startsWith("W/")) {
-        // The download CDN can return a weak tag. Only use the strong tag for the version we read.
-        const metadata = await head(snapshotPath, { abortSignal: signal });
-        if (metadata.etag !== etag.slice(2)) continue;
-        etag = metadata.etag;
-      }
-
-      try {
-        await put(snapshotPath, serialized, {
-          access: "private",
-          contentType: "application/json",
-          addRandomSuffix: false,
-          allowOverwrite: current !== null,
-          ifMatch: etag,
-          abortSignal: signal,
-        });
-        return receipt(snapshot);
-      } catch (error) {
-        // A competing first import may surface as a duplicate pathname instead of an ETag mismatch.
-        if (attempt === 2 || (current && !(error instanceof BlobPreconditionFailedError))) {
-          console.warn("X snapshot Blob write failed", {
-            conflict: error instanceof BlobPreconditionFailedError,
-            errorType: error instanceof Error ? error.constructor.name : "UnknownError",
-          });
-          throw error;
-        }
-      }
+      if (await writeSnapshot(serialized, current, signal)) return receipt(snapshot);
     }
-  } catch {
-    return writeError(503, "Snapshot import is temporarily unavailable.");
+  } catch (error) {
+    console.warn("X snapshot Blob write failed", error instanceof Error ? error.constructor.name : "UnknownError");
   }
   return writeError(503, "Snapshot import is temporarily unavailable.");
 }
