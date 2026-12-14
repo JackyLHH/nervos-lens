@@ -279,7 +279,14 @@ export async function PUT(request: Request) {
         return receipt(snapshot);
       } catch (error) {
         // A competing first import may surface as a duplicate pathname instead of an ETag mismatch.
-        if (attempt === 2 || (current && !(error instanceof BlobPreconditionFailedError))) throw error;
+        if (attempt === 2 || (current && !(error instanceof BlobPreconditionFailedError))) {
+          console.warn("X snapshot Blob write failed", {
+            conflict: error instanceof BlobPreconditionFailedError,
+            errorType: error instanceof Error ? error.constructor.name : "UnknownError",
+            weakEtag: current?.etag.startsWith("W/") ?? false,
+          });
+          throw error;
+        }
       }
     }
   } catch {
