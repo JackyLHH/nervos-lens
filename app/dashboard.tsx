@@ -9,6 +9,7 @@ import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { TodayOverview } from "./today";
 import { XFeed } from "./x-feed";
+import { XSourceStats } from "./x-source-stats";
 
 const platforms = ["x", "reddit", "nervos-talk", "telegram"] as const;
 type View = "today" | "feed" | "digest" | "coverage" | "event";
@@ -24,6 +25,10 @@ type XSnapshot = {
   asOf: string | null;
   items: Topic[];
   hasMore: boolean;
+  lastCollectedAt: string | null;
+  counts: { last24Hours: number; last7Days: number; last30Days: number };
+  countsAsOf: string | null;
+  countsArePartial: boolean;
 };
 
 const sourceDetails = {
@@ -31,6 +36,13 @@ const sourceDetails = {
   reddit: ["正在准备 Reddit 采集。", "Reddit collection is pending."],
   "nervos-talk": ["读取近期公开主题，附原文链接。", "Recent public topics with links to the original posts."],
   telegram: ["正在准备获授权的频道采集。", "Collection from authorized channels is pending."],
+} as const;
+
+const feedTitles = {
+  x: ["X", "X"],
+  reddit: ["Reddit 帖子", "Reddit posts"],
+  "nervos-talk": ["Nervos Talk 主题", "Nervos Talk topics"],
+  telegram: ["Telegram 消息", "Telegram messages"],
 } as const;
 
 function isSource(value: string | null): value is SourceId {
@@ -74,7 +86,7 @@ export default function Dashboard({ locale }: { locale: Locale }) {
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
   const isXView = view === "feed" && sourceId === "x";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
-  const pollX = view === "feed" && (isXView || sourceId === "all");
+  const pollX = view === "feed";
   const otherLocale = locale === "zh" ? "en" : "zh";
   const languageHref = `/${otherLocale}${params.size > 0 ? `?${params.toString()}` : ""}`;
 
@@ -205,7 +217,14 @@ export default function Dashboard({ locale }: { locale: Locale }) {
               {isTalk && snapshot?.asOf && (
                 <span className="source-timestamp">{t("论坛快照", "Forum snapshot")} <Time value={snapshot.asOf} locale={locale} /></span>
               )}
-              {isX && xSnapshot?.asOf && (
+              {isX && showSelection && (
+                <XSourceStats locale={locale} now={now}
+                  counts={xConnected ? xSnapshot.counts : null}
+                  countsAsOf={xSnapshot?.countsAsOf}
+                  countsArePartial={xSnapshot?.countsArePartial}
+                  lastCollectedAt={xSnapshot?.lastCollectedAt ?? null} />
+              )}
+              {isX && !showSelection && xSnapshot?.asOf && (
                 <span className="source-timestamp">{t("最近发布", "Last published")} <Time value={xSnapshot.asOf} locale={locale} /></span>
               )}
             </button>
@@ -284,22 +303,24 @@ export default function Dashboard({ locale }: { locale: Locale }) {
               <section className="feed-panel" aria-label={t("主题列表", "Topic list")} aria-busy={(isForumView && loading) || (isXView && xLoading)}>
                 <div className="feed-toolbar">
                   <div className="feed-scope">
-                    {sourceId !== "all" && (
-                      <button type="button" className="all-sources" onClick={() => openFeed()}>
-                        {t("全部来源", "All sources")}
-                      </button>
-                    )}
-                    <h2>{sourceId === "all" ? t("全部来源", "All sources") : sourceLabels[sourceId]}</h2>
+                    <h2>{sourceId === "all" ? t("全部来源", "All sources") : choose(locale, feedTitles[sourceId][0], feedTitles[sourceId][1])}</h2>
                     {showsTopicCount && <span className="topic-count">{t(`${topics.length} 条`, `${topics.length} ${isXView ? "posts" : "topics"}`)}</span>}
                   </div>
-                  {(isForumView || isXView) && (
-                    <label className="search">
-                      <span className="sr-only">{t("按主题或作者搜索", "Search by topic or author")}</span>
-                      <span className="search-mark" aria-hidden="true" />
-                      <input type="search" placeholder={t("搜索主题或作者", "Search topics or authors")}
-                        value={query} onChange={(change) => setQuery(change.target.value)} />
-                    </label>
-                  )}
+                  <div className="feed-controls">
+                    {sourceId !== "all" && (
+                      <button type="button" className="all-sources" aria-label={t("查看全部来源", "View all sources")} onClick={() => openFeed()}>
+                        {t("查看全部", "View all")}
+                      </button>
+                    )}
+                    {(isForumView || isXView) && (
+                      <label className="search">
+                        <span className="sr-only">{t("按主题或作者搜索", "Search by topic or author")}</span>
+                        <span className="search-mark" aria-hidden="true" />
+                        <input type="search" placeholder={t("搜索主题或作者", "Search topics or authors")}
+                          value={query} onChange={(change) => setQuery(change.target.value)} />
+                      </label>
+                    )}
+                  </div>
                 </div>
                 {isXView && xSnapshot?.hasMore && (
                   <p className="x-sort-note">{t("显示最近发布的 2,000 条帖子。", "Showing the 2,000 most recent published posts.")}</p>
