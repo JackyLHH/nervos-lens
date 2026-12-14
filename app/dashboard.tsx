@@ -32,7 +32,6 @@ type XSnapshot = {
 };
 
 const sourceDetails = {
-  x: ["Grok 每天北京时间 08:00 和 20:00 采集，结果自动收录。", "Grok collects posts at 08:00 and 20:00 Beijing time and publishes them automatically."],
   reddit: ["正在准备 Reddit 采集。", "Reddit collection is pending."],
   "nervos-talk": ["读取近期公开主题，附原文链接。", "Recent public topics with links to the original posts."],
   telegram: ["正在准备获授权的频道采集。", "Collection from authorized channels is pending."],
@@ -213,7 +212,7 @@ export default function Dashboard({ locale }: { locale: Locale }) {
                 <span className="source-name">{sourceLabels[source]}</span>
                 <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>
               </span>
-              <span className="source-detail">{choose(locale, sourceDetails[source][0], sourceDetails[source][1])}</span>
+              {!isX && <span className="source-detail">{choose(locale, sourceDetails[source][0], sourceDetails[source][1])}</span>}
               {isTalk && snapshot?.asOf && (
                 <span className="source-timestamp">{t("论坛快照", "Forum snapshot")} <Time value={snapshot.asOf} locale={locale} /></span>
               )}
