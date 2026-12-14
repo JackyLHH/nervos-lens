@@ -31,5 +31,16 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function LanguageLayout({ children, params }: Readonly<Params & { children: React.ReactNode }>) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  return <html lang={languageTag[lang]}><body>{children}</body></html>;
+  return (
+    <html lang={languageTag[lang]}>
+      <body>
+        {children}
+        <footer className="site-footer">
+          <div className="workspace">
+            <a href="https://github.com/JackyLHH/nervos-lens">{choose(lang, "开源代码", "Source code")}</a>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
 }
