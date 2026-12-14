@@ -246,19 +246,6 @@ h1, h2, p { margin: 0; }
 .x-post-meta, .x-post-status { color: var(--subtle); font-size: 0.875rem; }
 .x-post-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; }
 .x-post-link { color: var(--accent-dark); font-size: 0.875rem; text-underline-offset: 0.18em; }
-.x-post-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1rem;
-  margin: 0.35rem 0 0;
-  padding: 0 0.5rem;
-  color: var(--subtle);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-.x-post-metrics > div { display: flex; gap: 0.3rem; }
-.x-post-metrics dd { margin: 0; }
-.x-post-metrics [data-selected="true"] { color: var(--ink); font-weight: 650; }
 .topic-columns, .topic {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(9.2rem, 0.32fr) 3.25rem;
