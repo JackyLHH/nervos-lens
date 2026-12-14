@@ -7,14 +7,18 @@ const requestTimeoutMs = 8_000;
 const maximumSnapshotBytes = 4 * 1024 * 1024;
 const maximumPosts = 2_000;
 const clockToleranceMs = 60_000;
+const dayMs = 24 * 60 * 60 * 1000;
 const responseHeaders = { "Cache-Control": "no-store" };
 
 type SourceStatus = "active" | "pending" | "degraded";
+type Counts = { last24Hours: number; last7Days: number; last30Days: number };
+type Collection = { lastCollectedAt: string | null; countsAtCapture: Counts };
 type Snapshot = {
   asOf: string | null;
   items: Topic[];
   hasMore: boolean;
   sources: ReturnType<typeof xSource>[];
+  collection?: Collection;
 };
 type CapturedSnapshot = Snapshot & { capturedAt: string };
 
@@ -88,6 +92,28 @@ function xSource(status: SourceStatus, asOf: string | null, description: string)
   return { id: "x", label: "X", status, lastSuccessAt: asOf, description };
 }
 
+function readCollection(value: unknown, capturedAt: string): Collection | undefined {
+  if (value === undefined) return undefined;
+
+  const data = asObject(value);
+  const counts = asObject(data?.countsAtCapture);
+  if (!data || !counts) throw new Error("Invalid X collection metadata");
+
+  const lastCollectedAt = timestamp(data.lastCollectedAt);
+  if (data.lastCollectedAt !== null && (!lastCollectedAt || lastCollectedAt > capturedAt)) {
+    throw new Error("Invalid X collection time");
+  }
+
+  const last24Hours = count(counts.last24Hours);
+  const last7Days = count(counts.last7Days);
+  const last30Days = count(counts.last30Days);
+  if (last24Hours === null || last7Days === null || last30Days === null
+    || last24Hours > last7Days || last7Days > last30Days) {
+    throw new Error("Invalid X collection counts");
+  }
+  return { lastCollectedAt, countsAtCapture: { last24Hours, last7Days, last30Days } };
+}
+
 function readSnapshot(payload: unknown): CapturedSnapshot {
   const data = asObject(payload);
   const capturedAt = timestamp(data?.capturedAt);
@@ -97,8 +123,9 @@ function readSnapshot(payload: unknown): CapturedSnapshot {
     throw new Error("Invalid approved X snapshot");
   }
 
+  const collection = readCollection(data.collection, capturedAt);
   if (data.items.length === 0 && data.sources.length === 0 && data.asOf === null && !data.hasMore) {
-    return { capturedAt, ...emptySnapshot };
+    return { capturedAt, ...emptySnapshot, collection };
   }
 
   const asOf = timestamp(data.asOf);
@@ -110,7 +137,7 @@ function readSnapshot(payload: unknown): CapturedSnapshot {
 
   const items = data.items.map((item) => publicPost(item, asOf));
   if (new Set(items.map(({ id }) => id)).size !== items.length) throw new Error("Duplicate approved X posts");
-  return { capturedAt, asOf, items, hasMore: data.hasMore, sources: [xSource("active", asOf, activeDescription)] };
+  return { capturedAt, asOf, items, hasMore: data.hasMore, sources: [xSource("active", asOf, activeDescription)], collection };
 }
 
 async function readJson(body: ReadableStream<Uint8Array> | null): Promise<unknown> {
@@ -143,14 +170,31 @@ async function storedSnapshot(signal: AbortSignal) {
   return { etag: result.blob.etag, snapshot: readSnapshot(await readJson(result.stream)) };
 }
 
-function snapshotResponse(status: SourceStatus, description: string, data: Snapshot = emptySnapshot) {
-  const { asOf, items, hasMore } = data;
+function rollingCounts(items: readonly Topic[], now: number): Counts {
+  const counts = { last24Hours: 0, last7Days: 0, last30Days: 0 };
+  for (const { publishedAt } of items) {
+    const age = now - Date.parse(publishedAt);
+    if (age < 0 || age > 30 * dayMs) continue;
+    counts.last30Days += 1;
+    if (age <= 7 * dayMs) counts.last7Days += 1;
+    if (age <= dayMs) counts.last24Hours += 1;
+  }
+  return counts;
+}
+
+function snapshotResponse(status: SourceStatus, description: string, data: CapturedSnapshot | null = null) {
+  const { asOf, items, hasMore, collection } = data ?? emptySnapshot;
+  const capturedCounts = hasMore ? collection?.countsAtCapture : undefined;
   return Response.json({
     asOf,
     items,
     hasMore,
     status,
     sources: [xSource(status, asOf, description)],
+    lastCollectedAt: collection?.lastCollectedAt ?? null,
+    counts: capturedCounts ?? rollingCounts(items, Date.now()),
+    countsAsOf: capturedCounts && data ? data.capturedAt : null,
+    countsArePartial: status !== "active" || (!collection && hasMore),
   }, { status: status === "degraded" ? 503 : 200, headers: responseHeaders });
 }
 
