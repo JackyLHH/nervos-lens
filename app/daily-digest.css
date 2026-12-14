@@ -1,0 +1,83 @@
+.digest-page {
+  display: grid;
+  gap: 1.35rem;
+  padding-block: clamp(1.4rem, 4vw, 2.9rem);
+}
+
+.digest-header, .digest-section-heading, .digest-issue-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+
+.digest-header { align-items: end; padding-bottom: 1.15rem; border-bottom: 1px solid var(--border); }
+.digest-header h1 { font: 680 clamp(1.85rem, 4vw, 2.9rem)/1.15 var(--serif); }
+.digest-header p { margin-top: 0.55rem; color: var(--subtle); }
+.digest-date-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.45rem 0.65rem; min-width: 0; }
+.digest-date-controls label { flex-basis: 100%; font-size: 0.86rem; font-weight: 650; }
+.digest-date-controls label span { margin-left: 0.5rem; color: var(--subtle); font-weight: 500; }
+.digest-date-controls select, .digest-page button {
+  min-height: 2.75rem;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 0.38rem;
+  padding: 0.45rem 0.7rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.digest-date-controls select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.digest-page button { color: var(--accent-dark); font-weight: 650; }
+.digest-page button:hover { border-color: var(--accent); }
+
+.digest-issue {
+  padding: clamp(1rem, 3vw, 1.65rem);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: 0.45rem;
+  background: var(--surface);
+}
+
+.digest-issue-top h2, .digest-section-heading h2 { font: 680 1.28rem/1.28 var(--serif); }
+.digest-issue-top time, .digest-section-heading time { color: var(--subtle); font-size: 0.87rem; }
+.digest-issue-summary { margin-top: 0.7rem; font-size: clamp(1.05rem, 2vw, 1.25rem); font-weight: 630; }
+.digest-issue-scope, .digest-note { margin-top: 0.45rem; color: var(--subtle); font-size: 0.9rem; }
+.digest-issue-events, .digest-issue-links, .digest-topic-list { margin: 0; padding: 0; list-style: none; }
+.digest-issue-events { margin-top: 1rem; }
+.digest-issue-events > li { padding: 0.8rem 0; border-top: 1px solid var(--border); }
+.digest-issue-events > li:last-child { padding-bottom: 0; }
+.digest-issue h3, .digest-discussion-group h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.digest-issue-events p { color: var(--subtle); }
+.digest-issue-links { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.4rem; font-size: 0.86rem; }
+.digest-page a { color: var(--accent-dark); text-underline-offset: 0.16em; overflow-wrap: anywhere; }
+
+.digest-source-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0.8rem 0 0;
+}
+.digest-source-counts > div { padding: 0.72rem; border: 1px solid var(--border); border-radius: 0.38rem; background: var(--surface); }
+.digest-source-counts dt { margin-bottom: 0.25rem; font-size: 0.9rem; font-weight: 650; }
+.digest-source-counts dd { margin: 0; color: var(--subtle); font-size: 0.85rem; }
+.digest-source-counts strong { color: var(--ink); font-size: 1.16rem; }
+
+.digest-discussions { padding-top: 1rem; border-top: 1px solid var(--border); }
+.digest-discussions .digest-section-heading { align-items: center; }
+.digest-discussion-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 0.75rem; margin-top: 0.7rem; }
+.digest-discussion-group { min-width: 0; padding: 0.95rem; border: 1px solid var(--border); border-radius: 0.4rem; background: var(--surface); }
+.digest-topic-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem; padding: 0.55rem 0; border-top: 1px solid var(--border); font-size: 0.93rem; }
+.digest-discussion-group > .digest-topic-list li:first-child { border-top: 0; }
+.digest-topic-list time { color: var(--subtle); font-size: 0.83rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.digest-more-topics summary { min-height: 2.75rem; padding: 0.6rem 0; color: var(--accent-dark); cursor: pointer; font-size: 0.88rem; }
+.digest-more-topics summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.digest-unavailable { padding: 0.9rem; border: 1px solid var(--border); border-radius: 0.4rem; color: var(--subtle); }
+
+@media (max-width: 35rem) {
+  .digest-header { align-items: start; flex-direction: column; }
+  .digest-date-controls { width: 100%; }
+  .digest-source-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
