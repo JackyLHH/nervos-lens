@@ -8,6 +8,7 @@ import { choose, languageTag, type Locale } from "../lib/locale";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { TodayOverview } from "./today";
+import { XFeed } from "./x-feed";
 
 const platforms = ["x", "reddit", "nervos-talk", "telegram"] as const;
 type View = "today" | "feed" | "digest" | "coverage" | "event";
@@ -18,9 +19,15 @@ type Snapshot = {
   items: Topic[];
   archive?: Topic[];
 };
+type XSnapshot = {
+  status: "active" | "pending" | "degraded";
+  asOf: string | null;
+  items: Topic[];
+  hasMore: boolean;
+};
 
 const sourceDetails = {
-  x: ["获批的 X 帖子将显示在此分区。", "Approved X posts will appear here."],
+  x: ["Grok 每天北京时间 08:00 和 20:00 采集，结果自动收录。", "Grok collects posts at 08:00 and 20:00 Beijing time and publishes them automatically."],
   reddit: ["正在准备 Reddit 采集。", "Reddit collection is pending."],
   "nervos-talk": ["读取近期公开主题，附原文链接。", "Recent public topics with links to the original posts."],
   telegram: ["正在准备获授权的频道采集。", "Collection from authorized channels is pending."],
@@ -47,6 +54,8 @@ export default function Dashboard({ locale }: { locale: Locale }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
+  const [xFailed, setXFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState<number | null>(null);
@@ -63,6 +72,9 @@ export default function Dashboard({ locale }: { locale: Locale }) {
   const view: View = requestedView === "event" ? "event" : navigation.find(([id]) => id === requestedView)?.[0] ?? "today";
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
+  const isXView = view === "feed" && sourceId === "x";
+  const isForumView = sourceId === "all" || sourceId === "nervos-talk";
+  const pollX = view === "feed" && (isXView || sourceId === "all");
   const otherLocale = locale === "zh" ? "en" : "zh";
   const languageHref = `/${otherLocale}${params.size > 0 ? `?${params.toString()}` : ""}`;
 
@@ -91,6 +103,46 @@ export default function Dashboard({ locale }: { locale: Locale }) {
   }, [reload]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    let inFlight = false;
+
+    async function readPublished() {
+      if (inFlight || controller.signal.aborted) return;
+      inFlight = true;
+      try {
+        const response = await fetch("/api/grok-x/published", { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("X feed unavailable");
+        const data: XSnapshot = await response.json();
+        if (!Array.isArray(data.items) || (data.status !== "active" && data.status !== "pending")) {
+          throw new Error("Invalid X feed");
+        }
+        if (controller.signal.aborted) return;
+        setXSnapshot(data);
+        setXFailed(false);
+      } catch {
+        if (!controller.signal.aborted) setXFailed(true);
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    void readPublished();
+    if (!pollX) return () => controller.abort();
+    function refreshVisibleFeed() {
+      if (document.visibilityState === "visible") void readPublished();
+    }
+    const timer = window.setInterval(refreshVisibleFeed, 60_000);
+    document.addEventListener("visibilitychange", refreshVisibleFeed);
+    window.addEventListener("focus", refreshVisibleFeed);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisibleFeed);
+      window.removeEventListener("focus", refreshVisibleFeed);
+    };
+  }, [pollX, reload]);
+
+  useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(interval);
   }, []);
@@ -101,11 +153,15 @@ export default function Dashboard({ locale }: { locale: Locale }) {
   );
   const event = briefing.events.find((entry) => entry.id === params.get("id"));
   const normalizedQuery = query.trim().toLowerCase();
-  const topics = (snapshot?.items ?? []).filter((topic) =>
-    (sourceId === "all" || topic.source === sourceId) &&
-    `${topic.title} ${topic.author ?? ""}`.toLowerCase().includes(normalizedQuery)
-  );
-  const isForumView = sourceId === "all" || sourceId === "nervos-talk";
+  const topics = useMemo(() => (
+    [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])]
+      .filter((topic) => (sourceId === "all" || topic.source === sourceId) &&
+        `${topic.title} ${topic.author ? `@${topic.author}` : ""}`.toLowerCase().includes(normalizedQuery))
+      .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
+  ), [snapshot, xSnapshot, sourceId, normalizedQuery]);
+  const xLoading = xSnapshot === null && !xFailed;
+  const xConnected = xSnapshot?.status === "active";
+  const showsTopicCount = (isForumView && snapshot !== null) || (isXView && xConnected);
 
   function go(next: View, options: { source?: FeedSource; day?: string; id?: string } = {}) {
     const nextParams = new URLSearchParams();
@@ -130,11 +186,13 @@ export default function Dashboard({ locale }: { locale: Locale }) {
       <div className="sources" aria-label={t("采集来源", "Sources")}>
         {platforms.map((source) => {
           const isTalk = source === "nervos-talk";
-          const state = isTalk && failed ? "degraded" : isTalk && snapshot ? "active" : "pending";
+          const isX = source === "x";
+          const state = (isTalk && failed) || (isX && xFailed) ? "degraded" :
+            (isTalk && snapshot !== null) || (isX && xConnected) ? "active" : "pending";
           const status = {
             degraded: t("采集异常", "Unavailable"),
             active: t("已接入", "Connected"),
-            pending: isTalk && loading ? t("读取中", "Loading") : t("待接入", "Pending"),
+            pending: (isTalk && loading) || (isX && xLoading) ? t("读取中", "Loading") : t("待接入", "Pending"),
           }[state];
           return (
             <button key={source} type="button" className="source-card"
@@ -147,6 +205,9 @@ export default function Dashboard({ locale }: { locale: Locale }) {
               {isTalk && snapshot?.asOf && (
                 <span className="source-timestamp">{t("论坛快照", "Forum snapshot")} <Time value={snapshot.asOf} locale={locale} /></span>
               )}
+              {isX && xSnapshot?.asOf && (
+                <span className="source-timestamp">{t("最近发布", "Last published")} <Time value={xSnapshot.asOf} locale={locale} /></span>
+              )}
             </button>
           );
         })}
@@ -155,7 +216,7 @@ export default function Dashboard({ locale }: { locale: Locale }) {
   }
 
   return (
-    <div className="shell">
+    <div className={isXView ? "shell shell-x-feed" : "shell"}>
       <a className="skip-link" href="#main">{t("跳到主要内容", "Skip to content")}</a>
       <header className="topbar">
         <div className="topbar-inner">
@@ -174,7 +235,7 @@ export default function Dashboard({ locale }: { locale: Locale }) {
         </div>
       </header>
 
-      <div className="workspace">
+      <div className={isXView ? "workspace workspace-x-feed" : "workspace"}>
         <nav className="side-rail" aria-label={t("主导航", "Main navigation")}>
           <div className="section-navigation">
             {navigation.map(([id, label]) => (
@@ -215,7 +276,12 @@ export default function Dashboard({ locale }: { locale: Locale }) {
                   ? t("论坛暂时无法同步，正在显示最近可用的数据。", "The forum feed is temporarily unavailable. Showing the latest available data.")
                   : t("暂时无法读取论坛数据。", "Forum data is temporarily unavailable.")}</p>
               )}
-              <section className="feed-panel" aria-label={t("主题列表", "Topic list")} aria-busy={isForumView && loading}>
+              {xFailed && (isXView || sourceId === "all") && (
+                <p className="notice" role="status">{xSnapshot?.items.length
+                  ? t("暂时无法同步 X，正在显示上次读取的帖子。", "X could not refresh. Showing the last loaded posts.")
+                  : t("暂时无法读取 X 帖子。", "X posts are temporarily unavailable.")}</p>
+              )}
+              <section className="feed-panel" aria-label={t("主题列表", "Topic list")} aria-busy={(isForumView && loading) || (isXView && xLoading)}>
                 <div className="feed-toolbar">
                   <div className="feed-scope">
                     {sourceId !== "all" && (
@@ -224,9 +290,9 @@ export default function Dashboard({ locale }: { locale: Locale }) {
                       </button>
                     )}
                     <h2>{sourceId === "all" ? t("全部来源", "All sources") : sourceLabels[sourceId]}</h2>
-                    {isForumView && snapshot && <span className="topic-count">{t(`${topics.length} 条`, `${topics.length} topics`)}</span>}
+                    {showsTopicCount && <span className="topic-count">{t(`${topics.length} 条`, `${topics.length} ${isXView ? "posts" : "topics"}`)}</span>}
                   </div>
-                  {isForumView && (
+                  {(isForumView || isXView) && (
                     <label className="search">
                       <span className="sr-only">{t("按主题或作者搜索", "Search by topic or author")}</span>
                       <span className="search-mark" aria-hidden="true" />
@@ -235,7 +301,10 @@ export default function Dashboard({ locale }: { locale: Locale }) {
                     </label>
                   )}
                 </div>
-                {topics.length > 0 ? (
+                {isXView && xSnapshot?.hasMore && (
+                  <p className="x-sort-note">{t("显示最近发布的 2,000 条帖子。", "Showing the 2,000 most recent published posts.")}</p>
+                )}
+                {isXView && topics.length > 0 ? <XFeed locale={locale} posts={topics} /> : topics.length > 0 ? (
                   <ol className="topic-list">
                     {topics.map((topic) => {
                       const href = getExternalUrl(topic.url);
@@ -258,7 +327,13 @@ export default function Dashboard({ locale }: { locale: Locale }) {
                     })}
                   </ol>
                 ) : (
-                  <p className="empty-state" role="status">{!isForumView ? t("此来源正在接入。", "This source is pending setup.") :
+                  <p className="empty-state" role="status">{isXView ? (
+                    xLoading ? t("正在读取 X 帖子。", "Loading X posts.") :
+                      xFailed ? t("请稍后刷新重试。", "Please refresh and try again later.") :
+                        !xConnected ? t("X 数据源尚未配置。", "The X source is pending setup.") :
+                          normalizedQuery && xSnapshot?.items.length ? t("没有符合条件的 X 帖子。", "No X posts match your search.") :
+                            t("暂无已采集的 X 帖子。下一批采集成功后会自动显示在这里。", "No X posts have been collected yet. The next successful collection will appear here.")
+                  ) : !isForumView ? t("此来源正在接入。", "This source is pending setup.") :
                     loading ? t("正在读取讨论。", "Loading discussions.") :
                       normalizedQuery ? t("没有符合条件的讨论。", "No topics match your search.") :
                         t("暂无可显示的讨论。", "No discussions are available.")}</p>
@@ -287,8 +362,9 @@ export default function Dashboard({ locale }: { locale: Locale }) {
                 <dl className="coverage-rules">
                   <div><dt>{t("原文", "Original posts")}</dt>
                     <dd>{t("保留讨论的原语言与链接。", "Discussion titles retain their original language and link to the source.")}</dd></div>
-                  <div><dt>{t("帖子审核", "Post review")}</dt>
-                    <dd>{t("X 帖子按人工审批结果发布。审核流程正在迁移。", "X posts go through human review. The review workflow is being migrated.")}</dd></div>
+                  <div><dt>{t("X 采集时间", "X collection times")}</dt>
+                    <dd>{t("以北京时间为准，早班收录前一天 20:00 至当天 08:00，晚班收录当天 08:00 至 20:00。",
+                      "In Beijing time, the morning run covers 20:00 the previous day to 08:00, and the evening run covers 08:00 to 20:00.")}</dd></div>
                   <div><dt>{t("日报与告警", "Briefings and alerts")}</dt>
                     <dd>{t("预览按北京时间展示近期收录记录。定时日报、AI 分析与告警正在准备。",
                       "The preview shows recently collected discussions in Beijing time. Scheduled briefs, AI analysis, and alerts are in development.")}</dd></div>
