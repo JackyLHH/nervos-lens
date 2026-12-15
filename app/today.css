@@ -34,43 +34,24 @@
   font-size: 1rem;
 }
 
+.today-masthead + .sources { margin-top: clamp(1rem, 2.6vw, 1.5rem); }
+
 .today-brief {
   display: grid;
-  grid-template-columns: minmax(10rem, 0.22fr) minmax(0, 1fr);
+  grid-template-columns: minmax(12rem, 0.3fr) minmax(0, 1fr);
   align-items: start;
   gap: 1rem 1.75rem;
-  margin-block: 1.45rem 2.15rem;
+  margin-block: 1.45rem 1rem;
   padding: 1.4rem clamp(1.1rem, 3vw, 2rem);
-  background: #f3eff9;
+  background: var(--today-paper);
   border: 1px solid #e4ddee;
   border-left: 3px solid var(--today-accent);
   border-radius: 0.48rem;
 }
 
 .today-brief-label h2 { color: var(--accent-dark, #3d2a77); font-size: 1.13rem; font-weight: 740; }
-.today-brief-date {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem 0.5rem;
-  margin-top: 0.24rem;
-  color: var(--today-muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.today-brief-date time { color: var(--today-ink); font-weight: 650; }
 .today-brief-copy { min-width: 0; }
-.today-brief-recency { margin-bottom: 0.32rem; color: var(--today-muted); font-size: 0.875rem; }
 .today-brief-summary { font-size: 1.06rem; line-height: 1.75; white-space: pre-line; overflow-wrap: anywhere; }
-.today-brief-scope { margin-top: 0.52rem; color: var(--today-muted); font-size: 0.875rem; overflow-wrap: anywhere; }
-
-.today-published-summary {
-  grid-template-columns: minmax(12rem, 0.3fr) minmax(0, 1fr);
-  margin-bottom: 1rem;
-  background: var(--today-paper);
-}
-.today-published-summary .today-brief-label { display: block; }
-.today-published-summary .today-brief-summary { font-weight: 540; }
 .today-summary-metadata {
   display: grid;
   gap: 0.6rem;
@@ -88,9 +69,9 @@
 }
 .today-summary-items li { padding: 0.72rem 0 0.2rem; border-top: 1px solid var(--today-rule); }
 .today-summary-items li + li { margin-top: 0.37rem; }
-.today-summary-item-title { margin: 0; font-size: 0.98rem; line-height: 1.38; overflow-wrap: anywhere; }
-.today-summary-items p { margin-top: 0.19rem; color: var(--today-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
-.today-summary-links { display: flex; flex-wrap: wrap; gap: 0.1rem 0.85rem; font-size: 0.83rem; }
+.today-summary-items p { color: var(--today-muted); font-size: 0.94rem; overflow-wrap: anywhere; }
+.today-summary-source { color: var(--today-accent); font-weight: inherit; text-underline-offset: 0.18em; }
+.today-summary-source:hover { color: var(--accent-dark, #39256c); }
 .today-summary-groups { margin-top: 1rem; }
 .today-summary-group { padding-top: 0.76rem; border-top: 1px solid var(--today-rule); }
 .today-summary-group + .today-summary-group { margin-top: 0.82rem; }
@@ -114,7 +95,6 @@
 }
 
 .today-events-heading h2 { font-family: var(--today-serif); font-size: clamp(1.35rem, 2.3vw, 1.8rem); line-height: 1.3; }
-.today-events-heading > span { color: var(--today-muted); font-size: 0.875rem; }
 
 .today-feed-button {
   min-height: 2.75rem;
@@ -138,7 +118,6 @@
   padding-top: 1rem;
 }
 
-.today-event-grid[data-kind="editorial"] { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
 .today-event-grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
 
 .today-event {
@@ -155,13 +134,6 @@
 .today-event:hover, .today-event:focus-within { border-color: #a899cb; }
 .today-event:has(.today-event-title:hover) .today-event-title { color: var(--today-accent); }
 
-.today-event-lead {
-  padding: clamp(1.15rem, 2.7vw, 1.9rem);
-  border-top: 3px solid var(--today-accent);
-}
-
-.today-event-grid:not([data-count="1"], [data-count="2"]) .today-event-lead { grid-row: span 2; }
-
 .today-event-kicker {
   display: flex;
   align-items: center;
@@ -172,10 +144,8 @@
 }
 
 .today-event-category { color: var(--today-accent); font-weight: 700; }
-.today-event-status { color: #35634e; }
-.today-event-status[data-status="collected"] { color: var(--today-muted); }
-.today-event-status[data-status="unverified"] { color: #86521c; }
-.today-event h3 { margin: 0; line-height: 1.3; }
+.today-event-status { color: var(--today-muted); }
+.today-event h3 { margin: 0; padding-bottom: 0.88rem; line-height: 1.3; }
 
 .today-event-title {
   display: block;
@@ -190,50 +160,20 @@
   overflow-wrap: anywhere;
 }
 
-.today-event-title::after { position: absolute; content: ""; inset: 0; }
-.today-discussion .today-event-title::after { content: none; }
-
-.today-event-lead .today-event-title {
-  font-family: var(--today-serif);
-  font-size: clamp(1.45rem, 2.65vw, 2.23rem);
-  letter-spacing: -0.025em;
-}
-
-.today-event-summary {
-  margin: 0.65rem 0 0.95rem;
-  color: var(--today-muted);
-  font-size: 1rem;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-}
-
-.today-event-highlights {
-  margin: 0 0 1.35rem;
-  padding: 0.9rem 0 0.9rem 1.15rem;
-  border-top: 1px solid var(--today-rule);
-  color: var(--today-ink);
-  line-height: 1.55;
-}
-
-.today-event-highlights li + li { margin-top: 0.45rem; }
-
 .today-event-meta {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.2rem 0.65rem;
   margin-top: auto;
-  padding-top: 0.7rem;
+  padding-top: 0.45rem;
   border-top: 1px solid var(--today-rule);
   color: var(--today-muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
-.today-event:not(:has(.today-event-summary)) h3 { padding-bottom: 0.88rem; }
-
-.today-discussion .today-event-meta { align-items: center; padding-top: 0.45rem; }
 .today-discussion-details { display: flex; flex-wrap: wrap; gap: 0.18rem 0.75rem; }
 .today-original-link {
   display: inline-flex;
@@ -248,17 +188,13 @@
 .today-original-link:hover { color: var(--accent-dark, #39256c); }
 
 @media (max-width: 48rem) {
-  .today-event-grid, .today-event-grid[data-kind="editorial"] { grid-template-columns: minmax(0, 1fr); }
-  .today-event-grid:not([data-count="1"], [data-count="2"]) .today-event-lead { grid-row: auto; }
+  .today-event-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 36rem) {
   .today-masthead { flex-wrap: wrap; gap: 0.8rem; padding-bottom: 0.95rem; }
   .today-masthead-description { margin-top: 0.48rem; }
   .today-brief { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; margin-block: 1rem 1.15rem; padding-block: 0.82rem; }
-  .today-brief-label { display: flex; align-items: baseline; gap: 0.15rem 0.55rem; flex-wrap: wrap; }
-  .today-brief-date { margin-top: 0; }
   .today-brief-summary { font-size: 1rem; line-height: 1.6; }
-  .today-event-highlights { padding-top: 0.65rem; margin-bottom: 0.6rem; }
   .today-event { padding: 1rem; }
 }

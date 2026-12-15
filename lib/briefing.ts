@@ -210,7 +210,7 @@ export function deriveBriefing(
       kind: "empty",
       summary: "No public discussions have been collected yet.",
       events: [],
-      scope: "Briefings use calendar days in Beijing time.",
+      scope: "Briefings are grouped by calendar day.",
     };
   }
 
@@ -234,7 +234,6 @@ export function deriveBriefing(
 
 type OverviewActivity = Omit<Activity, "day"> & { observedAt: number };
 const overviewSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
-const discussionHighlightLimit = 10;
 
 function overviewTimestamp(value: string): number | null {
   const match = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
@@ -272,58 +271,8 @@ function overviewActivities(items: readonly Topic[], now: number): Map<string, O
   return seen;
 }
 
-export function deriveDiscussionOverview(items: readonly Topic[], now: number | null, availableSources: readonly SourceId[]): {
-  briefing: Briefing;
-  counts: { newPosts: number; updatedThreads: number; bySource: { id: SourceId; newPosts: number }[] };
-} {
-  const currentTime = instant(now);
-  const bySource = new Map<SourceId, { id: SourceId; newPosts: number }>(
-    [...new Set(availableSources)].filter((id) => overviewSources.has(id)).map((id) => [id, { id, newPosts: 0 }]),
-  );
-  const counts = { newPosts: 0, updatedThreads: 0, bySource: [...bySource.values()] };
-  const scope = bySource.size
-    ? `Past 24 hours, based on public discussions collected from ${listFormat.format([...bySource.keys()].map((id) => sourceLabels[id]))}.`
-    : "Past 24 hours of collected public discussions.";
-  const day = currentTime === null ? "" : beijingDay(currentTime);
-  const matches: OverviewActivity[] = [];
-
-  if (currentTime !== null && bySource.size) {
-    const cutoff = currentTime - discussionDayMs;
-    for (const activity of overviewActivities(items, currentTime).values()) {
-      const source = bySource.get(activity.topic.source);
-      if (!source || activity.latestAt < cutoff) continue;
-      if (activity.isNew) {
-        source.newPosts += 1;
-        counts.newPosts += 1;
-      } else counts.updatedThreads += 1;
-      matches.push(activity);
-    }
-  }
-
-  if (matches.length === 0) {
-    const summary = currentTime === null || !bySource.size
-      ? "No public discussion data is available yet."
-      : "No new posts or forum updates were collected in the past 24 hours.";
-    return { briefing: { day, kind: "empty", summary, events: [], scope }, counts };
-  }
-
-  const ranked = matches.sort((first, second) =>
-    (second.replyCount ?? -1) - (first.replyCount ?? -1) || second.latestAt - first.latestAt);
-  const topBySource = new Map<SourceId, OverviewActivity>();
-  for (const activity of ranked) {
-    if (!topBySource.has(activity.topic.source)) topBySource.set(activity.topic.source, activity);
-  }
-  const selected = new Set(topBySource.values());
-  for (const activity of ranked) {
-    if (selected.size >= discussionHighlightLimit) break;
-    selected.add(activity);
-  }
-  const events = ranked.filter((activity) => selected.has(activity)).map((activity) => toEvent(activity, true));
-  const { newPosts, updatedThreads } = counts;
-  const posted = `${topicCountFormat.format(newPosts)} new ${newPosts === 1 ? "post" : "posts"}`;
-  const updated = `${topicCountFormat.format(updatedThreads)} existing Nervos Talk ${updatedThreads === 1 ? "thread" : "threads"} with new activity`;
-  const summary = `Collected ${bySource.has("nervos-talk") ? `${posted} and ${updated}` : posted} in the past 24 hours.`;
-  return { briefing: { day, kind: "activity", summary, events, scope }, counts };
+export function publishedDiscussionEvents(items: readonly Topic[], windowEnd: string): BriefingEvent[] {
+  return Array.from(overviewActivities(items, Date.parse(windowEnd)).values(), (activity) => toEvent(activity, true));
 }
 
 export function findDiscussionOverviewEvent(items: readonly Topic[], now: number | null, id: string): BriefingEvent | null {

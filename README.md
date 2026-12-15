@@ -15,19 +15,19 @@ Open `/` for the English site. Old `/zh` and `/en` links redirect to `/` with th
 
 ## Data and deployment
 
-Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing groups recently fetched topics by publication date in Asia/Shanghai. The X feed receives published posts from the scheduled Grok collector. Reddit, a public Telegram feed, persistent briefing history, and alert delivery are pending connection.
+Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing stores published daily issues by reporting date for 100 days. The X feed receives published posts from the scheduled Grok collector. Reddit, a public Telegram feed, and alert delivery are pending connection.
 
 The Grok collection windows use Beijing time and exclude the ending timestamp. The 08:00 run covers the previous day at 20:00 through 08:00. The 20:00 run covers 08:00 through 20:00 on the same day.
 
-All sources shows available posts from X, Nervos Talk, and Reddit by original publication time and defaults to the past 24 hours. Vercel Schedules collects the Nervos Talk combined snapshot once per hour. Each collection reads the current views, likes, and replies for topics created within the past 30 days. The source card shows rolling creation counts and the nominal time of the next scheduled run in Beijing time.
+All sources shows available posts from X, Nervos Talk, and Reddit by original publication time and defaults to the past 24 hours. Vercel Schedules collects the Nervos Talk combined snapshot once per hour. Each collection reads the current views, likes, and replies for topics created within the past 30 days. The source card shows rolling creation counts and the nominal time of the next scheduled run in the browser's time zone.
 
 ### Homepage discussion summary
 
-The desktop Codex task starts at 08:30 Beijing time. It prepares inputs for the window ending at 08:00 Beijing time, checks the X morning and previous evening receipts and the Nervos Talk collection, and writes an English summary with original links. Keep the preparation files local and submit only `data/discussion-summary.json` on a `codex/discussion-summary-YYYY-MM-DD` branch. The discussion summary check verifies that the PR changes only that file. Once the validation and Vercel preview checks pass, merge the PR into `main` to deploy.
+The desktop Codex task starts at 00:30 UTC. It prepares inputs for the 24-hour window ending at 00:00 UTC, checks the two X batch receipts and the Nervos Talk collection, and writes an English summary with original links. Draft the new issue outside the repository, then use `node scripts/validate-discussion-summary.mjs --append <current-archive> <new-issue> <evidence>` to create the updated archive. This retains the most recent 100 reporting dates and removes expired issues. Submit only `data/discussion-summary.json` on a `codex/discussion-summary-YYYY-MM-DD` branch. The discussion summary check verifies the edited file and preserves the retained history. Once validation and the Vercel preview pass, merge the PR into `main` to deploy.
 
-The homepage shows the summary's coverage window and generation time. If a source is delayed, keep the last published summary until the new inputs are ready. The summary uses X and Nervos Talk.
+The homepage shows the summary's coverage window and generation time in UTC. If a source is delayed, keep the last published summary within the retention window. Use `--prune <current-archive>` to publish expired-date removals even when today's issue cannot be prepared. The summary uses X and Nervos Talk.
 
-Each highlight includes a `category` from the six published headings. The homepage displays only categories with highlights, in the following order.
+Each highlight includes a `category`, a self-contained `detail`, and original `urls`. Links follow the sentence inline. The homepage displays only categories with highlights, in the following order.
 
 | Category | What goes here |
 | --- | --- |
@@ -39,6 +39,8 @@ Each highlight includes a `category` from the six published headings. The homepa
 | Others | Relevant developments that do not fit the other headings. |
 
 Classify each highlight by what the update reports. For example, PagePay's Spark Program reply about testing printer payments belongs under Apps & Ecosystem Projects. A Spark funding decision belongs under DAOs & Funding. Group coverage of the same event into a single highlight and keep the relevant original links. When Telegram is authorized and connected, ordinary group discussion generally fits Community & Events, and substantive updates use the corresponding category.
+
+The same task selects up to ten original discussions from the verified reporting window for `featuredDiscussions`. Favor substantive project developments, technical discussions, and governance decisions. Skip routine support requests, price chatter, and duplicate coverage. The homepage uses the published order and deploys the selection and summary together from the same file.
 
 When the desktop sandbox restricts direct network requests, fetch the public snapshots through the Vercel connection and pass their JSON bodies to `node scripts/prepare-discussion-summary.mjs --x-receipts <path> --x-snapshot <path> --forum-snapshot <path>`. The same input checks apply.
 

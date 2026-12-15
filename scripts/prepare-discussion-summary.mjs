@@ -13,6 +13,8 @@ const maxResponseBytes = 4 * 1024 * 1024;
 const maxXPosts = 2000;
 const maxTalkTopics = 1000;
 const requestTimeoutMs = 18_000;
+const engagementCandidatesPerGroup = 16;
+const recentCandidatesPerGroup = 8;
 
 class InputNotReady extends Error {}
 
@@ -147,18 +149,20 @@ function readTopics(snapshot, source, max, now) {
   return items;
 }
 
-function prioritize(items, limit, kind) {
+function chooseEvidence(items, kind) {
   const activity = (item) => kind === 'thread-activity' ? item.updated : item.published;
-  return [...items].sort((a, b) => (b.engagement.replyCount ?? -1) - (a.engagement.replyCount ?? -1)
+  const newestFirst = (a, b) => activity(b) - activity(a) || a.id.localeCompare(b.id, 'en');
+  const engaged = [...items].sort((a, b) => (b.engagement.replyCount ?? -1) - (a.engagement.replyCount ?? -1)
     || (b.engagement.repostCount ?? -1) - (a.engagement.repostCount ?? -1)
     || (b.engagement.likeCount ?? -1) - (a.engagement.likeCount ?? -1)
-    || activity(b) - activity(a) || a.id.localeCompare(b.id, 'en'))
-    .slice(0, limit)
-    .map(({ id, source, url, title, publishedAt, updated, engagement }) => ({
-      id, source, kind, url, title, publishedAt,
-      ...(kind === 'thread-activity' ? { latestActivityAt: iso(updated) } : {}),
-      engagement,
-    }));
+    || newestFirst(a, b)).slice(0, engagementCandidatesPerGroup);
+  const included = new Set(engaged.map(({ id }) => id));
+  const recent = items.filter(({ id }) => !included.has(id)).sort(newestFirst).slice(0, recentCandidatesPerGroup);
+  return [...engaged, ...recent].map(({ id, source, url, title, publishedAt, updated, engagement }) => ({
+    id, source, kind, url, title, publishedAt,
+    ...(kind === 'thread-activity' ? { latestActivityAt: iso(updated) } : {}),
+    engagement,
+  }));
 }
 
 function collectX(snapshot, receipts, window, now) {
@@ -182,8 +186,8 @@ function collectX(snapshot, receipts, window, now) {
     throw new InputNotReady('The public X snapshot has fewer posts in a slot than its verified publication receipt.');
   }
   const hasSummary = ({ title }) => title !== 'English summary unavailable';
-  const evidence = [...prioritize(evening.filter(hasSummary), 15, 'new-post'),
-    ...prioritize(morning.filter(hasSummary), 15, 'new-post')];
+  const evidence = [...chooseEvidence(evening.filter(hasSummary), 'new-post'),
+    ...chooseEvidence(morning.filter(hasSummary), 'new-post')];
   return {
     source: 'x',
     lastCollectedAt: snapshot.lastCollectedAt,
@@ -207,7 +211,7 @@ function collectTalk(snapshot, window, now) {
   const newTopics = items.filter(({ published }) => published >= window.start && published < window.end);
   const activeThreads = items.filter(({ published, updated }) => published < window.start
     && updated >= window.start && updated < window.end);
-  const evidence = [...prioritize(newTopics, 15, 'new-topic'), ...prioritize(activeThreads, 15, 'thread-activity')];
+  const evidence = [...chooseEvidence(newTopics, 'new-topic'), ...chooseEvidence(activeThreads, 'thread-activity')];
   return {
     source: 'nervos-talk',
     lastCollectedAt: snapshot.collection.lastCollectedAt,

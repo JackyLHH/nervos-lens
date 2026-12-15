@@ -29,4 +29,10 @@ jobs:
         run: |
           changed_files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
           test "$changed_files" = data/discussion-summary.json
-      - run: node scripts/validate-discussion-summary.mjs
+      - name: Verify the archive update and retention
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base_archive="$RUNNER_TEMP/discussion-summary-base.json"
+          git show "${BASE_SHA}:data/discussion-summary.json" > "$base_archive"
+          node scripts/validate-discussion-summary.mjs --compare-base "$base_archive" data/discussion-summary.json

@@ -1,63 +1,153 @@
 {
-  "windowStart": "2026-12-14T00:00:00.000Z",
-  "windowEnd": "2026-12-15T00:00:00.000Z",
-  "generatedAt": "2026-12-15T08:33:59.408Z",
-  "sources": [
-    "x",
-    "nervos-talk"
-  ],
-  "overview": "Fiber apps, post-quantum signing and DAO proposals featured in 18 collected X posts and six new Nervos Talk topics. Forum contributors explored how CKB scripts can work together, and the PagePay proposer responded to feedback on an earlier thread.",
-  "highlights": [
+  "issues": [
     {
-      "category": "Community & Events",
-      "title": "Fiber hackathon",
-      "detail": "An X post announced a $20,000 Fiber hackathon and encouraged participants to build apps for end users.",
-      "urls": [
-        "https://x.com/shelleymaeph/status/2132296736844722309"
-      ]
-    },
-    {
-      "category": "Apps & Ecosystem Projects",
-      "title": "FiberCircle and Oppalix testnet demos",
-      "detail": "FiberCircle reported 20 payments across five wallets in a testnet demo. Oppalix invited users to test CKB and cWBTC swaps on Fiber testnet.",
-      "urls": [
-        "https://talk.nervos.org/t/11469",
-        "https://talk.nervos.org/t/11470"
-      ]
-    },
-    {
-      "category": "Protocol & Infrastructure",
-      "title": "Optional post-quantum signing on CKB",
-      "detail": "X posts discussed how a CKB lock script can let users opt into SPHINCS+ signatures on mainnet without a hard fork.",
-      "urls": [
-        "https://x.com/0xrajaking/status/2132418145013084308",
-        "https://x.com/justholdit2021/status/2132514751859015791"
-      ]
-    },
-    {
-      "category": "DAOs & Funding",
-      "title": "CKAutomata and QuotaCell reach voting thresholds",
-      "detail": "CKB Community Fund DAO updates reported that CKAutomata reached the endorsement threshold for a vote and that QuotaCell qualified to proceed to a Metaforo vote.",
-      "urls": [
-        "https://x.com/ckbdaoupdates/status/2132295136935805013",
-        "https://x.com/ckbdaoupdates/status/2132458264587874553"
-      ]
-    },
-    {
-      "category": "Protocol & Infrastructure",
-      "title": "Composing CKB scripts",
-      "detail": "Two Nervos Talk posts explored how CellScript Recipes could combine contract actions in a single transaction and how overlapping rules could leave a Cell with no viable way to spend it.",
-      "urls": [
-        "https://talk.nervos.org/t/11464",
-        "https://talk.nervos.org/t/11465"
-      ]
-    },
-    {
-      "category": "Apps & Ecosystem Projects",
-      "title": "PagePay responds to Spark Program feedback",
-      "detail": "PagePay’s proposer outlined plans to test per-page Fiber payments on a real printer and cap how many payments are held at once.",
-      "urls": [
-        "https://talk.nervos.org/t/11403"
+      "windowStart": "2026-12-14T00:00:00.000Z",
+      "windowEnd": "2026-12-15T00:00:00.000Z",
+      "generatedAt": "2026-12-15T08:33:59.408Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "overview": "Fiber apps, post-quantum signing and DAO proposals featured in 18 collected X posts and six new Nervos Talk topics. Forum contributors explored how CKB scripts can work together, and the PagePay proposer responded to feedback on an earlier thread.",
+      "highlights": [
+        {
+          "category": "Community & Events",
+          "detail": "An X post announced a $20,000 Fiber hackathon and encouraged participants to build apps for end users.",
+          "urls": [
+            "https://x.com/shelleymaeph/status/2132296736844722309"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "FiberCircle reported 20 payments across five wallets in a testnet demo. Oppalix invited users to test CKB and cWBTC swaps on Fiber testnet.",
+          "urls": [
+            "https://talk.nervos.org/t/11469",
+            "https://talk.nervos.org/t/11470"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "X posts discussed how a CKB lock script can let users opt into SPHINCS+ signatures on mainnet without a hard fork.",
+          "urls": [
+            "https://x.com/0xrajaking/status/2132418145013084308",
+            "https://x.com/justholdit2021/status/2132514751859015791"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "CKB Community Fund DAO updates reported that CKAutomata reached the endorsement threshold for a vote and that QuotaCell qualified to proceed to a Metaforo vote.",
+          "urls": [
+            "https://x.com/ckbdaoupdates/status/2132295136935805013",
+            "https://x.com/ckbdaoupdates/status/2132458264587874553"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Two Nervos Talk posts explored how CellScript Recipes could combine contract actions in a single transaction and how overlapping rules could leave a Cell with no viable way to spend it.",
+          "urls": [
+            "https://talk.nervos.org/t/11464",
+            "https://talk.nervos.org/t/11465"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "PagePay’s proposer outlined plans to test per-page Fiber payments on a real printer and cap how many payments are held at once.",
+          "urls": [
+            "https://talk.nervos.org/t/11403"
+          ]
+        }
+      ],
+      "featuredDiscussions": [
+        {
+          "id": "x:2132296736844722309",
+          "source": "x",
+          "title": "Shelley announced Fiber Network’s $20,000 hackathon and invited participants to build products for end users.",
+          "url": "https://x.com/shelleymaeph/status/2132296736844722309",
+          "publishedAt": "2026-12-14T02:08:52.000Z",
+          "updatedAt": "2026-12-14T02:08:52.000Z",
+          "replyCount": 3
+        },
+        {
+          "id": "nervos-talk:11464",
+          "source": "nervos-talk",
+          "title": "CellScript Recipes: Declarative Composition for CKB",
+          "url": "https://talk.nervos.org/t/11464",
+          "publishedAt": "2026-12-14T04:21:20.767Z",
+          "updatedAt": "2026-12-14T04:21:20.767Z",
+          "replyCount": 1
+        },
+        {
+          "id": "x:2132418145013084308",
+          "source": "x",
+          "title": "Raja explained that CKB can support post-quantum signatures through lock scripts without a hard fork and that SPHINCS+ is already available on mainnet.",
+          "url": "https://x.com/0xrajaking/status/2132418145013084308",
+          "publishedAt": "2026-12-14T10:11:18.000Z",
+          "updatedAt": "2026-12-14T10:11:18.000Z",
+          "replyCount": 2
+        },
+        {
+          "id": "x:2132492634706837609",
+          "source": "x",
+          "title": "A developer shared RetryToll, a spending control tool for AI agents built on Nervos’s Fiber Network.",
+          "url": "https://x.com/deeen_codes/status/2132492634706837609",
+          "publishedAt": "2026-12-14T15:07:18.000Z",
+          "updatedAt": "2026-12-14T15:07:18.000Z",
+          "replyCount": 5
+        },
+        {
+          "id": "nervos-talk:11469",
+          "source": "nervos-talk",
+          "title": "FiberCircle PoC — Five wallets, five rounds and 20 Fiber payments on CKB Testnet",
+          "url": "https://talk.nervos.org/t/11469",
+          "publishedAt": "2026-12-14T16:47:10.343Z",
+          "updatedAt": "2026-12-14T16:47:10.343Z",
+          "replyCount": 0
+        },
+        {
+          "id": "nervos-talk:11470",
+          "source": "nervos-talk",
+          "title": "Try Oppalix: swap CKB and cWBTC on Fiber (Testnet)",
+          "url": "https://talk.nervos.org/t/11470",
+          "publishedAt": "2026-12-14T21:07:18.114Z",
+          "updatedAt": "2026-12-14T21:07:18.114Z",
+          "replyCount": 0
+        },
+        {
+          "id": "x:2132295136935805013",
+          "source": "x",
+          "title": "The CKB Community Fund DAO reported that the CKAutomata proposal reached the 30-like threshold to advance to a vote.",
+          "url": "https://x.com/ckbdaoupdates/status/2132295136935805013",
+          "publishedAt": "2026-12-14T02:02:31.000Z",
+          "updatedAt": "2026-12-14T02:02:31.000Z",
+          "replyCount": 0
+        },
+        {
+          "id": "nervos-talk:11403",
+          "source": "nervos-talk",
+          "title": "Spark Program | PagePay: pay only for the pages that actually print, settled per page over Fiber",
+          "url": "https://talk.nervos.org/t/11403",
+          "publishedAt": "2026-12-02T00:20:36.391Z",
+          "updatedAt": "2026-12-14T21:49:41.631Z",
+          "replyCount": 2
+        },
+        {
+          "id": "nervos-talk:11467",
+          "source": "nervos-talk",
+          "title": "Poker with no dealer and no custody on CKB: a case study",
+          "url": "https://talk.nervos.org/t/11467",
+          "publishedAt": "2026-12-14T15:18:46.749Z",
+          "updatedAt": "2026-12-14T15:18:46.749Z",
+          "replyCount": 0
+        },
+        {
+          "id": "x:2132468154052059215",
+          "source": "x",
+          "title": "CKBA explained how replay attacks work and how replay protection can prevent unintended transfers across chains after a hard fork.",
+          "url": "https://x.com/ckba_build/status/2132468154052059215",
+          "publishedAt": "2026-12-14T13:30:01.000Z",
+          "updatedAt": "2026-12-14T13:30:01.000Z",
+          "replyCount": 0
+        }
       ]
     }
   ]

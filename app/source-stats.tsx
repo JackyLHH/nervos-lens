@@ -1,3 +1,6 @@
+"use client";
+
+import { useLocalTimeFormatter } from "./local-time";
 import "./source-stats.css";
 
 export type CollectionCounts = { last24Hours: number; last7Days: number; last30Days: number };
@@ -19,9 +22,9 @@ const windows = [
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
 const beijingOffset = 8 * hour;
-const timeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Shanghai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
+const timeOptions: Intl.DateTimeFormatOptions = {
+  month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+};
 const countFormat = new Intl.NumberFormat("en-US");
 
 function nextXCollectionAt(now: number | null): number | null {
@@ -45,11 +48,12 @@ function Unavailable() {
   return <><span aria-hidden="true">—</span><span className="sr-only">Unavailable</span></>;
 }
 
-function CollectionTime({ date }: { date: Date | null }) {
+function CollectionTime({ date, timeFormat }: { date: Date | null; timeFormat: Intl.DateTimeFormat }) {
   return date ? <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time> : <Unavailable />;
 }
 
 export function SourceStats({ counts, countsArePartial, countsAsOf, lastCollectedAt, nextCollectedAt }: SourceStatsProps) {
+  const timeFormat = useLocalTimeFormatter(timeOptions);
   const counted = dateAt(countsAsOf);
   const last = dateAt(lastCollectedAt);
   const next = dateAt(nextCollectedAt);
@@ -77,17 +81,17 @@ export function SourceStats({ counts, countsArePartial, countsAsOf, lastCollecte
       </span>
       {counts && counted && (
         <span className="source-stats-counted">
-          Counted as of <CollectionTime date={counted} />
+          Counted as of <CollectionTime date={counted} timeFormat={timeFormat} />
         </span>
       )}
       <span className="source-stats-timing">
         <span className="source-stats-time-row">
           <span>Last collection</span>
-          <span className="source-stats-time-value"><CollectionTime date={last} /></span>
+          <span className="source-stats-time-value"><CollectionTime date={last} timeFormat={timeFormat} /></span>
         </span>
         <span className="source-stats-time-row">
           <span>Next collection</span>
-          <span className="source-stats-time-value"><CollectionTime date={next} /></span>
+          <span className="source-stats-time-value"><CollectionTime date={next} timeFormat={timeFormat} /></span>
         </span>
       </span>
     </span>

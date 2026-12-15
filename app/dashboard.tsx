@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { beijingDay, deriveDiscussionOverview, findDiscussionOverviewEvent, getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
-import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
-import { isInDiscussionWindow } from "../lib/discussion-window";
+import { findDiscussionOverviewEvent, getExternalUrl, publishedDiscussionEvents, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
+import { discussionSummaryArchiveDays, type PublishedDiscussionSummary } from "../lib/discussion-summary";
+import { discussionDayMs, isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
 import { ForumParticipantCount } from "./forum-participant-count";
+import { useLocalTimeFormatter } from "./local-time";
 import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
 import { XFeed } from "./x-feed";
@@ -28,7 +29,6 @@ type Snapshot = {
   asOf: string | null;
   sources: { id: SourceId; status: "active" | "degraded" }[];
   items: Topic[];
-  archive?: Topic[];
   collection?: { lastCollectedAt: string; complete: boolean };
 };
 type ForumScope = "combined" | "latest";
@@ -64,23 +64,24 @@ const navigation = [
   ["coverage", "Coverage"],
 ] as const;
 
-const timeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Shanghai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
+const timeOptions: Intl.DateTimeFormatOptions = {
+  month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+};
 const hourMs = 60 * 60 * 1000;
 
 function isSource(value: string | null): value is SourceId {
   return platforms.some((source) => source === value);
 }
 
-function Time({ value }: { value: string }) {
+function Time({ value, formatter }: { value: string; formatter: Intl.DateTimeFormat }) {
   const time = new Date(value);
   if (!Number.isFinite(time.valueOf())) return <span>Unknown time</span>;
-  return <time dateTime={value}>{timeFormat.format(time)}</time>;
+  return <time dateTime={value}>{formatter.format(time)}</time>;
 }
 
-export default function Dashboard({ publishedSummary }: { publishedSummary?: PublishedDiscussionSummary | null }) {
+export default function Dashboard({ publishedIssues }: { publishedIssues: readonly PublishedDiscussionSummary[] }) {
   const params = useSearchParams();
+  const timeFormat = useLocalTimeFormatter(timeOptions);
   const [forumResults, setForumResults] = useState<Partial<Record<ForumScope, ForumResult>>>({});
   const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
   const [xFailed, setXFailed] = useState(false);
@@ -90,6 +91,10 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
   const [now, setNow] = useState<number | null>(null);
   const requestedView = params.get("view");
   const view: View = requestedView === "event" ? "event" : navigation.find(([id]) => id === requestedView)?.[0] ?? "today";
+  const requestedDay = params.get("day");
+  const isDigest = view === "digest";
+  const isArchivedEvent = view === "event" && requestedDay !== null;
+  const needsLiveSources = !isDigest && !isArchivedEvent;
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
   const isOverview = view === "today" || view === "event";
@@ -109,6 +114,7 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
   const xConnected = xSnapshot?.status === "active";
 
   useEffect(() => {
+    if (!needsLiveSources) return;
     const controller = new AbortController();
     async function refresh(scope: ForumScope) {
       try {
@@ -135,9 +141,10 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
     }
     void refresh(forumScope);
     return () => controller.abort();
-  }, [forumScope, reload]);
+  }, [forumScope, needsLiveSources, reload]);
 
   useEffect(() => {
+    if (!needsLiveSources) return;
     const controller = new AbortController();
     let inFlight = false;
 
@@ -176,30 +183,39 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
       document.removeEventListener("visibilitychange", refreshVisibleFeed);
       window.removeEventListener("focus", refreshVisibleFeed);
     };
-  }, [showSourceStats, reload]);
+  }, [needsLiveSources, showSourceStats, reload]);
 
   useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(interval);
+    const updateClock = () => setNow(Date.now());
+    const initial = window.setTimeout(updateClock, 0);
+    const interval = window.setInterval(updateClock, 60_000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+    };
   }, []);
 
+  const issues = useMemo(() => {
+    if (now === null) return publishedIssues;
+    const oldest = (Math.floor(now / discussionDayMs) - discussionSummaryArchiveDays + 1) * discussionDayMs;
+    return publishedIssues.filter(({ windowEnd }) => Date.parse(windowEnd) >= oldest);
+  }, [now, publishedIssues]);
+  const publishedSummary = issues[0] ?? null;
   const overviewTopics = useMemo(
     () => [...(combinedForum?.items ?? []), ...(xSnapshot?.items ?? [])],
     [combinedForum, xSnapshot],
   );
-  const overview = useMemo(() => {
-    const availableSources = new Set<SourceId>();
-    for (const source of combinedForum?.sources ?? []) {
-      if (source.status === "active") availableSources.add(source.id);
-    }
-    for (const topic of overviewTopics) availableSources.add(topic.source);
-    if (xConnected) availableSources.add("x");
-    return deriveDiscussionOverview(overviewTopics, now, discussionPlatforms.filter((source) => availableSources.has(source)));
-  }, [combinedForum, now, overviewTopics, xConnected]);
-  const { briefing } = overview;
+  const highlights = useMemo(
+    () => publishedSummary ? publishedDiscussionEvents(publishedSummary.featuredDiscussions, publishedSummary.windowEnd) : [],
+    [publishedSummary],
+  );
   const eventId = params.get("id");
+  const eventIssue = isArchivedEvent
+    ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === requestedDay)
+    : undefined;
+  const eventHighlights = eventIssue ? publishedDiscussionEvents(eventIssue.featuredDiscussions, eventIssue.windowEnd) : isArchivedEvent ? [] : highlights;
   const event = view === "event" && eventId
-    ? briefing.events.find((entry) => entry.id === eventId) ?? findDiscussionOverviewEvent(overviewTopics, now, eventId)
+    ? eventHighlights.find((entry) => entry.id === eventId) ?? (isArchivedEvent ? null : findDiscussionOverviewEvent(overviewTopics, now, eventId))
     : null;
   const normalizedQuery = query.trim().toLowerCase();
   const feedAgeRange = feedAgeSelection?.source === sourceId ? feedAgeSelection.range : past24HoursFeedAgeRange;
@@ -276,7 +292,7 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
               </span>
               {!isX && (!isTalk || !withStats) && <span className="source-detail">{sourceDetails[source]}</span>}
               {isTalk && !withStats && snapshot?.asOf && (
-                <span className="source-timestamp">Forum snapshot <Time value={snapshot.asOf} /></span>
+                <span className="source-timestamp">Forum snapshot <Time value={snapshot.asOf} formatter={timeFormat} /></span>
               )}
               {isTalk && withStats && (
                 <SourceStats counts={talkCounts}
@@ -292,7 +308,7 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
                   lastCollectedAt={xSnapshot?.lastCollectedAt ?? null} />
               )}
               {isX && !withStats && xSnapshot?.asOf && (
-                <span className="source-timestamp">Last published <Time value={xSnapshot.asOf} /></span>
+                <span className="source-timestamp">Last published <Time value={xSnapshot.asOf} formatter={timeFormat} /></span>
               )}
             </button>
           );
@@ -321,7 +337,7 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
           <div className="section-navigation">
             {navigation.map(([id, label]) => (
               <button key={id} type="button" className="section-button"
-                aria-pressed={view === id || (view === "event" && id === "today")}
+                aria-pressed={view === id || (view === "event" && id === (isArchivedEvent ? "digest" : "today"))}
                 onClick={() => id === "feed" ? openFeed() : go(id)}>
                 {label}
               </button>
@@ -330,26 +346,22 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
         </nav>
 
         <main id="main" tabIndex={-1} className="main-content">
-          {(view === "today" || (view === "event" && !event)) && (
-            <>
-              <TodayOverview briefing={briefing}
-                publishedSummary={publishedSummary}
-                isCurrentDay={now !== null && briefing.day === beijingDay(now)}
-                onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()} />
-              <section className="platform-directory" aria-labelledby="platform-heading">
-                <h2 id="platform-heading">Platform discussions</h2>
-                {renderPlatforms(true)}
-              </section>
-            </>
+          {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
+            <TodayOverview highlights={highlights}
+              publishedSummary={publishedSummary}
+              platforms={renderPlatforms(true)}
+              onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()} />
           )}
 
-          {view === "event" && event && <EventDetail event={event} onBack={() => go("today")} />}
+          {view === "event" && event && (
+            <EventDetail event={event} backLabel={eventIssue ? "Back to Daily Briefing" : undefined}
+              onBack={() => eventIssue ? go("digest", { day: eventIssue.windowEnd.slice(0, 10) }) : go("today")} />
+          )}
 
           {view === "feed" && (
             <>
               <div className="page-heading">
                 <h1>Discussions</h1>
-                <span className="timezone">Beijing time</span>
               </div>
               {renderPlatforms(true)}
               {failed && isForumView && (
@@ -401,8 +413,8 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
                               : <span className="topic-title">{topic.title}</span>}
                           </div>
                           <div className="topic-times">
-                            <span>Posted <Time value={topic.publishedAt} /></span>
-                            {!isAllFeed && <span>Updated <Time value={topic.updatedAt} /></span>}
+                            <span>Posted <Time value={topic.publishedAt} formatter={timeFormat} /></span>
+                            {!isAllFeed && <span>Updated <Time value={topic.updatedAt} formatter={timeFormat} /></span>}
                           </div>
                           {isAllFeed || isTalkFeed ? (
                             <dl className="topic-metrics">
@@ -447,9 +459,9 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
             </>
           )}
 
-          {view === "digest" && (
-            <DailyDigest items={snapshot?.archive ?? snapshot?.items ?? []} editorial={null}
-              now={now} day={params.get("day")} onSelectDay={(day) => go("digest", { day })} onBrowse={openFeed} />
+          {(isDigest || (isArchivedEvent && !event)) && (
+            <DailyDigest issues={issues} day={requestedDay} onSelectDay={(day) => go("digest", { day })}
+              onOpenEvent={(id, day) => go("event", { id, day })} />
           )}
 
           {view === "coverage" && (
@@ -467,10 +479,10 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
                 <dl className="coverage-rules">
                   <div><dt>Original posts</dt>
                     <dd>Discussion titles retain their original language and link to the source.</dd></div>
-                  <div><dt>X collection times</dt>
-                    <dd>In Beijing time, the morning run covers 20:00 the previous day to 08:00, and the evening run covers 08:00 to 20:00.</dd></div>
+                  <div><dt>X collection schedule</dt>
+                    <dd>Posts are collected twice daily. Each run covers the previous 12 hours.</dd></div>
                   <div><dt>Briefings and alerts</dt>
-                    <dd>The preview shows recently collected discussions in Beijing time. Scheduled briefs, AI analysis, and alerts are in development.</dd></div>
+                    <dd>Daily discussion summaries appear on the homepage. Alert delivery is in development.</dd></div>
                 </dl>
               </section>
             </div>

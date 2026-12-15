@@ -1,11 +1,20 @@
-import { getExternalUrl } from "./briefing";
-import { discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory } from "./discussion-summary-categories";
+import { getExternalUrl, type Topic } from "./briefing";
+import {
+  discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory,
+} from "./discussion-summary-categories";
 import { discussionDayMs } from "./discussion-window";
+
+export { discussionSummaryArchiveDays };
 
 const summarySources = ["x", "nervos-talk"] as const;
 const sourceHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "talk.nervos.org"]);
+const featuredLimit = 10;
+const featuredUrls = {
+  x: /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/([1-9]\d{0,19})$/,
+  "nervos-talk": /^https:\/\/talk\.nervos\.org\/t\/([1-9]\d{0,15})$/,
+};
 
-type SummaryHighlight = { category?: DiscussionSummaryCategory; title: string; detail: string; urls: string[] };
+type SummaryHighlight = { category?: DiscussionSummaryCategory; title?: string; detail: string; urls: string[] };
 
 export type PublishedDiscussionSummary = {
   windowStart: string;
@@ -14,6 +23,7 @@ export type PublishedDiscussionSummary = {
   sources: typeof summarySources;
   overview: string;
   highlights: SummaryHighlight[];
+  featuredDiscussions: Topic[];
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -31,9 +41,9 @@ function summaryTime(value: unknown): number {
 function summaryHighlight(value: unknown): SummaryHighlight | null {
   const row = record(value);
   if (!row) return null;
-  const title = typeof row.title === "string" ? row.title.trim() : "";
+  const title = typeof row.title === "string" ? row.title.trim() : undefined;
   const detail = typeof row.detail === "string" ? row.detail.trim() : "";
-  if (!title || !detail || !Array.isArray(row.urls) || row.urls.length === 0) return null;
+  if ((row.title !== undefined && !title) || !detail || !Array.isArray(row.urls) || row.urls.length === 0) return null;
 
   let category: DiscussionSummaryCategory | undefined;
   if (Object.hasOwn(row, "category")) {
@@ -49,7 +59,27 @@ function summaryHighlight(value: unknown): SummaryHighlight | null {
     if (port || !sourceHosts.has(hostname)) return null;
     urls.add(url);
   }
-  return { ...(category && { category }), title, detail, urls: [...urls] };
+  return { ...(category && { category }), ...(title && { title }), detail, urls: [...urls] };
+}
+
+function featuredDiscussion(value: unknown, start: number, end: number): Topic | null {
+  const row = record(value);
+  if (!row || (row.source !== "x" && row.source !== "nervos-talk") || typeof row.url !== "string"
+    || typeof row.title !== "string" || row.title.length > (row.source === "x" ? 500 : 350)) return null;
+
+  const { source, url, replyCount } = row;
+  const match = featuredUrls[source].exec(url);
+  if (!match || url !== url.trim() || (source === "nervos-talk" && !Number.isSafeInteger(Number(match[1])))) return null;
+
+  const id = `${source}:${match[1]}`;
+  const title = row.title.trim();
+  const published = summaryTime(row.publishedAt);
+  const updated = summaryTime(row.updatedAt);
+  if (id !== row.id || !title
+    || !Number.isFinite(published) || !Number.isFinite(updated) || published > updated || updated < start || updated >= end
+    || (replyCount !== null && (typeof replyCount !== "number" || !Number.isSafeInteger(replyCount) || replyCount < 0))) return null;
+
+  return { id, source, title, url, publishedAt: new Date(published).toISOString(), updatedAt: new Date(updated).toISOString(), replyCount };
 }
 
 export function readDiscussionSummary(value: unknown): PublishedDiscussionSummary | null {
@@ -65,6 +95,17 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
   const end = summaryTime(summary.windowEnd);
   const generated = summaryTime(summary.generatedAt);
   if (start % discussionDayMs !== 0 || end - start !== discussionDayMs || !Number.isFinite(generated) || generated < end) return null;
+
+  const featured = Object.hasOwn(summary, "featuredDiscussions") ? summary.featuredDiscussions : [];
+  if (!Array.isArray(featured) || featured.length > featuredLimit) return null;
+  const featuredDiscussions: Topic[] = [];
+  const featuredIds = new Set<string>();
+  for (const value of featured) {
+    const discussion = featuredDiscussion(value, start, end);
+    if (!discussion || featuredIds.has(discussion.id)) return null;
+    featuredIds.add(discussion.id);
+    featuredDiscussions.push(discussion);
+  }
 
   const highlights: SummaryHighlight[] = [];
   let categorized: boolean | undefined;
@@ -84,5 +125,25 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
     sources: summarySources,
     overview,
     highlights,
+    featuredDiscussions,
   };
+}
+
+export function readDiscussionSummaryArchive(value: unknown): PublishedDiscussionSummary[] {
+  const archive = record(value);
+  if (!archive) return [];
+  const candidates = Object.hasOwn(archive, "issues") ? archive.issues : [archive];
+  if (!Array.isArray(candidates)) return [];
+
+  const byDay = new Map<string, PublishedDiscussionSummary>();
+  for (const candidate of candidates) {
+    const issue = readDiscussionSummary(candidate);
+    if (!issue) continue;
+    const day = issue.windowEnd.slice(0, 10);
+    if (!byDay.has(day)) byDay.set(day, issue);
+  }
+
+  return [...byDay.values()]
+    .sort((first, second) => second.windowEnd.localeCompare(first.windowEnd))
+    .slice(0, discussionSummaryArchiveDays);
 }

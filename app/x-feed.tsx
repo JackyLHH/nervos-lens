@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getExternalUrl, topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
 import type { FeedAgeRange } from "./feed-age-filter";
-import { preloadXWidgets, xMetrics, XPostEmbed, xTimeFormat } from "./x-post-embed";
+import { useLocalTimeFormatter } from "./local-time";
+import { preloadXWidgets, xMetrics, XPostEmbed, xTimeOptions } from "./x-post-embed";
 
 const xListMetrics = [...xMetrics, { key: "repostCount", label: "Reposts" }] as const;
 
@@ -21,7 +22,11 @@ function pixels(value: string): number {
   return Number.parseFloat(value) || 0;
 }
 
-function XPostRow({ post, publishedAt }: { post: Topic; publishedAt: number }) {
+function XPostRow({ post, publishedAt, timeFormat }: {
+  post: Topic;
+  publishedAt: number;
+  timeFormat: Intl.DateTimeFormat;
+}) {
   const url = getExternalUrl(post.url);
   const author = post.author?.trim().replace(/^@+/, "");
 
@@ -38,8 +43,8 @@ function XPostRow({ post, publishedAt }: { post: Topic; publishedAt: number }) {
         )}
       </div>
       <div className="x-post-row-time">
-        <span className="x-post-row-label">Posted (Beijing time)</span>
-        <time dateTime={post.publishedAt}>{xTimeFormat.format(publishedAt)}</time>
+        <span className="x-post-row-label">Posted</span>
+        <time dateTime={post.publishedAt}>{timeFormat.format(publishedAt)}</time>
       </div>
       <dl className="x-post-row-metrics">
         {xListMetrics.map(({ key, label }) => {
@@ -61,7 +66,11 @@ function XPostRow({ post, publishedAt }: { post: Topic; publishedAt: number }) {
   );
 }
 
-function XCardFeed({ posts, selection }: { posts: readonly Topic[]; selection: string }) {
+function XCardFeed({ posts, selection, timeFormat }: {
+  posts: readonly Topic[];
+  selection: string;
+  timeFormat: Intl.DateTimeFormat;
+}) {
   const [page, setPage] = useState({ selection, limit: cardsPerBatch });
   const [progress, setProgress] = useState({ orderedIds: "", ready: 0 });
   const listRef = useRef<HTMLOListElement>(null);
@@ -156,7 +165,7 @@ function XCardFeed({ posts, selection }: { posts: readonly Topic[]; selection: s
   return (
     <div className="x-card-feed">
       <ol ref={listRef} className="x-post-list" aria-label="X posts" aria-busy={loading}>
-        {cards.map((post) => <li key={post.id}><XPostEmbed topic={post} /></li>)}
+        {cards.map((post) => <li key={post.id}><XPostEmbed topic={post} timeFormat={timeFormat} /></li>)}
       </ol>
       {loading && <p className="x-card-feed-status" role="status">Loading X posts…</p>}
       {hasMore && !loading && (
@@ -178,6 +187,7 @@ export function XFeed({ posts, now, ageRangeKey, searchQuery }: {
 }) {
   const [sort, setSort] = useState<Sort>("viewCount");
   const [display, setDisplay] = useState<DisplayMode>("list");
+  const timeFormat = useLocalTimeFormatter(xTimeOptions);
   const orderedPosts = useMemo(() => {
     if (now === null || !Number.isFinite(now)) return [];
     return posts.map((post) => ({
@@ -227,19 +237,22 @@ export function XFeed({ posts, now, ageRangeKey, searchQuery }: {
         </p>
       )}
       {orderedPosts.length > 0 && display === "cards" && (
-        <XCardFeed posts={orderedPosts.map(({ post }) => post)} selection={`${ageRangeKey}\u0000${sort}\u0000${searchQuery}`} />
+        <XCardFeed posts={orderedPosts.map(({ post }) => post)} selection={`${ageRangeKey}\u0000${sort}\u0000${searchQuery}`}
+          timeFormat={timeFormat} />
       )}
       {orderedPosts.length > 0 && display === "list" && (
         <>
           <div className="x-post-row x-post-row-heading" aria-hidden="true">
             <span>Summary</span>
-            <span>Posted (Beijing time)</span>
+            <span>Posted</span>
             <div className="x-post-row-metrics">
               {xListMetrics.map(({ key, label }) => <span key={key}>{label}</span>)}
             </div>
           </div>
           <ol className="x-post-row-list" role="list" aria-label="X posts">
-            {orderedPosts.map(({ post, publishedAt }) => <XPostRow key={post.id} post={post} publishedAt={publishedAt} />)}
+            {orderedPosts.map(({ post, publishedAt }) => (
+              <XPostRow key={post.id} post={post} publishedAt={publishedAt} timeFormat={timeFormat} />
+            ))}
           </ol>
         </>
       )}

@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useRef, useState } from "react";
 import { topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
 
@@ -28,14 +26,13 @@ const widgetOrigins = [
 ];
 const widgetTimeout = 10_000;
 const xHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"]);
-export const xTimeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Shanghai",
+export const xTimeOptions: Intl.DateTimeFormatOptions = {
   month: "short",
   day: "numeric",
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
-});
+};
 
 let loadingWidgets: Promise<XWidgets> | undefined;
 
@@ -132,11 +129,12 @@ function parsePostUrl(value: string): { id: string; url: string; author?: string
   }
 }
 
-function PostCard({ topic, author, postId, postUrl }: {
+function PostCard({ topic, author, postId, postUrl, timeFormat }: {
   topic: Topic;
   author?: string;
   postId: string | null;
   postUrl: string | null;
+  timeFormat: Intl.DateTimeFormat;
 }) {
   const widgetRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<EmbedState>(postId ? "loading" : "fallback");
@@ -199,7 +197,7 @@ function PostCard({ topic, author, postId, postUrl }: {
             <span className="x-post-kicker">X</span>
             <span>{author ? `@${author}` : "Unknown author"}</span>
             {Number.isFinite(published.valueOf()) && (
-              <time dateTime={topic.publishedAt}>{xTimeFormat.format(published)}</time>
+              <time dateTime={topic.publishedAt}>{timeFormat.format(published)}</time>
             )}
           </p>
           {observedMetrics.length > 0 && (
@@ -216,10 +214,11 @@ function PostCard({ topic, author, postId, postUrl }: {
   );
 }
 
-export function XPostEmbed({ topic }: { topic: Topic }) {
+export function XPostEmbed({ topic, timeFormat }: { topic: Topic; timeFormat: Intl.DateTimeFormat }) {
   const post = parsePostUrl(topic.url);
   const knownId = topic.id.match(/^x:([1-9]\d{0,19})$/)?.[1];
   const postUrl = post?.url ?? (knownId ? `https://x.com/i/status/${knownId}` : null);
   const author = topic.author?.trim().replace(/^@+/, "") || post?.author;
-  return <PostCard key={post?.id ?? topic.id} topic={topic} author={author} postId={post?.id ?? null} postUrl={postUrl} />;
+  return <PostCard key={post?.id ?? topic.id} topic={topic} author={author} postId={post?.id ?? null}
+    postUrl={postUrl} timeFormat={timeFormat} />;
 }
