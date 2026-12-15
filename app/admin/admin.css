@@ -1,12 +1,10 @@
 .admin-shell { min-height: calc(100svh - 4.15rem); }
 .admin-shell + .site-footer .workspace { min-height: 0; }
-.admin-topbar { max-width: 74rem; flex-wrap: wrap; }
+.admin-topbar { flex-wrap: wrap; }
 .admin-main {
-  max-width: 74rem;
-  margin-inline: auto;
-  padding: clamp(1.6rem, 5vw, 3.65rem) clamp(1rem, 4vw, 3rem) 4rem;
+  padding: clamp(1.6rem, 5vw, 3.65rem) var(--page-gutter) 4rem;
 }
-.admin-main-signin { max-width: 33rem; }
+.admin-main-signin .admin-signin { max-inline-size: 30rem; margin-inline: auto; }
 .admin-heading { margin-bottom: 1.7rem; }
 .admin-heading h1, .admin-signin h1 {
   font-family: var(--serif);

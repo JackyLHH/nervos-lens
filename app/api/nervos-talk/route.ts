@@ -129,7 +129,7 @@ function snapshot(
   }, { status: httpStatus, headers: { "Cache-Control": "no-store" } });
 }
 
-async function fetchTopicList(url: string, signal: AbortSignal) {
+async function fetchForumJson(url: string, signal: AbortSignal) {
   const response = await fetch(url, {
     headers: { Accept: "application/json", "User-Agent": "NervosLens/1.0" },
     cache: "no-store",
@@ -141,7 +141,12 @@ async function fetchTopicList(url: string, signal: AbortSignal) {
     throw new Error("Nervos Talk request unavailable");
   }
 
-  return { response, ...topicList(await readForumJson(response)) };
+  return { response, payload: await readForumJson(response) };
+}
+
+async function fetchTopicList(url: string, signal: AbortSignal) {
+  const { response, payload } = await fetchForumJson(url, signal);
+  return { response, ...topicList(payload) };
 }
 
 const publicForumSnapshot = unstable_cache(async () => {
@@ -205,6 +210,37 @@ function canRefresh(authorization: string | null): boolean {
   return timingSafeEqual(supplied, expected);
 }
 
+function participantResult(participantCount: number | null, status = 200) {
+  return Response.json({ participantCount }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+async function participantsFor(topicParameter: string) {
+  const topicId = /^[1-9]\d{0,15}$/.test(topicParameter) ? count(Number(topicParameter)) : null;
+  if (topicId === null) return participantResult(null, 400);
+
+  try {
+    const { items } = await publicForumSnapshot();
+    const topic = items.find((item) => item.id === `nervos-talk:${topicId}`);
+    if (!topic || !isInDiscussionWindow(topic.publishedAt, Date.now())) return participantResult(null, 404);
+
+    const cachedCount = unstable_cache(async () => {
+      // An anonymous JSON read does not request visit tracking. Persist only the numeric aggregate.
+      const { payload } = await fetchForumJson(`${forumOrigin}/t/${topicId}.json`, AbortSignal.timeout(requestTimeoutMs));
+      const detail = asObject(payload);
+      if (!detail || detail.id !== topicId || detail.visible === false || detail.unlisted === true
+        || detail.read_restricted === true || (detail.archetype !== undefined && detail.archetype !== "regular")) {
+        return null;
+      }
+      return count(detail.participant_count);
+    }, ["nervos-talk-participants-v1", String(topicId), topic.updatedAt, String(topic.replyCount)], {
+      revalidate: refreshSeconds,
+    });
+    return participantResult(await cachedCount());
+  } catch {
+    return participantResult(null, 503);
+  }
+}
+
 export async function GET(request?: Request) {
   const params = request ? new URL(request.url).searchParams : null;
   const combined = params?.get("scope") === "combined";
@@ -212,6 +248,8 @@ export async function GET(request?: Request) {
   if (refresh && !canRefresh(request?.headers.get("Authorization") ?? null)) {
     return Response.json({ error: "Unauthorized Nervos Talk refresh." }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
+  const participantTopic = params?.get("participantTopic") ?? null;
+  if (!combined && participantTopic !== null) return participantsFor(participantTopic);
 
   try {
     if (refresh) revalidateTag(combinedCacheTag, { expire: 0 });
