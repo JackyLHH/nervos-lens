@@ -24,6 +24,9 @@ const updateOptions: Intl.DateTimeFormatOptions = {
 const summaryTimeFormat = new Intl.DateTimeFormat("en-US", {
   ...updateOptions, timeZone: "UTC", month: "short", year: "numeric", second: "2-digit",
 });
+const summaryDateFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC", month: "short", day: "numeric", year: "numeric",
+});
 
 function SummaryItems({ highlights, grouped = false }: { highlights: PublishedDiscussionSummary["highlights"]; grouped?: boolean }) {
   return (
@@ -60,15 +63,10 @@ export function PublishedSummary({ summary }: { summary: PublishedDiscussionSumm
     <section className="today-brief today-published-summary" aria-labelledby="today-published-summary-title">
       <div className="today-brief-label">
         <h2 id="today-published-summary-title">Discussion summary</h2>
+        <time className="today-summary-date" dateTime={summary.windowStart.slice(0, 10)}>
+          {summaryDateFormat.format(Date.parse(summary.windowStart))}
+        </time>
         <dl className="today-summary-metadata">
-          <div>
-            <dt>Reporting window (UTC)</dt>
-            <dd className="today-summary-window">
-              <time dateTime={summary.windowStart}>{summaryTimeFormat.format(Date.parse(summary.windowStart))}</time>
-              <span aria-hidden="true">–</span><span className="sr-only"> to </span>
-              <time dateTime={summary.windowEnd}>{summaryTimeFormat.format(Date.parse(summary.windowEnd))}</time>
-            </dd>
-          </div>
           <div>
             <dt>Generated (UTC)</dt>
             <dd><time dateTime={summary.generatedAt}>{summaryTimeFormat.format(Date.parse(summary.generatedAt))}</time></dd>
