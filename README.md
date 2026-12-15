@@ -27,6 +27,8 @@ The desktop Codex task starts at 08:30 Beijing time. It prepares inputs for the 
 
 The homepage shows the summary's coverage window and generation time. If a source is delayed, keep the last published summary until the new inputs are ready. The summary uses X and Nervos Talk.
 
+When the desktop sandbox restricts direct network requests, fetch the public snapshots through the Vercel connection and pass their JSON bodies to `node scripts/prepare-discussion-summary.mjs --x-receipts <path> --x-snapshot <path> --forum-snapshot <path>`. The same input checks apply.
+
 In production, configure the connected private Vercel Blob store and the dedicated `NERVOS_X_EXPORT_SECRET` for the snapshot receiver. The sender uses the same dedicated key and transmits only posts selected for public display.
 
 ### Telegram imports
