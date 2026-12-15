@@ -103,9 +103,10 @@
   text-align: left;
 }
 .topic-reading-meta > div { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; }
-.topic-reading-meta dt { display: flex; flex: none; margin: 0; }
+.topic-reading-meta dt:not(.sr-only) { display: flex; flex: none; margin: 0; }
 .topic-reading-meta svg { width: 1rem; height: 1rem; }
 .topic-reading-meta dd { font-size: 0.82rem; font-weight: 500; }
+.topic-reading-meta .topic-reading-platform { color: var(--accent); font-weight: 640; }
 
 .today-feed-button {
   min-height: 2.75rem;

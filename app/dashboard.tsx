@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
 import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
@@ -28,7 +28,7 @@ type Snapshot = {
   collection?: { lastCollectedAt: string; complete: boolean };
 };
 type ForumScope = "combined" | "latest";
-type ForumResult = { snapshot: Snapshot | null; failed: boolean; reload: number };
+type ForumResult = { snapshot: Snapshot | null; failed: boolean; visitKey: string };
 type XSnapshot = {
   status: "active" | "pending" | "degraded";
   asOf: string | null;
@@ -76,6 +76,7 @@ function Time({ value, formatter }: { value: string; formatter: Intl.DateTimeFor
 }
 
 export default function Dashboard({ publishedIssues }: { publishedIssues: readonly PublishedDiscussionSummary[] }) {
+  const router = useRouter();
   const params = useSearchParams();
   const timeFormat = useLocalTimeFormatter(timeOptions);
   const [forumResults, setForumResults] = useState<Partial<Record<ForumScope, ForumResult>>>({});
@@ -83,8 +84,10 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   const [xFailed, setXFailed] = useState(false);
   const [feedAgeSelection, setFeedAgeSelection] = useState<{ source: FeedSource; range: FeedAgeRange } | null>(null);
   const [query, setQuery] = useState("");
-  const [reload, setReload] = useState(0);
+  const [repeatVisit, setRepeatVisit] = useState(0);
   const [now, setNow] = useState<number | null>(null);
+  const visitKey = `${repeatVisit}:${params.toString()}`;
+  const previousVisit = useRef(visitKey);
   const requestedView = params.get("view");
   const view: View = requestedView === "event" ? "event" : navigation.find(([id]) => id === requestedView)?.[0] ?? "today";
   const requestedDay = params.get("day");
@@ -103,11 +106,17 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   const forumResult = forumResults[forumScope];
   const snapshot = forumResult?.snapshot ?? null;
   const failed = forumResult?.failed ?? false;
-  const loading = forumResult?.reload !== reload;
+  const loading = forumResult?.visitKey !== visitKey;
   const combinedResult = forumResults.combined;
   const combinedForum = combinedResult?.snapshot ?? null;
   const xLoading = xSnapshot === null && !xFailed;
   const xConnected = xSnapshot?.status === "active";
+
+  useEffect(() => {
+    if (previousVisit.current === visitKey) return;
+    previousVisit.current = visitKey;
+    if (view === "today" || view === "digest" || view === "event") router.refresh();
+  }, [router, view, visitKey]);
 
   useEffect(() => {
     if (!needsLiveSources) return;
@@ -115,20 +124,20 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     async function refresh(scope: ForumScope) {
       try {
         const endpoint = scope === "combined" ? "/api/nervos-talk?scope=combined" : "/api/nervos-talk";
-        const response = await fetch(endpoint, { signal: controller.signal });
+        const response = await fetch(endpoint, { signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error("Forum feed unavailable");
         const data: Snapshot = await response.json();
         if (!Array.isArray(data.items) || !Array.isArray(data.sources)) throw new Error("Invalid forum feed");
         if (controller.signal.aborted) return;
         setForumResults((current) => ({
           ...current,
-          [scope]: { snapshot: data, failed: data.sources.some((source) => source.status === "degraded"), reload },
+          [scope]: { snapshot: data, failed: data.sources.some((source) => source.status === "degraded"), visitKey },
         }));
       } catch {
         if (!controller.signal.aborted) {
           setForumResults((current) => ({
             ...current,
-            [scope]: { snapshot: current[scope]?.snapshot ?? null, failed: true, reload },
+            [scope]: { snapshot: current[scope]?.snapshot ?? null, failed: true, visitKey },
           }));
         }
       } finally {
@@ -137,7 +146,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     }
     void refresh(forumScope);
     return () => controller.abort();
-  }, [forumScope, needsLiveSources, reload]);
+  }, [forumScope, needsLiveSources, visitKey]);
 
   useEffect(() => {
     if (!needsLiveSources) return;
@@ -179,7 +188,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
       document.removeEventListener("visibilitychange", refreshVisibleFeed);
       window.removeEventListener("focus", refreshVisibleFeed);
     };
-  }, [needsLiveSources, showSourceStats, reload]);
+  }, [needsLiveSources, showSourceStats, visitKey]);
 
   useEffect(() => {
     const updateClock = () => setNow(Date.now());
@@ -264,6 +273,8 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     const path = nextParams.size ? `/?${nextParams.toString()}` : "/";
     if (path !== window.location.pathname + window.location.search) {
       window.history.pushState(null, "", path);
+    } else {
+      setRepeatVisit((count) => count + 1);
     }
     if (next !== view) window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -314,11 +325,11 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
   function renderFeed() {
     const fallback = topics.length > 0 ? (
-      <TopicList topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : "other"} refresh={reload} />
+      <TopicList topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : "other"} refresh={repeatVisit} />
     ) : (
       <p className="empty-state" role="status">{isXView ? (
         xLoading ? "Loading X posts." :
-          xFailed ? "Please refresh and try again later." :
+          xFailed ? "Please try again later." :
             "The X source is pending setup."
       ) : !isForumView ? "This source is pending setup." :
           feedLoading ? "Loading discussions." :
@@ -338,7 +349,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     const sourceOrder = withStats ? discussionPlatforms : platforms;
     const forumSnapshot = withStats ? combinedForum : snapshot;
     const forumFailed = withStats ? combinedResult?.failed : failed;
-    const forumLoading = withStats ? combinedResult?.reload !== reload : loading;
+    const forumLoading = withStats ? combinedResult?.visitKey !== visitKey : loading;
     return (
       <div className="sources" aria-label="Sources">
         {sourceOrder.map((source) => {
@@ -390,13 +401,13 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar">
         <div className="topbar-inner">
-          <Link href="/" className="brand">
+          <Link href="/" className="brand" prefetch={false} onNavigate={(event) => {
+            event.preventDefault();
+            go("today");
+          }}>
             <span className="mark" aria-hidden="true">N</span>
             <span>Nervos Lens</span>
           </Link>
-          <button type="button" className="refresh" onClick={() => setReload((count) => count + 1)} disabled={loading}>
-            <span aria-hidden="true">↻</span> {loading ? "Loading" : "Refresh"}
-          </button>
         </div>
       </header>
 

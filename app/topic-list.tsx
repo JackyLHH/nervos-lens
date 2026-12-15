@@ -80,12 +80,13 @@ export function TopicList({ topics, variant = "all", refresh = 0, label }: Topic
       <ol className={listClass} aria-label={label} role="list">
         {orderedTopics.map((topic) => {
           const href = getExternalUrl(topic.url);
-          const sourceAndAuthor = `${sourceLabels[topic.source]}${topic.author ? ` · @${topic.author}` : ""}`;
+          const platform = sourceLabels[topic.source];
+          const author = topic.author ? `@${topic.author}` : null;
 
           return (
             <li key={topic.id} className="topic">
               <div className="topic-main">
-                {!featured && <span className="topic-source">{sourceAndAuthor}</span>}
+                {!featured && <span className="topic-source">{platform}{author && ` · ${author}`}</span>}
                 {href ? (
                   <a href={href} target="_blank" rel="noopener noreferrer" className="topic-title">{topic.title}</a>
                 ) : <span className="topic-title">{topic.title}</span>}
@@ -101,8 +102,14 @@ export function TopicList({ topics, variant = "all", refresh = 0, label }: Topic
                   {featured && (
                     <>
                       <div>
+                        <dt className="sr-only">Platform</dt>
+                        <dd className="topic-reading-platform">{platform}</dd>
+                      </div>
+                      <div>
                         <TopicIconLabel label="Author" />
-                        <dd>{sourceAndAuthor}</dd>
+                        <dd>{author ?? (
+                          <><span aria-hidden="true">—</span><span className="sr-only">Unknown author</span></>
+                        )}</dd>
                       </div>
                       <div>
                         <TopicIconLabel label="Posted" />
