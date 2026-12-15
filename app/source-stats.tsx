@@ -1,13 +1,14 @@
-import "./x-source-stats.css";
+import "./source-stats.css";
 
-type Counts = { last24Hours: number; last7Days: number; last30Days: number };
+export type CollectionCounts = { last24Hours: number; last7Days: number; last30Days: number };
 
-type XSourceStatsProps = {
-  counts: Counts | null;
+type SourceStatsProps = {
+  counts: CollectionCounts | null;
   countsArePartial?: boolean;
   countsAsOf?: string | null;
   lastCollectedAt: string | null;
-  now: number | null;
+  nextCollectedAt: number | null;
+  nextCollectionLabel?: string;
 };
 
 const windows = [
@@ -24,7 +25,7 @@ const timeFormat = new Intl.DateTimeFormat("en-US", {
 });
 const countFormat = new Intl.NumberFormat("en-US");
 
-function nextCollectionAt(now: number | null): number | null {
+function nextXCollectionAt(now: number | null): number | null {
   if (now === null || !Number.isFinite(now)) return null;
   const midnight = Math.floor((now + beijingOffset) / day) * day - beijingOffset;
   const morning = midnight + 8 * hour;
@@ -49,20 +50,21 @@ function CollectionTime({ date }: { date: Date | null }) {
   return date ? <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time> : <Unavailable />;
 }
 
-export function XSourceStats({ counts, countsArePartial, countsAsOf, lastCollectedAt, now }: XSourceStatsProps) {
+export function SourceStats({ counts, countsArePartial, countsAsOf, lastCollectedAt, nextCollectedAt,
+  nextCollectionLabel = "Next collection" }: SourceStatsProps) {
   const counted = dateAt(countsAsOf);
   const last = dateAt(lastCollectedAt);
-  const next = dateAt(nextCollectionAt(now));
+  const next = dateAt(nextCollectedAt);
 
   return (
-    <span className="x-source-stats">
-      <span className="x-source-stats-counts">
+    <span className="source-stats">
+      <span className="source-stats-counts">
         {windows.map(({ key, label }) => {
           const count = counts?.[key];
           return (
-            <span className="x-source-stats-count" key={key}>
-              <span className="x-source-stats-label">{label}</span>
-              <span className="x-source-stats-number">
+            <span className="source-stats-count" key={key}>
+              <span className="source-stats-label">{label}</span>
+              <span className="source-stats-number">
                 {typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? (
                   <>
                     {countsArePartial && <span className="sr-only">At least </span>}
@@ -76,20 +78,26 @@ export function XSourceStats({ counts, countsArePartial, countsAsOf, lastCollect
         })}
       </span>
       {counts && counted && (
-        <span className="x-source-stats-counted">
+        <span className="source-stats-counted">
           Counted as of <CollectionTime date={counted} />
         </span>
       )}
-      <span className="x-source-stats-timing">
-        <span className="x-source-stats-time-row">
+      <span className="source-stats-timing">
+        <span className="source-stats-time-row">
           <span>Last collection</span>
-          <span className="x-source-stats-time-value"><CollectionTime date={last} /></span>
+          <span className="source-stats-time-value"><CollectionTime date={last} /></span>
         </span>
-        <span className="x-source-stats-time-row">
-          <span>Next collection</span>
-          <span className="x-source-stats-time-value"><CollectionTime date={next} /></span>
+        <span className="source-stats-time-row">
+          <span>{nextCollectionLabel}</span>
+          <span className="source-stats-time-value"><CollectionTime date={next} /></span>
         </span>
       </span>
     </span>
   );
+}
+
+export function XSourceStats({ now, ...props }: Omit<SourceStatsProps, "nextCollectedAt" | "nextCollectionLabel"> & {
+  now: number | null;
+}) {
+  return <SourceStats {...props} nextCollectedAt={nextXCollectionAt(now)} />;
 }

@@ -14,6 +14,14 @@ export type Topic = {
   repostCount?: number | null;
 };
 
+export type TopicMetric = "viewCount" | "likeCount" | "replyCount" | "repostCount";
+export const topicCountFormat = new Intl.NumberFormat("en-US");
+
+export function topicMetricValue(topic: Topic, metric: TopicMetric): number | null {
+  const value = topic[metric];
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
 type Evidence = { text: string; sourceUrl?: string };
 
 export type BriefingEvent = {

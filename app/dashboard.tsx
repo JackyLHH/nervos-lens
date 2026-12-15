@@ -3,17 +3,24 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { beijingDay, deriveBriefing, getExternalUrl, sourceLabels, type SourceId, type Topic } from "../lib/briefing";
-import { isInDiscussionWindow } from "../lib/discussion-window";
+import { beijingDay, deriveBriefing, getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
+import { discussionDayMs, isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
+import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
+import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
 import { XFeed } from "./x-feed";
 import { preloadXWidgets } from "./x-post-embed";
-import { XSourceStats } from "./x-source-stats";
 
 const platforms = ["x", "reddit", "nervos-talk", "telegram"] as const;
 const discussionPlatforms = ["x", "nervos-talk", "telegram", "reddit"] as const;
+const allFeedSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
+const allFeedMetrics = [
+  { key: "viewCount", label: "Views" },
+  { key: "likeCount", label: "Likes" },
+  { key: "replyCount", label: "Replies" },
+] as const;
 type View = "today" | "feed" | "digest" | "coverage" | "event";
 type FeedSource = SourceId | "all";
 type Snapshot = {
@@ -21,14 +28,17 @@ type Snapshot = {
   sources: { id: SourceId; status: "active" | "degraded" }[];
   items: Topic[];
   archive?: Topic[];
+  collection?: { lastCollectedAt: string; complete: boolean };
 };
+type ForumScope = "combined" | "latest";
+type ForumResult = { snapshot: Snapshot | null; failed: boolean; reload: number };
 type XSnapshot = {
   status: "active" | "pending" | "degraded";
   asOf: string | null;
   items: Topic[];
   hasMore: boolean;
   lastCollectedAt: string | null;
-  counts: { last24Hours: number; last7Days: number; last30Days: number };
+  counts: CollectionCounts;
   countsAsOf: string | null;
   countsArePartial: boolean;
 };
@@ -69,11 +79,10 @@ function Time({ value }: { value: string }) {
 
 export default function Dashboard() {
   const params = useSearchParams();
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [forumResults, setForumResults] = useState<Partial<Record<ForumScope, ForumResult>>>({});
   const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
   const [xFailed, setXFailed] = useState(false);
+  const [allFeedAgeRange, setAllFeedAgeRange] = useState<FeedAgeRange>(defaultFeedAgeRange);
   const [query, setQuery] = useState("");
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState<number | null>(null);
@@ -81,9 +90,16 @@ export default function Dashboard() {
   const view: View = requestedView === "event" ? "event" : navigation.find(([id]) => id === requestedView)?.[0] ?? "today";
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
+  const isAllFeed = view === "feed" && sourceId === "all";
   const isXView = view === "feed" && sourceId === "x";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
   const pollX = view === "feed";
+  const forumScope = isAllFeed ? "combined" : "latest";
+  const forumResult = forumResults[forumScope];
+  const snapshot = forumResult?.snapshot ?? null;
+  const failed = forumResult?.failed ?? false;
+  const loading = forumResult?.reload !== reload;
+  const combinedForum = forumResults.combined?.snapshot ?? null;
 
   useEffect(() => {
     if (isXView) preloadXWidgets();
@@ -91,27 +107,33 @@ export default function Dashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
-    async function refresh() {
+    async function refresh(scope: ForumScope) {
       try {
-        const response = await fetch("/api/nervos-talk", { signal: controller.signal });
+        const endpoint = scope === "combined" ? "/api/nervos-talk?scope=combined" : "/api/nervos-talk";
+        const response = await fetch(endpoint, { signal: controller.signal });
         if (!response.ok) throw new Error("Forum feed unavailable");
         const data: Snapshot = await response.json();
         if (!Array.isArray(data.items) || !Array.isArray(data.sources)) throw new Error("Invalid forum feed");
         if (controller.signal.aborted) return;
-        setSnapshot(data);
-        setFailed(data.sources.some((source) => source.status === "degraded"));
+        setForumResults((current) => ({
+          ...current,
+          [scope]: { snapshot: data, failed: data.sources.some((source) => source.status === "degraded"), reload },
+        }));
       } catch {
-        if (!controller.signal.aborted) setFailed(true);
-      } finally {
         if (!controller.signal.aborted) {
-          setNow(Date.now());
-          setLoading(false);
+          setForumResults((current) => ({
+            ...current,
+            [scope]: { snapshot: current[scope]?.snapshot ?? null, failed: true, reload },
+          }));
         }
+      } finally {
+        if (!controller.signal.aborted) setNow(Date.now());
       }
     }
-    void refresh();
+    if (forumScope === "latest") void refresh("latest");
+    if (pollX) void refresh("combined");
     return () => controller.abort();
-  }, [reload]);
+  }, [forumScope, pollX, reload]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -165,16 +187,35 @@ export default function Dashboard() {
   );
   const event = briefing.events.find((entry) => entry.id === params.get("id"));
   const normalizedQuery = query.trim().toLowerCase();
-  const topics = useMemo(() => (
-    [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])]
-      .filter((topic) => (sourceId === "all" || topic.source === sourceId) &&
-        (now === null || isInDiscussionWindow(topic.publishedAt, now)) &&
-        `${topic.title} ${topic.author ? `@${topic.author}` : ""}`.toLowerCase().includes(normalizedQuery))
-      .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
-  ), [snapshot, xSnapshot, sourceId, normalizedQuery, now]);
+  const rangeDays = isAllFeed ? allFeedAgeRange.days : undefined;
+  const topics = useMemo(() => {
+    const matching = [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])].filter((topic) => {
+      const matchesSource = isAllFeed ? allFeedSources.has(topic.source) : sourceId === "all" || topic.source === sourceId;
+      return matchesSource &&
+        (now === null || isInDiscussionWindow(topic.publishedAt, now, rangeDays)) &&
+        `${topic.title} ${topic.author ? `@${topic.author}` : ""}`.toLowerCase().includes(normalizedQuery);
+    });
+    return isAllFeed
+      ? matching.sort((first, second) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt) || first.id.localeCompare(second.id))
+      : matching.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
+  }, [snapshot, xSnapshot, isAllFeed, sourceId, normalizedQuery, now, rangeDays]);
   const xLoading = xSnapshot === null && !xFailed;
   const xConnected = xSnapshot?.status === "active";
-  const showsTopicCount = isForumView && snapshot !== null;
+  const showsTopicCount = isForumView && (snapshot !== null || (isAllFeed && xSnapshot !== null));
+  const feedLoading = (isForumView && loading) || ((isAllFeed || isXView) && xLoading);
+  const talkCounts = useMemo(() => {
+    if (!combinedForum || now === null) return null;
+    const counts: CollectionCounts = { last24Hours: 0, last7Days: 0, last30Days: 0 };
+    for (const topic of combinedForum.items) {
+      if (topic.source !== "nervos-talk" || !isInDiscussionWindow(topic.publishedAt, now)) continue;
+      counts.last30Days++;
+      if (isInDiscussionWindow(topic.publishedAt, now, 7)) counts.last7Days++;
+      if (isInDiscussionWindow(topic.publishedAt, now, 1)) counts.last24Hours++;
+    }
+    return counts;
+  }, [combinedForum, now]);
+  // The forum cron in vercel.json runs at midnight UTC (08:00 Beijing time).
+  const nextTalkCollectionAt = now === null ? null : (Math.floor(now / discussionDayMs) + 1) * discussionDayMs;
 
   function go(next: View, options: { source?: FeedSource; day?: string; id?: string } = {}) {
     const nextParams = new URLSearchParams();
@@ -216,9 +257,16 @@ export default function Dashboard() {
                 <span className="source-name">{sourceLabels[source]}</span>
                 <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>
               </span>
-              {!isX && <span className="source-detail">{sourceDetails[source]}</span>}
-              {isTalk && snapshot?.asOf && (
+              {!isX && (!isTalk || !showSelection) && <span className="source-detail">{sourceDetails[source]}</span>}
+              {isTalk && !showSelection && snapshot?.asOf && (
                 <span className="source-timestamp">Forum snapshot <Time value={snapshot.asOf} /></span>
+              )}
+              {isTalk && showSelection && (
+                <SourceStats counts={talkCounts}
+                  countsArePartial={combinedForum?.collection?.complete === false}
+                  lastCollectedAt={combinedForum?.collection?.lastCollectedAt ?? null}
+                  nextCollectedAt={nextTalkCollectionAt}
+                  nextCollectionLabel="Next scheduled collection" />
               )}
               {isX && showSelection && (
                 <XSourceStats now={now}
@@ -246,7 +294,7 @@ export default function Dashboard() {
             <span className="mark" aria-hidden="true">N</span>
             <span>Nervos Lens</span>
           </Link>
-          <button type="button" className="refresh" onClick={() => { setLoading(true); setReload((count) => count + 1); }} disabled={loading}>
+          <button type="button" className="refresh" onClick={() => setReload((count) => count + 1)} disabled={loading}>
             <span aria-hidden="true">↻</span> {loading ? "Loading" : "Refresh"}
           </button>
         </div>
@@ -298,13 +346,14 @@ export default function Dashboard() {
                   ? "X could not refresh. Showing the last loaded posts."
                   : "X posts are temporarily unavailable."}</p>
               )}
-              <section className="feed-panel" aria-label="Topic list" aria-busy={(isForumView && loading) || (isXView && xLoading)}>
+              <section className="feed-panel" aria-label="Topic list" aria-busy={feedLoading}>
                 <div className="feed-toolbar">
                   <div className="feed-scope">
                     <h2>{sourceId === "all" ? "All sources" : feedTitles[sourceId]}</h2>
-                    {showsTopicCount && <span className="topic-count">{topics.length} {topics.length === 1 ? "topic" : "topics"}</span>}
+                    {showsTopicCount && <span className="topic-count">{topicCountFormat.format(topics.length)} {topics.length === 1 ? "topic" : "topics"}</span>}
                   </div>
                   <div className="feed-controls">
+                    {isAllFeed && <FeedAgeFilter label="Filter by post age" range={allFeedAgeRange} onChange={setAllFeedAgeRange} />}
                     {sourceId !== "all" && (
                       <button type="button" className="all-sources" aria-label="View all sources" onClick={() => openFeed()}>
                         View all
@@ -324,7 +373,7 @@ export default function Dashboard() {
                   <p className="x-sort-note">Showing the 2,000 most recent published posts.</p>
                 )}
                 {isXView && xConnected ? <XFeed posts={topics} now={now} searchQuery={normalizedQuery} /> : topics.length > 0 ? (
-                  <ol className="topic-list">
+                  <ol className={isAllFeed ? "topic-list topic-list-combined" : "topic-list"}>
                     {topics.map((topic) => {
                       const href = getExternalUrl(topic.url);
                       return (
@@ -336,11 +385,27 @@ export default function Dashboard() {
                           </div>
                           <div className="topic-times">
                             <span>Posted <Time value={topic.publishedAt} /></span>
-                            <span>Updated <Time value={topic.updatedAt} /></span>
+                            {!isAllFeed && <span>Updated <Time value={topic.updatedAt} /></span>}
                           </div>
-                          <div className="topic-replies">
-                            <span className="reply-label">Replies </span>{topic.replyCount ?? "—"}
-                          </div>
+                          {isAllFeed ? (
+                            <dl className="topic-metrics">
+                              {allFeedMetrics.map(({ key, label }) => {
+                                const value = topicMetricValue(topic, key);
+                                return (
+                                  <div key={key}>
+                                    <dt>{label}</dt>
+                                    <dd>{value === null ? (
+                                      <><span aria-hidden="true">—</span><span className="sr-only">Not collected</span></>
+                                    ) : topicCountFormat.format(value)}</dd>
+                                  </div>
+                                );
+                              })}
+                            </dl>
+                          ) : (
+                            <div className="topic-replies">
+                              <span className="reply-label">Replies </span>{topic.replyCount ?? "—"}
+                            </div>
+                          )}
                         </li>
                       );
                     })}
@@ -351,9 +416,9 @@ export default function Dashboard() {
                       xFailed ? "Please refresh and try again later." :
                         "The X source is pending setup."
                   ) : !isForumView ? "This source is pending setup." :
-                    loading ? "Loading discussions." :
-                      normalizedQuery ? "No topics match your search." :
-                        "No discussions are available."}</p>
+                      feedLoading ? "Loading discussions." :
+                      normalizedQuery ? (isAllFeed ? "No topics match your search in the selected time range." : "No topics match your search.") :
+                        isAllFeed ? "No discussions in the selected time range." : "No discussions are available."}</p>
                 )}
               </section>
             </>

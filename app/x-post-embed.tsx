@@ -1,20 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Topic } from "../lib/briefing";
+import { topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
 
 export const xMetrics = [
   { key: "viewCount", label: "Views", singular: "view" },
   { key: "replyCount", label: "Replies", singular: "reply" },
   { key: "likeCount", label: "Likes", singular: "like" },
 ] as const;
-
-export const xCountFormat = new Intl.NumberFormat("en-US");
-
-export function xMetricValue(post: Topic, metric: typeof xMetrics[number]["key"] | "repostCount"): number | null {
-  const count = post[metric];
-  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
-}
 
 type XWidgets = {
   createTweet: (
@@ -193,7 +186,7 @@ function PostCard({ topic, author, postId, postUrl }: {
 
   const published = new Date(topic.publishedAt);
   const observedMetrics = xMetrics.flatMap(({ key, label, singular }) => {
-    const value = xMetricValue(topic, key);
+    const value = topicMetricValue(topic, key);
     return value === null ? [] : [{ key, value, label: value === 1 ? singular : label.toLowerCase() }];
   });
 
@@ -211,7 +204,7 @@ function PostCard({ topic, author, postId, postUrl }: {
           </p>
           {observedMetrics.length > 0 && (
             <p className="x-post-meta">
-              {observedMetrics.map(({ key, value, label }) => <span key={key}>{xCountFormat.format(value)} {label}</span>)}
+              {observedMetrics.map(({ key, value, label }) => <span key={key}>{topicCountFormat.format(value)} {label}</span>)}
             </p>
           )}
           {postUrl ? (
