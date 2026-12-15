@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { deriveDiscussionOverview, findDiscussionOverviewEvent, getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
+import { findDiscussionOverviewEvent, getExternalUrl, publishedDiscussionEvents, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
 import { ForumParticipantCount } from "./forum-participant-count";
-import { localCalendarDay, useLocalTimeFormatter } from "./local-time";
+import { useLocalTimeFormatter } from "./local-time";
 import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
 import { XFeed } from "./x-feed";
@@ -189,19 +189,13 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
     () => [...(combinedForum?.items ?? []), ...(xSnapshot?.items ?? [])],
     [combinedForum, xSnapshot],
   );
-  const overview = useMemo(() => {
-    const availableSources = new Set<SourceId>();
-    for (const source of combinedForum?.sources ?? []) {
-      if (source.status === "active") availableSources.add(source.id);
-    }
-    for (const topic of overviewTopics) availableSources.add(topic.source);
-    if (xConnected) availableSources.add("x");
-    return deriveDiscussionOverview(overviewTopics, now, discussionPlatforms.filter((source) => availableSources.has(source)));
-  }, [combinedForum, now, overviewTopics, xConnected]);
-  const { briefing } = overview;
+  const highlights = useMemo(
+    () => publishedSummary ? publishedDiscussionEvents(publishedSummary.featuredDiscussions, publishedSummary.windowEnd) : [],
+    [publishedSummary],
+  );
   const eventId = params.get("id");
   const event = view === "event" && eventId
-    ? briefing.events.find((entry) => entry.id === eventId) ?? findDiscussionOverviewEvent(overviewTopics, now, eventId)
+    ? highlights.find((entry) => entry.id === eventId) ?? findDiscussionOverviewEvent(overviewTopics, now, eventId)
     : null;
   const normalizedQuery = query.trim().toLowerCase();
   const feedAgeRange = feedAgeSelection?.source === sourceId ? feedAgeSelection.range : past24HoursFeedAgeRange;
@@ -333,10 +327,9 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
 
         <main id="main" tabIndex={-1} className="main-content">
           {(view === "today" || (view === "event" && !event)) && (
-            <TodayOverview briefing={briefing}
+            <TodayOverview highlights={highlights}
               publishedSummary={publishedSummary}
               platforms={renderPlatforms(true)}
-              isCurrentDay={now !== null && briefing.day === localCalendarDay(now, timeFormat.resolvedOptions().timeZone)}
               onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()} />
           )}
 

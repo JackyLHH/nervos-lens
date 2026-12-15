@@ -1,9 +1,14 @@
-import { getExternalUrl } from "./briefing";
+import { getExternalUrl, type Topic } from "./briefing";
 import { discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory } from "./discussion-summary-categories";
 import { discussionDayMs } from "./discussion-window";
 
 const summarySources = ["x", "nervos-talk"] as const;
 const sourceHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "talk.nervos.org"]);
+const featuredLimit = 10;
+const featuredUrls = {
+  x: /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/([1-9]\d{0,19})$/,
+  "nervos-talk": /^https:\/\/talk\.nervos\.org\/t\/([1-9]\d{0,15})$/,
+};
 
 type SummaryHighlight = { category?: DiscussionSummaryCategory; title?: string; detail: string; urls: string[] };
 
@@ -14,6 +19,7 @@ export type PublishedDiscussionSummary = {
   sources: typeof summarySources;
   overview: string;
   highlights: SummaryHighlight[];
+  featuredDiscussions: Topic[];
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -52,6 +58,23 @@ function summaryHighlight(value: unknown): SummaryHighlight | null {
   return { ...(category && { category }), ...(title && { title }), detail, urls: [...urls] };
 }
 
+function featuredDiscussion(value: unknown, start: number, end: number): Topic | null {
+  const row = record(value);
+  if (!row || (row.source !== "x" && row.source !== "nervos-talk") || typeof row.url !== "string") return null;
+
+  const { source, url, replyCount } = row;
+  const match = featuredUrls[source].exec(url);
+  const id = match && `${source}:${match[1]}`;
+  const title = typeof row.title === "string" ? row.title.trim() : "";
+  const published = summaryTime(row.publishedAt);
+  const updated = summaryTime(row.updatedAt);
+  if (!id || url !== url.trim() || id !== row.id || !title || title.length > (source === "x" ? 500 : 350)
+    || !Number.isFinite(published) || !Number.isFinite(updated) || published > updated || updated < start || updated >= end
+    || (replyCount !== null && (typeof replyCount !== "number" || !Number.isSafeInteger(replyCount) || replyCount < 0))) return null;
+
+  return { id, source, title, url, publishedAt: new Date(published).toISOString(), updatedAt: new Date(updated).toISOString(), replyCount };
+}
+
 export function readDiscussionSummary(value: unknown): PublishedDiscussionSummary | null {
   const summary = record(value);
   const sources = summary?.sources;
@@ -65,6 +88,17 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
   const end = summaryTime(summary.windowEnd);
   const generated = summaryTime(summary.generatedAt);
   if (start % discussionDayMs !== 0 || end - start !== discussionDayMs || !Number.isFinite(generated) || generated < end) return null;
+
+  const featured = Object.hasOwn(summary, "featuredDiscussions") ? summary.featuredDiscussions : [];
+  if (!Array.isArray(featured) || featured.length > featuredLimit) return null;
+  const featuredDiscussions: Topic[] = [];
+  const featuredIds = new Set<string>();
+  for (const value of featured) {
+    const discussion = featuredDiscussion(value, start, end);
+    if (!discussion || featuredIds.has(discussion.id)) return null;
+    featuredIds.add(discussion.id);
+    featuredDiscussions.push(discussion);
+  }
 
   const highlights: SummaryHighlight[] = [];
   let categorized: boolean | undefined;
@@ -84,5 +118,6 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
     sources: summarySources,
     overview,
     highlights,
+    featuredDiscussions,
   };
 }

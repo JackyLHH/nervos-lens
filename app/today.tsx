@@ -1,24 +1,16 @@
 import { Fragment, type ReactNode } from "react";
-import { getExternalUrl, sourceLabels, topicCountFormat, type Briefing, type BriefingEvent } from "../lib/briefing";
+import { getExternalUrl, sourceLabels, topicCountFormat, type BriefingEvent } from "../lib/briefing";
 import { discussionSummaryCategories } from "../lib/discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { useLocalTimeFormatter } from "./local-time";
 import "./today.css";
 
 type TodayOverviewProps = {
-  briefing: Briefing;
-  isCurrentDay: boolean;
+  highlights: readonly BriefingEvent[];
   platforms: ReactNode;
   publishedSummary?: PublishedDiscussionSummary | null;
   onOpenEvent: (id: string) => void;
   onOpenFeed: () => void;
-};
-
-const dateOptions: Intl.DateTimeFormatOptions = {
-  timeZone: "UTC",
-  year: "numeric",
-  month: "long",
-  day: "numeric",
 };
 
 const updateOptions: Intl.DateTimeFormatOptions = {
@@ -29,7 +21,6 @@ const updateOptions: Intl.DateTimeFormatOptions = {
   hourCycle: "h23",
 };
 
-const dateFormat = new Intl.DateTimeFormat("en-US", dateOptions);
 const summaryTimeFormat = new Intl.DateTimeFormat("en-US", {
   ...updateOptions, timeZone: "UTC", month: "short", year: "numeric", second: "2-digit",
 });
@@ -117,7 +108,7 @@ function DiscussionCard({ event, onOpen, timeFormat }: { event: BriefingEvent; o
     <article className="today-event today-discussion">
       <div className="today-event-kicker">
         {source && <span className="today-event-category">{sourceLabels[source.platform]}</span>}
-        <span className="today-event-status" data-status="collected">{event.category}</span>
+        <span className="today-event-status">{event.category}</span>
       </div>
       <h3>
         <button type="button" className="today-event-title" onClick={() => onOpen(event.id)}>{event.title}</button>
@@ -139,50 +130,8 @@ function DiscussionCard({ event, onOpen, timeFormat }: { event: BriefingEvent; o
   );
 }
 
-function EventCard({ event, lead, onOpen, timeFormat }: {
-  event: BriefingEvent;
-  lead: boolean;
-  onOpen: (id: string) => void;
-  timeFormat: Intl.DateTimeFormat;
-}) {
-  const date = new Date(event.updatedAt);
-  const platforms = [...new Set(event.sources.map((source) => sourceLabels[source.platform]))];
-  const needsVerification = event.status === "unverified";
-
-  return (
-    <article className={lead ? "today-event today-event-lead" : "today-event"}>
-      <div className="today-event-kicker">
-        {event.category && <span className="today-event-category">{event.category}</span>}
-        <span className="today-event-status" data-status={needsVerification ? "unverified" : "sourced"}>
-          {needsVerification ? "Needs verification" : "Source checked"}
-        </span>
-      </div>
-      <h3>
-        <button type="button" className="today-event-title" onClick={() => onOpen(event.id)}>
-          {event.title}
-        </button>
-      </h3>
-      {event.summary && <p className="today-event-summary">{event.summary}</p>}
-      {lead && event.confirmed.length > 0 && (
-        <ul className="today-event-highlights">
-          {event.confirmed.slice(0, 2).map((fact) => <li key={fact.text}>{fact.text}</li>)}
-        </ul>
-      )}
-      <div className="today-event-meta">
-        {platforms.length > 0 && <span>{platforms.join(" · ")}</span>}
-        {Number.isFinite(date.valueOf()) && (
-          <span>Updated <time dateTime={event.updatedAt}>{timeFormat.format(date)}</time></span>
-        )}
-      </div>
-    </article>
-  );
-}
-
-export function TodayOverview({ briefing, isCurrentDay, platforms, publishedSummary, onOpenEvent, onOpenFeed }: TodayOverviewProps) {
-  const date = new Date(`${briefing.day}T00:00:00Z`);
+export function TodayOverview({ highlights, platforms, publishedSummary, onOpenEvent, onOpenFeed }: TodayOverviewProps) {
   const timeFormat = useLocalTimeFormatter(updateOptions);
-  const editorial = briefing.kind === "editorial";
-  const { events } = briefing;
 
   return (
     <div className="today-overview">
@@ -196,39 +145,13 @@ export function TodayOverview({ briefing, isCurrentDay, platforms, publishedSumm
 
       {platforms}
       {publishedSummary && <PublishedSummary summary={publishedSummary} />}
-      {editorial && (
-        <section className="today-brief" aria-labelledby="today-brief-title">
-          <div className="today-brief-label">
-            <h2 id="today-brief-title">{isCurrentDay ? "Today’s summary" : "Latest briefing"}</h2>
-            {Number.isFinite(date.valueOf()) && (
-              <p className="today-brief-date">
-                <time dateTime={briefing.day}>{dateFormat.format(date)}</time>
-              </p>
-            )}
-          </div>
-          <div className="today-brief-copy">
-            {!isCurrentDay && <p className="today-brief-recency">Today’s briefing is pending.</p>}
-            <p className="today-brief-summary">{briefing.summary}</p>
-            {briefing.scope && <p className="today-brief-scope">{briefing.scope}</p>}
-          </div>
-        </section>
-      )}
-
-      {events.length > 0 && (
+      {highlights.length > 0 && (
         <section className="today-events" aria-labelledby="today-events-title">
           <header className="today-events-heading">
-            <h2 id="today-events-title">{editorial ? "Key developments" : "Discussion highlights"}</h2>
+            <h2 id="today-events-title">Discussion highlights</h2>
           </header>
-          <div className="today-event-grid" data-kind={briefing.kind} data-count={events.length}>
-            {events.map((event, index) => editorial ? (
-              <EventCard
-                key={event.id}
-                event={event}
-                lead={index === 0}
-                onOpen={onOpenEvent}
-                timeFormat={timeFormat}
-              />
-            ) : <DiscussionCard key={event.id} event={event} onOpen={onOpenEvent} timeFormat={timeFormat} />)}
+          <div className="today-event-grid" data-count={highlights.length}>
+            {highlights.map((event) => <DiscussionCard key={event.id} event={event} onOpen={onOpenEvent} timeFormat={timeFormat} />)}
           </div>
         </section>
       )}

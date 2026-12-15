@@ -40,6 +40,8 @@ Each highlight includes a `category`, a self-contained `detail`, and original `u
 
 Classify each highlight by what the update reports. For example, PagePay's Spark Program reply about testing printer payments belongs under Apps & Ecosystem Projects. A Spark funding decision belongs under DAOs & Funding. Group coverage of the same event into a single highlight and keep the relevant original links. When Telegram is authorized and connected, ordinary group discussion generally fits Community & Events, and substantive updates use the corresponding category.
 
+The same task selects up to ten original discussions from the verified reporting window for `featuredDiscussions`. Favor substantive project developments, technical discussions, and governance decisions. Skip routine support requests, price chatter, and duplicate coverage. The homepage uses the published order and deploys the selection and summary together from the same file.
+
 When the desktop sandbox restricts direct network requests, fetch the public snapshots through the Vercel connection and pass their JSON bodies to `node scripts/prepare-discussion-summary.mjs --x-receipts <path> --x-snapshot <path> --forum-snapshot <path>`. The same input checks apply.
 
 In production, configure the connected private Vercel Blob store and the dedicated `NERVOS_X_EXPORT_SECRET` for the snapshot receiver. The sender uses the same dedicated key and transmits only posts selected for public display.
