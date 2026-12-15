@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getExternalUrl, topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
-import { isInDiscussionWindow } from "../lib/discussion-window";
-import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
+import type { FeedAgeRange } from "./feed-age-filter";
 import { preloadXWidgets, xMetrics, XPostEmbed, xTimeFormat } from "./x-post-embed";
 
 const xListMetrics = [...xMetrics, { key: "repostCount", label: "Reposts" }] as const;
@@ -171,36 +170,32 @@ function XCardFeed({ posts, selection }: { posts: readonly Topic[]; selection: s
   );
 }
 
-export function XFeed({ posts, now, searchQuery }: {
+export function XFeed({ posts, now, ageRangeKey, searchQuery }: {
   posts: readonly Topic[];
   now: number | null;
+  ageRangeKey: FeedAgeRange["key"];
   searchQuery: string;
 }) {
   const [sort, setSort] = useState<Sort>("viewCount");
-  const [ageRange, setAgeRange] = useState<FeedAgeRange>(past24HoursFeedAgeRange);
   const [display, setDisplay] = useState<DisplayMode>("list");
   const orderedPosts = useMemo(() => {
     if (now === null || !Number.isFinite(now)) return [];
-    return posts.flatMap((post) => {
-      if (!isInDiscussionWindow(post.publishedAt, now, ageRange.days)) return [];
-      return [{
-        post,
-        publishedAt: Date.parse(post.publishedAt),
-        score: sort === "latest" ? null : topicMetricValue(post, sort),
-      }];
-    }).sort((first, second) =>
+    return posts.map((post) => ({
+      post,
+      publishedAt: Date.parse(post.publishedAt),
+      score: sort === "latest" ? null : topicMetricValue(post, sort),
+    })).sort((first, second) =>
       (second.score ?? -1) - (first.score ?? -1) ||
       second.publishedAt - first.publishedAt ||
       second.post.id.localeCompare(first.post.id),
     );
-  }, [posts, sort, ageRange.days, now]);
+  }, [posts, sort, now]);
   const missing = sort !== "latest" && orderedPosts.some(({ score }) => score === null);
   const count = topicCountFormat.format(orderedPosts.length);
 
   return (
     <>
       <div className="feed-toolbar x-feed-controls">
-        <FeedAgeFilter label="X post time range" range={ageRange} onChange={setAgeRange} />
         <div className="x-feed-sort-controls">
           {now !== null && (
             <span className="topic-count">{count} {orderedPosts.length === 1 ? "post" : "posts"}</span>
@@ -232,7 +227,7 @@ export function XFeed({ posts, now, searchQuery }: {
         </p>
       )}
       {orderedPosts.length > 0 && display === "cards" && (
-        <XCardFeed posts={orderedPosts.map(({ post }) => post)} selection={`${ageRange.key}\u0000${sort}\u0000${searchQuery}`} />
+        <XCardFeed posts={orderedPosts.map(({ post }) => post)} selection={`${ageRangeKey}\u0000${sort}\u0000${searchQuery}`} />
       )}
       {orderedPosts.length > 0 && display === "list" && (
         <>
