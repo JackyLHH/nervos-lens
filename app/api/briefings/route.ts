@@ -4,6 +4,7 @@ import { discussionSummaryMarkdown } from "../../../lib/discussion-summary-markd
 import { readDiscussionSummaryArchive } from "../../../lib/discussion-summary";
 
 const cacheHeaders = { "Cache-Control": "no-store" };
+const issues = readDiscussionSummaryArchive(archivedBriefings);
 
 function downloadError(message: string, status: number) {
   return new Response(message, {
@@ -18,7 +19,7 @@ export function GET(request: Request) {
   }
 
   if (!isRetainedBriefingDate(day, Date.now())) return downloadError("This briefing is unavailable.", 404);
-  const issue = readDiscussionSummaryArchive(archivedBriefings).find(({ windowEnd }) => windowEnd.slice(0, 10) === day);
+  const issue = issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === day);
   if (!issue) return downloadError("This briefing is unavailable.", 404);
 
   return new Response(discussionSummaryMarkdown(issue), {
