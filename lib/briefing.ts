@@ -11,6 +11,7 @@ export type Topic = {
   replyCount: number | null;
   viewCount?: number | null;
   likeCount?: number | null;
+  repostCount?: number | null;
 };
 
 type Evidence = { text: string; sourceUrl?: string };

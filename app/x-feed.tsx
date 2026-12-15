@@ -5,6 +5,8 @@ import { getExternalUrl, type Topic } from "../lib/briefing";
 import { discussionRetentionDays, isInDiscussionWindow } from "../lib/discussion-window";
 import { xCountFormat, xMetrics, xMetricValue, XPostEmbed, xTimeFormat } from "./x-post-embed";
 
+const xListMetrics = [...xMetrics, { key: "repostCount", label: "Reposts" }] as const;
+
 const ageRanges = [
   { key: "24h", days: 1, label: "Past 24h" },
   { key: "7d", days: 7, label: "Past 7 days" },
@@ -47,7 +49,7 @@ function XPostRow({ post, publishedAt }: { post: Topic; publishedAt: number }) {
         <time dateTime={post.publishedAt}>{xTimeFormat.format(publishedAt)}</time>
       </div>
       <dl className="x-post-row-metrics">
-        {xMetrics.map(({ key, label }) => {
+        {xListMetrics.map(({ key, label }) => {
           const value = xMetricValue(post, key);
           return (
             <div key={key}>
@@ -247,7 +249,7 @@ export function XFeed({ posts, now, searchQuery }: {
             <span>Summary</span>
             <span>Posted (Beijing time)</span>
             <div className="x-post-row-metrics">
-              {xMetrics.map(({ key, label }) => <span key={key}>{label}</span>)}
+              {xListMetrics.map(({ key, label }) => <span key={key}>{label}</span>)}
             </div>
           </div>
           <ol className="x-post-row-list" role="list" aria-label="X posts">

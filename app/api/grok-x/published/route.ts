@@ -86,6 +86,7 @@ function publicPost(value: unknown, asOf: string): Topic {
     replyCount: count(post.replyCount),
     viewCount: count(post.viewCount),
     likeCount: count(post.likeCount),
+    repostCount: count(post.repostCount),
   };
 }
 

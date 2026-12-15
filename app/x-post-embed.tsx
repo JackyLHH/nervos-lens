@@ -11,7 +11,7 @@ export const xMetrics = [
 
 export const xCountFormat = new Intl.NumberFormat("en-US");
 
-export function xMetricValue(post: Topic, metric: typeof xMetrics[number]["key"]): number | null {
+export function xMetricValue(post: Topic, metric: typeof xMetrics[number]["key"] | "repostCount"): number | null {
   const count = post[metric];
   return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
 }
