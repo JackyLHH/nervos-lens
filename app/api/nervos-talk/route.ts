@@ -1,6 +1,7 @@
-import { unstable_cache } from "next/cache";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { revalidateTag, unstable_cache } from "next/cache";
 import type { Topic } from "../../../lib/briefing";
-import { isInDiscussionWindow } from "../../../lib/discussion-window";
+import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "../../../lib/discussion-window";
 
 const forumOrigin = "https://talk.nervos.org";
 const refreshSeconds = 1800;
@@ -8,6 +9,11 @@ const clockToleranceMs = 60_000;
 const requestTimeoutMs = 8_000;
 const maximumResponseBytes = 1024 * 1024;
 const maximumTopics = 100;
+const maximumCombinedPages = 10;
+const combinedTimeoutMs = 12_000;
+const combinedCacheTag = "nervos-talk-combined-topics";
+
+type ForumCollection = { lastCollectedAt: string; complete: boolean };
 
 function asObject(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -25,12 +31,15 @@ function count(value: unknown): number | null {
   return typeof value === "number" && value >= 0 && Number.isSafeInteger(value) ? value : null;
 }
 
-function publicTopics(payload: unknown): Topic[] {
-  const list = asObject(asObject(payload)?.topic_list)?.topics;
-  if (!Array.isArray(list) || list.length > maximumTopics) {
+function topicList(payload: unknown) {
+  const listing = asObject(asObject(payload)?.topic_list);
+  if (!listing || !Array.isArray(listing.topics) || listing.topics.length > maximumTopics) {
     throw new Error("Invalid Nervos Talk topic list");
   }
+  return { entries: listing.topics, more: listing.more_topics_url };
+}
 
+function publicTopics(list: readonly unknown[]): Topic[] {
   const topics = new Map<string, Topic>();
   for (const entry of list) {
     const topic = asObject(entry);
@@ -58,10 +67,24 @@ function publicTopics(payload: unknown): Topic[] {
       publishedAt,
       updatedAt,
       replyCount: postsCount ? postsCount - 1 : count(topic.reply_count),
+      viewCount: count(topic.views),
+      likeCount: count(topic.like_count),
     });
   }
 
   return Array.from(topics.values()).sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
+}
+
+function chronologicalEnd(entries: readonly unknown[], previous: number): number | null {
+  let oldest = previous;
+  for (const entry of entries) {
+    const topic = asObject(entry);
+    if (topic?.pinned === true || topic?.pinned_globally === true) continue;
+    const createdAt = typeof topic?.created_at === "string" ? Date.parse(topic.created_at) : NaN;
+    if (!Number.isFinite(createdAt) || createdAt > oldest) return null;
+    oldest = createdAt;
+  }
+  return oldest;
 }
 
 async function readForumJson(response: Response): Promise<unknown> {
@@ -90,45 +113,125 @@ function observedAt(response: Response, topics: Topic[], now: number): string | 
   return new Date(date).toISOString();
 }
 
-function snapshot(items: Topic[], asOf: string | null, status: "active" | "degraded", description: string, httpStatus = 200) {
+function snapshot(
+  items: Topic[],
+  asOf: string | null,
+  status: "active" | "degraded",
+  description: string,
+  { collection, httpStatus = 200 }: { collection?: ForumCollection; httpStatus?: number } = {},
+) {
   return Response.json({
     asOf,
     sources: [{ id: "nervos-talk", label: "Nervos Talk", status, lastSuccessAt: asOf, description }],
     items,
+    ...(collection ? { collection } : {}),
   }, { status: httpStatus, headers: { "Cache-Control": "no-store" } });
 }
 
-const publicForumSnapshot = unstable_cache(async () => {
-  const response = await fetch(`${forumOrigin}/latest.json`, {
+async function fetchTopicList(url: string, signal: AbortSignal) {
+  const response = await fetch(url, {
     headers: { Accept: "application/json", "User-Agent": "NervosLens/1.0" },
     cache: "no-store",
     redirect: "manual",
-    signal: AbortSignal.timeout(requestTimeoutMs),
+    signal,
   });
   if (!response.ok || Number(response.headers.get("Content-Length")) > maximumResponseBytes) {
     await response.body?.cancel().catch(() => undefined);
     throw new Error("Nervos Talk request unavailable");
   }
 
-  const topics = publicTopics(await readForumJson(response));
+  return { response, ...topicList(await readForumJson(response)) };
+}
+
+const publicForumSnapshot = unstable_cache(async () => {
+  const { response, entries } = await fetchTopicList(`${forumOrigin}/latest.json`, AbortSignal.timeout(requestTimeoutMs));
+  const topics = publicTopics(entries);
   const now = Date.now();
   return {
     items: topics.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now)),
     asOf: observedAt(response, topics, now),
   };
-}, ["nervos-talk-public-topics"], { revalidate: refreshSeconds });
+}, ["nervos-talk-public-topics-v2"], { revalidate: refreshSeconds });
 
-export async function GET() {
-  try {
-    const forum = await publicForumSnapshot();
-    const now = Date.now();
-    const { asOf } = forum;
-    const items = forum.items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now));
-    if (asOf && now - Date.parse(asOf) > refreshSeconds * 1000 + clockToleranceMs) {
-      return snapshot(items, asOf, "degraded", "Showing a cached public topic list past its update interval.");
+const combinedForumSnapshot = unstable_cache(async () => {
+  const now = Date.now();
+  const cutoff = now - discussionRetentionDays * discussionDayMs;
+  const signal = AbortSignal.timeout(combinedTimeoutMs);
+  const retained = new Map<string, Topic>();
+  const endpoint = new URL("/latest.json?order=created", forumOrigin);
+  let oldestUnpinned: number | null = Infinity;
+  let asOf: string | null = null;
+  let complete = false;
+
+  for (let page = 0; page < maximumCombinedPages; page += 1) {
+    if (page > 0) endpoint.searchParams.set("page", String(page));
+    try {
+      const { response, entries, more } = await fetchTopicList(endpoint.href, signal);
+      const topics = publicTopics(entries);
+      if (more != null && typeof more !== "string") throw new Error("Invalid Nervos Talk pagination");
+
+      for (const topic of topics) {
+        if (!isInDiscussionWindow(topic.publishedAt, now)) continue;
+        const existing = retained.get(topic.id);
+        if (!existing || existing.updatedAt <= topic.updatedAt) retained.set(topic.id, topic);
+      }
+
+      const observed = observedAt(response, topics, Date.now());
+      if (page === 0) asOf = observed;
+      else if (!asOf || !observed) asOf = null;
+      else if (observed < asOf) asOf = observed;
+
+      if (oldestUnpinned !== null) oldestUnpinned = chronologicalEnd(entries, oldestUnpinned);
+      if (!more || (oldestUnpinned !== null && oldestUnpinned < cutoff)) {
+        complete = true;
+        break;
+      }
+    } catch (error) {
+      if (page === 0) throw error;
+      break;
     }
-    return snapshot(items, asOf, "active", "Latest public topic titles, publication and activity times, and reply counts.");
+  }
+
+  const items = [...retained.values()].sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
+  return { items, asOf, collection: { lastCollectedAt: new Date(Date.now()).toISOString(), complete } };
+}, [`${combinedCacheTag}-v1`], { tags: [combinedCacheTag], revalidate: refreshSeconds });
+
+function canRefresh(authorization: string | null): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!authorization || !secret) return false;
+  const supplied = createHash("sha256").update(authorization).digest();
+  const expected = createHash("sha256").update(`Bearer ${secret}`).digest();
+  return timingSafeEqual(supplied, expected);
+}
+
+export async function GET(request?: Request) {
+  const params = request ? new URL(request.url).searchParams : null;
+  const combined = params?.get("scope") === "combined";
+  const refresh = combined && params?.get("refresh") === "1";
+  if (refresh && !canRefresh(request?.headers.get("Authorization") ?? null)) {
+    return Response.json({ error: "Unauthorized Nervos Talk refresh." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+
+  try {
+    if (refresh) revalidateTag(combinedCacheTag, { expire: 0 });
+    const forum = combined ? await combinedForumSnapshot() : { ...await publicForumSnapshot(), collection: undefined };
+    const now = Date.now();
+    const { asOf, collection } = forum;
+    const items = forum.items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now));
+    if (collection?.complete === false) {
+      return snapshot(items, asOf, "degraded", "Showing an incomplete public topic list. The 30-day collection did not finish.", {
+        collection, httpStatus: refresh ? 503 : 200,
+      });
+    }
+    if (asOf && now - Date.parse(asOf) > refreshSeconds * 1000 + clockToleranceMs) {
+      return snapshot(items, asOf, "degraded", "Showing a cached public topic list past its update interval.", {
+        collection, httpStatus: refresh ? 503 : 200,
+      });
+    }
+    const description = combined ? "Public topics created in the last 30 days, with replies, views, and likes."
+      : "Latest public topic titles, publication and activity times, replies, views, and likes.";
+    return snapshot(items, asOf, "active", description, { collection });
   } catch {
-    return snapshot([], null, "degraded", "The public topic list is temporarily unavailable.", 503);
+    return snapshot([], null, "degraded", "The public topic list is temporarily unavailable.", { httpStatus: 503 });
   }
 }

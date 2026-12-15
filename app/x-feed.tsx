@@ -1,17 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { getExternalUrl, type Topic } from "../lib/briefing";
-import { discussionRetentionDays, isInDiscussionWindow } from "../lib/discussion-window";
-import { xCountFormat, xMetrics, xMetricValue, XPostEmbed, xTimeFormat } from "./x-post-embed";
+import { getExternalUrl, topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
+import { isInDiscussionWindow } from "../lib/discussion-window";
+import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
+import { xMetrics, XPostEmbed, xTimeFormat } from "./x-post-embed";
 
 const xListMetrics = [...xMetrics, { key: "repostCount", label: "Reposts" }] as const;
-
-const ageRanges = [
-  { key: "24h", days: 1, label: "Past 24h" },
-  { key: "7d", days: 7, label: "Past 7 days" },
-  { key: "30d", days: discussionRetentionDays, label: `Past ${discussionRetentionDays} days` },
-] as const;
 
 const displayModes = [
   { key: "cards", label: "Cards" },
@@ -20,7 +15,6 @@ const displayModes = [
 
 type Metric = typeof xMetrics[number]["key"];
 type Sort = Metric | "latest";
-type AgeRange = typeof ageRanges[number];
 type DisplayMode = typeof displayModes[number]["key"];
 const cardsPerBatch = 6;
 
@@ -50,7 +44,7 @@ function XPostRow({ post, publishedAt }: { post: Topic; publishedAt: number }) {
       </div>
       <dl className="x-post-row-metrics">
         {xListMetrics.map(({ key, label }) => {
-          const value = xMetricValue(post, key);
+          const value = topicMetricValue(post, key);
           return (
             <div key={key}>
               <dt className="x-post-row-label">{label}</dt>
@@ -59,7 +53,7 @@ function XPostRow({ post, publishedAt }: { post: Topic; publishedAt: number }) {
                   <span aria-hidden="true">—</span>
                   <span className="sr-only">Not collected</span>
                 </>
-              ) : xCountFormat.format(value)}</dd>
+              ) : topicCountFormat.format(value)}</dd>
             </div>
           );
         })}
@@ -183,7 +177,7 @@ export function XFeed({ posts, now, searchQuery }: {
   searchQuery: string;
 }) {
   const [sort, setSort] = useState<Sort>("viewCount");
-  const [ageRange, setAgeRange] = useState<AgeRange>(ageRanges[1]);
+  const [ageRange, setAgeRange] = useState<FeedAgeRange>(defaultFeedAgeRange);
   const [display, setDisplay] = useState<DisplayMode>("cards");
   const orderedPosts = useMemo(() => {
     if (now === null || !Number.isFinite(now)) return [];
@@ -192,7 +186,7 @@ export function XFeed({ posts, now, searchQuery }: {
       return [{
         post,
         publishedAt: Date.parse(post.publishedAt),
-        score: sort === "latest" ? null : xMetricValue(post, sort),
+        score: sort === "latest" ? null : topicMetricValue(post, sort),
       }];
     }).sort((first, second) =>
       (second.score ?? -1) - (first.score ?? -1) ||
@@ -201,18 +195,12 @@ export function XFeed({ posts, now, searchQuery }: {
     );
   }, [posts, sort, ageRange.days, now]);
   const missing = sort !== "latest" && orderedPosts.some(({ score }) => score === null);
-  const count = xCountFormat.format(orderedPosts.length);
+  const count = topicCountFormat.format(orderedPosts.length);
 
   return (
     <>
       <div className="feed-toolbar x-feed-controls">
-        <div className="x-feed-age-ranges" role="group" aria-label="X post time range">
-          {ageRanges.map((range) => (
-            <button type="button" key={range.key} aria-pressed={ageRange.key === range.key} onClick={() => setAgeRange(range)}>
-              {range.label}
-            </button>
-          ))}
-        </div>
+        <FeedAgeFilter label="X post time range" range={ageRange} onChange={setAgeRange} />
         <div className="x-feed-sort-controls">
           {now !== null && (
             <span className="topic-count">{count} {orderedPosts.length === 1 ? "post" : "posts"}</span>
