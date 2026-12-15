@@ -260,8 +260,7 @@ export default function Dashboard() {
                 <SourceStats counts={talkCounts}
                   countsArePartial={combinedForum?.collection?.complete === false}
                   lastCollectedAt={combinedForum?.collection?.lastCollectedAt ?? null}
-                  nextCollectedAt={nextTalkCollectionAt}
-                  nextCollectionLabel="Next scheduled collection" />
+                  nextCollectedAt={nextTalkCollectionAt} />
               )}
               {isX && showSelection && (
                 <XSourceStats now={now}
