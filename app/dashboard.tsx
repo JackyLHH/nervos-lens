@@ -210,7 +210,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
       const live = liveById.get(topic.id);
       return live ? {
         ...topic,
-        author: live.author,
+        author: live.author ?? topic.author,
         viewCount: live.viewCount,
         likeCount: live.likeCount,
         replyCount: live.replyCount,
@@ -358,7 +358,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
             <TodayOverview featuredTopics={featuredTopics}
               publishedSummary={publishedSummary}
               platforms={renderPlatforms(true)}
-              onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()} />
+              onOpenFeed={() => openFeed()} />
           )}
 
           {view === "event" && event && (

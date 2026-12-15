@@ -11,8 +11,8 @@ const sourceHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.c
 const featuredLimit = 10;
 const featuredFields = new Set(["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount", "viewCount", "likeCount"]);
 const featuredUrls = {
-  x: /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/([1-9]\d{0,19})$/,
-  "nervos-talk": /^https:\/\/talk\.nervos\.org\/t\/([1-9]\d{0,15})$/,
+  x: /^https:\/\/x\.com\/(?<author>[A-Za-z0-9_]{1,15})\/status\/(?<id>[1-9]\d{0,19})$/,
+  "nervos-talk": /^https:\/\/talk\.nervos\.org\/t\/(?<id>[1-9]\d{0,15})$/,
 };
 
 type SummaryHighlight = { category?: DiscussionSummaryCategory; title?: string; detail: string; urls: string[] };
@@ -76,10 +76,10 @@ function featuredDiscussion(value: unknown, start: number, end: number): Topic |
   const { source, url, replyCount } = row;
   const viewCount = Object.hasOwn(row, "viewCount") ? row.viewCount : null;
   const likeCount = Object.hasOwn(row, "likeCount") ? row.likeCount : null;
-  const match = featuredUrls[source].exec(url);
-  if (!match || url !== url.trim() || (source === "nervos-talk" && !Number.isSafeInteger(Number(match[1])))) return null;
+  const match = featuredUrls[source].exec(url)?.groups;
+  if (!match || url !== url.trim() || (source === "nervos-talk" && !Number.isSafeInteger(Number(match.id)))) return null;
 
-  const id = `${source}:${match[1]}`;
+  const id = `${source}:${match.id}`;
   const title = row.title.trim();
   const published = summaryTime(row.publishedAt);
   const updated = summaryTime(row.updatedAt);
@@ -89,7 +89,7 @@ function featuredDiscussion(value: unknown, start: number, end: number): Topic |
 
   return {
     id, source, title, url, publishedAt: new Date(published).toISOString(), updatedAt: new Date(updated).toISOString(),
-    replyCount, viewCount, likeCount,
+    replyCount, viewCount, likeCount, ...(match.author && { author: match.author }),
   };
 }
 
