@@ -13,6 +13,7 @@ import { preloadXWidgets } from "./x-post-embed";
 import { XSourceStats } from "./x-source-stats";
 
 const platforms = ["x", "reddit", "nervos-talk", "telegram"] as const;
+const discussionPlatforms = ["x", "nervos-talk", "telegram", "reddit"] as const;
 type View = "today" | "feed" | "digest" | "coverage" | "event";
 type FeedSource = SourceId | "all";
 type Snapshot = {
@@ -195,9 +196,10 @@ export default function Dashboard() {
   }
 
   function renderPlatforms(showSelection = false) {
+    const sourceOrder = showSelection ? discussionPlatforms : platforms;
     return (
       <div className="sources" aria-label="Sources">
-        {platforms.map((source) => {
+        {sourceOrder.map((source) => {
           const isTalk = source === "nervos-talk";
           const isX = source === "x";
           const state = (isTalk && failed) || (isX && xFailed) ? "degraded" :
