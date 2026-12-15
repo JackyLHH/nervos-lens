@@ -164,7 +164,10 @@ function prioritize(items, limit, kind) {
 function collectX(snapshot, receipts, window, now) {
   const items = readTopics(snapshot, 'x', maxXPosts, now);
   const collected = parseTimestamp(snapshot.lastCollectedAt);
+  const asOf = parseTimestamp(snapshot.asOf);
   if (snapshot.status !== 'active' || !Number.isFinite(collected) || collected > now + toleranceMs
+    || snapshot.sources[0].lastSuccessAt !== snapshot.asOf
+    || (items.length > 0 ? !Number.isFinite(asOf) || asOf > now + toleranceMs : snapshot.asOf !== null)
     || receipts.some(({ decisionAt }) => collected < parseTimestamp(decisionAt))) {
     throw new InputNotReady('The X production snapshot has not caught up with both verified publication receipts.');
   }
@@ -178,14 +181,16 @@ function collectX(snapshot, receipts, window, now) {
   if (evening.length < receipts[0].publishedCount || morning.length < receipts[1].publishedCount) {
     throw new InputNotReady('The public X snapshot has fewer posts in a slot than its verified publication receipt.');
   }
-  const evidence = [...prioritize(evening, 15, 'new-post'), ...prioritize(morning, 15, 'new-post')];
+  const hasSummary = ({ title }) => title !== 'English summary unavailable';
+  const evidence = [...prioritize(evening.filter(hasSummary), 15, 'new-post'),
+    ...prioritize(morning.filter(hasSummary), 15, 'new-post')];
   return {
     source: 'x',
     lastCollectedAt: snapshot.lastCollectedAt,
     verifiedSlots: receipts,
     publishedInWindow: evening.length + morning.length,
     evidenceCount: evidence.length,
-    scope: 'Two scheduled Grok batches have confirmed website publication. Search coverage is limited to what Grok found. Titles are collected English summaries, not original post bodies. Engagement is cumulative at observation time.',
+    scope: 'Website publication is confirmed for two scheduled Grok batches. Search coverage is limited to what Grok found. Each title is an English summary collected by Grok. Engagement is cumulative at observation time.',
     evidence,
   };
 }
@@ -194,7 +199,8 @@ function collectTalk(snapshot, window, now) {
   const items = readTopics(snapshot, 'nervos-talk', maxTalkTopics, now);
   const providerObservation = parseTimestamp(snapshot.asOf);
   const collected = parseTimestamp(snapshot.collection?.lastCollectedAt);
-  if (snapshot.collection?.complete !== true || !Number.isFinite(providerObservation) || !Number.isFinite(collected)
+  if (snapshot.collection?.complete !== true || snapshot.sources[0].lastSuccessAt !== snapshot.asOf
+    || !Number.isFinite(providerObservation) || !Number.isFinite(collected)
     || providerObservation < window.end || collected < providerObservation || collected > now + toleranceMs) {
     throw new InputNotReady('Nervos Talk has no complete, source-dated collection after the Beijing 08:00 cutoff.');
   }
@@ -214,11 +220,11 @@ function collectTalk(snapshot, window, now) {
   };
 }
 
-export async function prepareDiscussionSummary({ date, xReceipts, now = Date.now(), fetcher = fetch } = {}) {
+export async function prepareDiscussionSummary({ date, xReceipts, snapshots, now = Date.now(), fetcher = fetch } = {}) {
   const requestedDate = date ?? iso(now + 8 * hourMs).slice(0, 10);
   const window = summaryWindow(requestedDate, now);
   const receipts = readReceipts(xReceipts, window, now);
-  const [x, talk] = await Promise.all([
+  const [x, talk] = snapshots ?? await Promise.all([
     fetchSnapshot(fetcher, '/api/grok-x/published', 'X'),
     fetchSnapshot(fetcher, '/api/nervos-talk?scope=combined', 'Nervos Talk'),
   ]);
@@ -233,10 +239,13 @@ async function main() {
   const { values } = parseArgs({ options: {
     date: { type: 'string' },
     'x-receipts': { type: 'string' },
+    'x-snapshot': { type: 'string' },
+    'forum-snapshot': { type: 'string' },
     help: { type: 'boolean' },
   } });
   if (values.help) {
     process.stdout.write('Usage: node scripts/prepare-discussion-summary.mjs --x-receipts <path> [--date YYYY-MM-DD]\n'
+      + 'For connector-fetched snapshots, also supply --x-snapshot <path> --forum-snapshot <path>.\n'
       + 'Receipts must be a JSON array of rows projected from the authorized Sites grok_x_reviews table.\n'
       + 'Fields: day, published_slot, reviewer_id, reviewed_at, received_count, approved_count.\n');
     return;
@@ -249,7 +258,11 @@ async function main() {
   } catch {
     throw new Error('Could not read the X receipt file as bounded UTF-8 JSON.');
   }
-  const input = await prepareDiscussionSummary({ date: values.date, xReceipts });
+  const snapshotPaths = [values['x-snapshot'], values['forum-snapshot']];
+  const supplied = snapshotPaths.filter(Boolean);
+  if (supplied.length === 1) throw new Error('Supply both snapshot files together.');
+  const snapshots = supplied.length ? await Promise.all(supplied.map((file) => boundedJson(createReadStream(file), maxResponseBytes))) : undefined;
+  const input = await prepareDiscussionSummary({ date: values.date, xReceipts, snapshots });
   process.stdout.write(`${JSON.stringify(input, null, 2)}\n`);
 }
 
