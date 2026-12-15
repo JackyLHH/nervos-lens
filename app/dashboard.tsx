@@ -7,7 +7,7 @@ import { beijingDay, deriveBriefing, getExternalUrl, sourceLabels, topicCountFor
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
-import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
+import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
 import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
 import { XFeed } from "./x-feed";
@@ -82,7 +82,7 @@ export default function Dashboard() {
   const [forumResults, setForumResults] = useState<Partial<Record<ForumScope, ForumResult>>>({});
   const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
   const [xFailed, setXFailed] = useState(false);
-  const [allFeedAgeRange, setAllFeedAgeRange] = useState<FeedAgeRange>(defaultFeedAgeRange);
+  const [allFeedAgeRange, setAllFeedAgeRange] = useState<FeedAgeRange>(past24HoursFeedAgeRange);
   const [query, setQuery] = useState("");
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState<number | null>(null);
