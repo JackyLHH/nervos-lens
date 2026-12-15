@@ -19,7 +19,7 @@ Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing groups 
 
 The Grok collection windows use Beijing time and exclude the ending timestamp. The 08:00 run covers the previous day at 20:00 through 08:00. The 20:00 run covers 08:00 through 20:00 on the same day.
 
-All sources shows available posts from X, Nervos Talk, and Reddit by original publication time and defaults to the past 7 days. The Nervos Talk combined snapshot uses a 30-minute cache with a daily scheduled collection at 08:00 Beijing time. Its source card counts newly created topics in the rolling time windows.
+All sources shows available posts from X, Nervos Talk, and Reddit by original publication time and defaults to the past 7 days. Vercel Schedules collects the Nervos Talk combined snapshot once per hour. Each collection reads the current views, likes, and replies for topics created within the past 30 days. The source card shows rolling creation counts and the nominal time of the next scheduled run in Beijing time.
 
 In production, configure the connected private Vercel Blob store and the dedicated `NERVOS_X_EXPORT_SECRET` for the snapshot receiver. The sender uses the same dedicated key and transmits only posts selected for public display.
 

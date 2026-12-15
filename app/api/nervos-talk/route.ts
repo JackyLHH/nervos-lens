@@ -5,6 +5,7 @@ import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "
 
 const forumOrigin = "https://talk.nervos.org";
 const refreshSeconds = 1800;
+const combinedRefreshSeconds = 3600;
 const clockToleranceMs = 60_000;
 const requestTimeoutMs = 8_000;
 const maximumResponseBytes = 1024 * 1024;
@@ -194,7 +195,7 @@ const combinedForumSnapshot = unstable_cache(async () => {
 
   const items = [...retained.values()].sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
   return { items, asOf, collection: { lastCollectedAt: new Date(Date.now()).toISOString(), complete } };
-}, [`${combinedCacheTag}-v1`], { tags: [combinedCacheTag], revalidate: refreshSeconds });
+}, [`${combinedCacheTag}-v1`], { tags: [combinedCacheTag], revalidate: combinedRefreshSeconds });
 
 function canRefresh(authorization: string | null): boolean {
   const secret = process.env.CRON_SECRET;
@@ -223,7 +224,8 @@ export async function GET(request?: Request) {
         collection, httpStatus: refresh ? 503 : 200,
       });
     }
-    if (asOf && now - Date.parse(asOf) > refreshSeconds * 1000 + clockToleranceMs) {
+    const cacheSeconds = combined ? combinedRefreshSeconds : refreshSeconds;
+    if (asOf && now - Date.parse(asOf) > cacheSeconds * 1000 + clockToleranceMs) {
       return snapshot(items, asOf, "degraded", "Showing a cached public topic list past its update interval.", {
         collection, httpStatus: refresh ? 503 : 200,
       });

@@ -1,7 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    { "path": "/api/grok-x/published", "schedule": "0 18 * * *" },
-    { "path": "/api/nervos-talk?scope=combined&refresh=1", "schedule": "0 0 * * *" }
-  ]
+  "crons": [{ "path": "/api/grok-x/published", "schedule": "0 18 * * *" }],
+  "schedules": {
+    "nervos-talk-hourly": {
+      "schedule": "0 * * * *",
+      "timezone": "Asia/Shanghai",
+      "path": "/api/nervos-talk?scope=combined&refresh=1",
+      "requestMethod": "GET"
+    }
+  }
 }

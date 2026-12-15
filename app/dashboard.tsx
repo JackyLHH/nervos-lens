@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { beijingDay, deriveBriefing, getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
-import { discussionDayMs, isInDiscussionWindow } from "../lib/discussion-window";
+import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
@@ -66,6 +66,7 @@ const navigation = [
 const timeFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Shanghai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+const hourMs = 60 * 60 * 1000;
 
 function isSource(value: string | null): value is SourceId {
   return platforms.some((source) => source === value);
@@ -214,8 +215,8 @@ export default function Dashboard() {
     }
     return counts;
   }, [combinedForum, now]);
-  // The forum cron in vercel.json runs at midnight UTC (08:00 Beijing time).
-  const nextTalkCollectionAt = now === null ? null : (Math.floor(now / discussionDayMs) + 1) * discussionDayMs;
+  // The forum schedule in vercel.json matches the start of each Beijing hour.
+  const nextTalkCollectionAt = now === null ? null : (Math.floor(now / hourMs) + 1) * hourMs;
 
   function go(next: View, options: { source?: FeedSource; day?: string; id?: string } = {}) {
     const nextParams = new URLSearchParams();
