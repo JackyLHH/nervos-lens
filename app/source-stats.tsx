@@ -8,7 +8,6 @@ type SourceStatsProps = {
   countsAsOf?: string | null;
   lastCollectedAt: string | null;
   nextCollectedAt: number | null;
-  nextCollectionLabel?: string;
 };
 
 const windows = [
@@ -50,8 +49,7 @@ function CollectionTime({ date }: { date: Date | null }) {
   return date ? <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time> : <Unavailable />;
 }
 
-export function SourceStats({ counts, countsArePartial, countsAsOf, lastCollectedAt, nextCollectedAt,
-  nextCollectionLabel = "Next collection" }: SourceStatsProps) {
+export function SourceStats({ counts, countsArePartial, countsAsOf, lastCollectedAt, nextCollectedAt }: SourceStatsProps) {
   const counted = dateAt(countsAsOf);
   const last = dateAt(lastCollectedAt);
   const next = dateAt(nextCollectedAt);
@@ -88,7 +86,7 @@ export function SourceStats({ counts, countsArePartial, countsAsOf, lastCollecte
           <span className="source-stats-time-value"><CollectionTime date={last} /></span>
         </span>
         <span className="source-stats-time-row">
-          <span>{nextCollectionLabel}</span>
+          <span>Next collection</span>
           <span className="source-stats-time-value"><CollectionTime date={next} /></span>
         </span>
       </span>
@@ -96,7 +94,7 @@ export function SourceStats({ counts, countsArePartial, countsAsOf, lastCollecte
   );
 }
 
-export function XSourceStats({ now, ...props }: Omit<SourceStatsProps, "nextCollectedAt" | "nextCollectionLabel"> & {
+export function XSourceStats({ now, ...props }: Omit<SourceStatsProps, "nextCollectedAt"> & {
   now: number | null;
 }) {
   return <SourceStats {...props} nextCollectedAt={nextXCollectionAt(now)} />;
