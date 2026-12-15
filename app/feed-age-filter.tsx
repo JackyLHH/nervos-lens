@@ -8,6 +8,7 @@ const ageRanges = [
 
 export type FeedAgeRange = typeof ageRanges[number];
 export const defaultFeedAgeRange: FeedAgeRange = ageRanges[1];
+export const past24HoursFeedAgeRange: FeedAgeRange = ageRanges[0];
 
 export function FeedAgeFilter({ label, range, onChange }: {
   label: string;

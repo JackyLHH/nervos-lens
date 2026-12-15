@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getExternalUrl, topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
 import { isInDiscussionWindow } from "../lib/discussion-window";
-import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
-import { xMetrics, XPostEmbed, xTimeFormat } from "./x-post-embed";
+import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
+import { preloadXWidgets, xMetrics, XPostEmbed, xTimeFormat } from "./x-post-embed";
 
 const xListMetrics = [...xMetrics, { key: "repostCount", label: "Reposts" }] as const;
 
@@ -177,8 +177,8 @@ export function XFeed({ posts, now, searchQuery }: {
   searchQuery: string;
 }) {
   const [sort, setSort] = useState<Sort>("viewCount");
-  const [ageRange, setAgeRange] = useState<FeedAgeRange>(defaultFeedAgeRange);
-  const [display, setDisplay] = useState<DisplayMode>("cards");
+  const [ageRange, setAgeRange] = useState<FeedAgeRange>(past24HoursFeedAgeRange);
+  const [display, setDisplay] = useState<DisplayMode>("list");
   const orderedPosts = useMemo(() => {
     if (now === null || !Number.isFinite(now)) return [];
     return posts.flatMap((post) => {
@@ -216,7 +216,10 @@ export function XFeed({ posts, now, searchQuery }: {
           </label>
           <div className="x-feed-display-options" role="group" aria-label="X post display mode">
             {displayModes.map((mode) => (
-              <button type="button" key={mode.key} aria-pressed={display === mode.key} onClick={() => setDisplay(mode.key)}>
+              <button type="button" key={mode.key} aria-pressed={display === mode.key} onClick={() => {
+                if (mode.key === "cards") preloadXWidgets();
+                setDisplay(mode.key);
+              }}>
                 {mode.label}
               </button>
             ))}

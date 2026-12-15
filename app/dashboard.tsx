@@ -11,7 +11,6 @@ import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-ag
 import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
 import { XFeed } from "./x-feed";
-import { preloadXWidgets } from "./x-post-embed";
 
 const platforms = ["x", "reddit", "nervos-talk", "telegram"] as const;
 const discussionPlatforms = ["x", "nervos-talk", "telegram", "reddit"] as const;
@@ -101,10 +100,6 @@ export default function Dashboard() {
   const failed = forumResult?.failed ?? false;
   const loading = forumResult?.reload !== reload;
   const combinedForum = forumResults.combined?.snapshot ?? null;
-
-  useEffect(() => {
-    if (isXView) preloadXWidgets();
-  }, [isXView]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -232,7 +227,6 @@ export default function Dashboard() {
   }
 
   function openFeed(source: FeedSource = "all") {
-    if (source === "x") preloadXWidgets();
     setQuery("");
     go("feed", { source });
   }
