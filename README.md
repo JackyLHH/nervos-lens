@@ -25,7 +25,7 @@ All sources shows available posts from X, Nervos Talk, and Reddit by original pu
 
 The desktop Codex task starts at 00:30 UTC. It prepares inputs for the 24-hour window ending at 00:00 UTC, checks the two X batch receipts and the Nervos Talk collection, and writes an English summary with original links. Draft the new issue outside the repository, then use `node scripts/validate-discussion-summary.mjs --append <current-archive> <new-issue> <evidence>` to create the updated archive. This retains the most recent 100 reporting dates and removes expired issues. Submit only `data/discussion-summary.json` on a `codex/discussion-summary-YYYY-MM-DD` branch. The discussion summary check verifies the edited file and preserves the retained history. Once validation and the Vercel preview pass, merge the PR into `main` to deploy.
 
-The homepage shows the summary's coverage window and generation time in UTC. If a source is delayed, keep the last published summary within the retention window. Use `--prune <current-archive>` to publish expired-date removals even when today's issue cannot be prepared. The summary uses X and Nervos Talk.
+The homepage and archive show the UTC date on which the summary window starts and the generation time in UTC. If a source is delayed, keep the last published summary within the retention window. Use `--prune <current-archive>` to publish expired-date removals even when today's issue cannot be prepared. The summary uses X and Nervos Talk.
 
 Each highlight includes a `category`, a self-contained `detail`, and original `urls`. Links follow the sentence inline. The homepage displays only categories with highlights, in the following order.
 
