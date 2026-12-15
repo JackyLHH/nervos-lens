@@ -196,7 +196,7 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
     if (xConnected) availableSources.add("x");
     return deriveDiscussionOverview(overviewTopics, now, discussionPlatforms.filter((source) => availableSources.has(source)));
   }, [combinedForum, now, overviewTopics, xConnected]);
-  const { briefing, counts: discussionCounts } = overview;
+  const { briefing } = overview;
   const eventId = params.get("id");
   const event = view === "event" && eventId
     ? briefing.events.find((entry) => entry.id === eventId) ?? findDiscussionOverviewEvent(overviewTopics, now, eventId)
@@ -332,13 +332,10 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
         <main id="main" tabIndex={-1} className="main-content">
           {(view === "today" || (view === "event" && !event)) && (
             <>
-              <TodayOverview briefing={briefing} loading={loading || xLoading}
+              <TodayOverview briefing={briefing}
                 publishedSummary={publishedSummary}
-                discussionCounts={discussionCounts.bySource.length > 0 ? discussionCounts : undefined}
-                limitedCoverage={failed || xFailed || combinedForum?.collection?.complete === false || xSnapshot?.hasMore === true}
-                isCurrentDay={now !== null && briefing.day === beijingDay(now)} latestEditorialDay={null}
-                onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()}
-                onOpenDigest={(day) => go("digest", { day })} />
+                isCurrentDay={now !== null && briefing.day === beijingDay(now)}
+                onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()} />
               <section className="platform-directory" aria-labelledby="platform-heading">
                 <h2 id="platform-heading">Platform discussions</h2>
                 {renderPlatforms(true)}
