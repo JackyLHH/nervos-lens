@@ -141,7 +141,7 @@ export function DiscussionHighlights({ highlights, onOpenEvent, showEmpty = fals
   return (
     <section className="today-events" aria-labelledby="today-events-title">
       <header className="today-events-heading">
-        <h2 id="today-events-title">Discussion highlights</h2>
+        <h2 id="today-events-title">Worth Reading</h2>
       </header>
       {highlights.length > 0 ? (
         <div className="today-event-grid" data-count={highlights.length}>
