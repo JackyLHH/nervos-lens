@@ -10,28 +10,23 @@ import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
-import { useLocalTimeFormatter } from "./local-time";
 import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
 import { TopicList } from "./topic-list";
 import { XFeed } from "./x-feed";
 
-const platforms = ["x", "reddit", "nervos-talk", "telegram"] as const;
-const discussionPlatforms = ["x", "nervos-talk", "telegram", "reddit"] as const;
+const platforms = ["x", "nervos-talk", "telegram", "reddit"] as const;
 const allFeedSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
-type View = "today" | "feed" | "digest" | "coverage" | "event";
+type View = "today" | "feed" | "digest" | "event";
 type FeedSource = SourceId | "all";
 type Snapshot = {
-  asOf: string | null;
   sources: { id: SourceId; status: "active" | "degraded" }[];
   items: Topic[];
   collection?: { lastCollectedAt: string; complete: boolean };
 };
-type ForumScope = "combined" | "latest";
 type ForumResult = { snapshot: Snapshot | null; failed: boolean; visitKey: string };
 type XSnapshot = {
   status: "active" | "pending" | "degraded";
-  asOf: string | null;
   items: Topic[];
   hasMore: boolean;
   lastCollectedAt: string | null;
@@ -42,7 +37,6 @@ type XSnapshot = {
 
 const sourceDetails = {
   reddit: "Reddit collection is pending.",
-  "nervos-talk": "Recent public topics with links to the original posts.",
   telegram: "Collection from authorized channels is pending.",
 } as const;
 
@@ -57,38 +51,28 @@ const navigation = [
   ["today", "Nervos Today"],
   ["feed", "Discussions"],
   ["digest", "Daily Briefing"],
-  ["coverage", "Coverage"],
 ] as const;
 
-const timeOptions: Intl.DateTimeFormatOptions = {
-  month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-};
 const hourMs = 60 * 60 * 1000;
 
 function isSource(value: string | null): value is SourceId {
   return platforms.some((source) => source === value);
 }
 
-function Time({ value, formatter }: { value: string; formatter: Intl.DateTimeFormat }) {
-  const time = new Date(value);
-  if (!Number.isFinite(time.valueOf())) return <span>Unknown time</span>;
-  return <time dateTime={value}>{formatter.format(time)}</time>;
-}
-
 export default function Dashboard({ publishedIssues }: { publishedIssues: readonly PublishedDiscussionSummary[] }) {
   const router = useRouter();
   const params = useSearchParams();
-  const timeFormat = useLocalTimeFormatter(timeOptions);
-  const [forumResults, setForumResults] = useState<Partial<Record<ForumScope, ForumResult>>>({});
+  const [forumResult, setForumResult] = useState<ForumResult | null>(null);
   const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
   const [xFailed, setXFailed] = useState(false);
   const [feedAgeSelection, setFeedAgeSelection] = useState<{ source: FeedSource; range: FeedAgeRange } | null>(null);
   const [query, setQuery] = useState("");
   const [repeatVisit, setRepeatVisit] = useState(0);
   const [now, setNow] = useState<number | null>(null);
-  const visitKey = `${repeatVisit}:${params.toString()}`;
-  const previousVisit = useRef(visitKey);
   const requestedView = params.get("view");
+  const isRemovedCoverage = requestedView === "coverage";
+  const visitKey = `${repeatVisit}:${isRemovedCoverage ? "" : params.toString()}`;
+  const previousVisit = useRef(visitKey);
   const view: View = requestedView === "event" ? "event" : navigation.find(([id]) => id === requestedView)?.[0] ?? "today";
   const requestedDay = params.get("day");
   const isDigest = view === "digest";
@@ -96,21 +80,19 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   const needsLiveSources = !isDigest && !isArchivedEvent;
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
-  const isOverview = view === "today" || view === "event";
   const isAllFeed = view === "feed" && sourceId === "all";
   const isTalkFeed = view === "feed" && sourceId === "nervos-talk";
   const isXView = view === "feed" && sourceId === "x";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
-  const showSourceStats = isOverview || view === "feed";
-  const forumScope = showSourceStats ? "combined" : "latest";
-  const forumResult = forumResults[forumScope];
   const snapshot = forumResult?.snapshot ?? null;
   const failed = forumResult?.failed ?? false;
   const loading = forumResult?.visitKey !== visitKey;
-  const combinedResult = forumResults.combined;
-  const combinedForum = combinedResult?.snapshot ?? null;
   const xLoading = xSnapshot === null && !xFailed;
   const xConnected = xSnapshot?.status === "active";
+
+  useEffect(() => {
+    if (isRemovedCoverage) window.history.replaceState(null, "", "/");
+  }, [isRemovedCoverage]);
 
   useEffect(() => {
     if (previousVisit.current === visitKey) return;
@@ -121,32 +103,25 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   useEffect(() => {
     if (!needsLiveSources) return;
     const controller = new AbortController();
-    async function refresh(scope: ForumScope) {
+    async function refresh() {
       try {
-        const endpoint = scope === "combined" ? "/api/nervos-talk?scope=combined" : "/api/nervos-talk";
-        const response = await fetch(endpoint, { signal: controller.signal, cache: "no-store" });
+        const response = await fetch("/api/nervos-talk?scope=combined", { signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error("Forum feed unavailable");
         const data: Snapshot = await response.json();
         if (!Array.isArray(data.items) || !Array.isArray(data.sources)) throw new Error("Invalid forum feed");
         if (controller.signal.aborted) return;
-        setForumResults((current) => ({
-          ...current,
-          [scope]: { snapshot: data, failed: data.sources.some((source) => source.status === "degraded"), visitKey },
-        }));
+        setForumResult({ snapshot: data, failed: data.sources.some((source) => source.status === "degraded"), visitKey });
       } catch {
         if (!controller.signal.aborted) {
-          setForumResults((current) => ({
-            ...current,
-            [scope]: { snapshot: current[scope]?.snapshot ?? null, failed: true, visitKey },
-          }));
+          setForumResult((current) => ({ snapshot: current?.snapshot ?? null, failed: true, visitKey }));
         }
       } finally {
         if (!controller.signal.aborted) setNow(Date.now());
       }
     }
-    void refresh(forumScope);
+    void refresh();
     return () => controller.abort();
-  }, [forumScope, needsLiveSources, visitKey]);
+  }, [needsLiveSources, visitKey]);
 
   useEffect(() => {
     if (!needsLiveSources) return;
@@ -175,7 +150,6 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     }
 
     void readPublished();
-    if (!showSourceStats) return () => controller.abort();
     function refreshVisibleFeed() {
       if (document.visibilityState === "visible") void readPublished();
     }
@@ -188,7 +162,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
       document.removeEventListener("visibilitychange", refreshVisibleFeed);
       window.removeEventListener("focus", refreshVisibleFeed);
     };
-  }, [needsLiveSources, showSourceStats, visitKey]);
+  }, [needsLiveSources, visitKey]);
 
   useEffect(() => {
     const updateClock = () => setNow(Date.now());
@@ -206,8 +180,8 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   }, [now, publishedIssues]);
   const publishedSummary = issues[0] ?? null;
   const overviewTopics = useMemo(
-    () => [...(combinedForum?.items ?? []), ...(xSnapshot?.items ?? [])],
-    [combinedForum, xSnapshot],
+    () => [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])],
+    [snapshot, xSnapshot],
   );
   const highlights = useMemo(
     () => publishedSummary ? publishedDiscussionEvents(publishedSummary.featuredDiscussions, publishedSummary.windowEnd) : [],
@@ -251,16 +225,16 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   const showsTopicCount = isForumView && (snapshot !== null || (isAllFeed && xSnapshot !== null));
   const feedLoading = (isForumView && loading) || ((isAllFeed || isXView) && xLoading);
   const talkCounts = useMemo(() => {
-    if (!combinedForum || now === null) return null;
+    if (!snapshot || now === null) return null;
     const counts: CollectionCounts = { last24Hours: 0, last7Days: 0, last30Days: 0 };
-    for (const topic of combinedForum.items) {
+    for (const topic of snapshot.items) {
       if (topic.source !== "nervos-talk" || !isInDiscussionWindow(topic.publishedAt, now)) continue;
       counts.last30Days++;
       if (isInDiscussionWindow(topic.publishedAt, now, 7)) counts.last7Days++;
       if (isInDiscussionWindow(topic.publishedAt, now, 1)) counts.last24Hours++;
     }
     return counts;
-  }, [combinedForum, now]);
+  }, [snapshot, now]);
   // The forum schedule in vercel.json matches the start of each Beijing hour.
   const nextTalkCollectionAt = now === null ? null : (Math.floor(now / hourMs) + 1) * hourMs;
 
@@ -345,22 +319,18 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     return <>{renderFeedToolbar()}{fallback}</>;
   }
 
-  function renderPlatforms(withStats = false) {
-    const sourceOrder = withStats ? discussionPlatforms : platforms;
-    const forumSnapshot = withStats ? combinedForum : snapshot;
-    const forumFailed = withStats ? combinedResult?.failed : failed;
-    const forumLoading = withStats ? combinedResult?.visitKey !== visitKey : loading;
+  function renderPlatforms() {
     return (
       <div className="sources" aria-label="Sources">
-        {sourceOrder.map((source) => {
+        {platforms.map((source) => {
           const isTalk = source === "nervos-talk";
           const isX = source === "x";
-          const state = (isTalk && forumFailed) || (isX && xFailed) ? "degraded" :
-            (isTalk && forumSnapshot !== null) || (isX && xConnected) ? "active" : "pending";
+          const state = (isTalk && failed) || (isX && xFailed) ? "degraded" :
+            (isTalk && snapshot !== null) || (isX && xConnected) ? "active" : "pending";
           const status = {
             degraded: "Unavailable",
             active: "Connected",
-            pending: (isTalk && forumLoading) || (isX && xLoading) ? "Loading" : "Pending",
+            pending: (isTalk && loading) || (isX && xLoading) ? "Loading" : "Pending",
           }[state];
           return (
             <button key={source} type="button" className="source-card"
@@ -369,25 +339,19 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                 <span className="source-name">{sourceLabels[source]}</span>
                 <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>
               </span>
-              {!isX && (!isTalk || !withStats) && <span className="source-detail">{sourceDetails[source]}</span>}
-              {isTalk && !withStats && snapshot?.asOf && (
-                <span className="source-timestamp">Forum snapshot <Time value={snapshot.asOf} formatter={timeFormat} /></span>
-              )}
-              {isTalk && withStats && (
+              {!isX && !isTalk && <span className="source-detail">{sourceDetails[source]}</span>}
+              {isTalk && (
                 <SourceStats counts={talkCounts}
-                  countsArePartial={combinedForum?.collection?.complete === false}
-                  lastCollectedAt={combinedForum?.collection?.lastCollectedAt ?? null}
+                  countsArePartial={snapshot?.collection?.complete === false}
+                  lastCollectedAt={snapshot?.collection?.lastCollectedAt ?? null}
                   nextCollectedAt={nextTalkCollectionAt} />
               )}
-              {isX && withStats && (
+              {isX && (
                 <XSourceStats now={now}
                   counts={xConnected ? xSnapshot.counts : null}
                   countsAsOf={xSnapshot?.countsAsOf}
                   countsArePartial={xSnapshot?.countsArePartial}
                   lastCollectedAt={xSnapshot?.lastCollectedAt ?? null} />
-              )}
-              {isX && !withStats && xSnapshot?.asOf && (
-                <span className="source-timestamp">Last published <Time value={xSnapshot.asOf} formatter={timeFormat} /></span>
               )}
             </button>
           );
@@ -428,7 +392,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
             <TodayOverview featuredTopics={featuredTopics}
               publishedSummary={publishedSummary}
-              platforms={renderPlatforms(true)}
+              platforms={renderPlatforms()}
               onOpenFeed={() => openFeed()} />
           )}
 
@@ -442,7 +406,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
               <div className="page-heading">
                 <h1>Discussions</h1>
               </div>
-              {renderPlatforms(true)}
+              {renderPlatforms()}
               {failed && isForumView && (
                 <p className="notice" role="status">{snapshot?.items.length
                   ? "The forum feed is temporarily unavailable. Showing the latest available data."
@@ -464,29 +428,6 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
               onOpenEvent={(id, day) => go("event", { id, day })} />
           )}
 
-          {view === "coverage" && (
-            <div className="coverage">
-              <div className="page-heading"><div>
-                <h1>Coverage</h1>
-                <p>Follow public activity across Nervos, CKB, and ecosystem projects.</p>
-              </div></div>
-              <section aria-labelledby="coverage-platforms">
-                <h2 id="coverage-platforms">Platforms and collection status</h2>
-                {renderPlatforms()}
-              </section>
-              <section aria-labelledby="coverage-rules">
-                <h2 id="coverage-rules">Collection and publication</h2>
-                <dl className="coverage-rules">
-                  <div><dt>Original posts</dt>
-                    <dd>Discussion titles retain their original language and link to the source.</dd></div>
-                  <div><dt>X collection schedule</dt>
-                    <dd>Posts are collected twice daily. Each run covers the previous 12 hours.</dd></div>
-                  <div><dt>Briefings and alerts</dt>
-                    <dd>Daily discussion summaries appear on the homepage. Alert delivery is in development.</dd></div>
-                </dl>
-              </section>
-            </div>
-          )}
         </main>
       </div>
     </div>
