@@ -8,6 +8,7 @@ import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
+import { ForumParticipantCount } from "./forum-participant-count";
 import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
 import { XFeed } from "./x-feed";
@@ -15,7 +16,7 @@ import { XFeed } from "./x-feed";
 const platforms = ["x", "reddit", "nervos-talk", "telegram"] as const;
 const discussionPlatforms = ["x", "nervos-talk", "telegram", "reddit"] as const;
 const allFeedSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
-const allFeedMetrics = [
+const topicListMetrics = [
   { key: "viewCount", label: "Views" },
   { key: "likeCount", label: "Likes" },
   { key: "replyCount", label: "Replies" },
@@ -92,6 +93,7 @@ export default function Dashboard() {
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
   const isOverview = view === "today" || view === "event";
   const isAllFeed = view === "feed" && sourceId === "all";
+  const isTalkFeed = view === "feed" && sourceId === "nervos-talk";
   const isXView = view === "feed" && sourceId === "x";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
   const showSourceStats = isOverview || view === "feed";
@@ -298,7 +300,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className={isXView ? "shell shell-x-feed" : "shell"}>
+    <div className="shell">
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar">
         <div className="topbar-inner">
@@ -312,7 +314,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <div className={isXView ? "workspace workspace-x-feed" : "workspace"}>
+      <div className="workspace">
         <nav className="side-rail" aria-label="Main navigation">
           <div className="section-navigation">
             {navigation.map(([id, label]) => (
@@ -387,7 +389,7 @@ export default function Dashboard() {
                   <p className="x-sort-note">Showing the 2,000 most recent published posts.</p>
                 )}
                 {isXView && xConnected ? <XFeed posts={topics} now={now} searchQuery={normalizedQuery} /> : topics.length > 0 ? (
-                  <ol className={isAllFeed ? "topic-list topic-list-combined" : "topic-list"}>
+                  <ol className={isAllFeed ? "topic-list topic-list-combined" : isTalkFeed ? "topic-list topic-list-forum" : "topic-list"}>
                     {topics.map((topic) => {
                       const href = getExternalUrl(topic.url);
                       return (
@@ -401,9 +403,9 @@ export default function Dashboard() {
                             <span>Posted <Time value={topic.publishedAt} /></span>
                             {!isAllFeed && <span>Updated <Time value={topic.updatedAt} /></span>}
                           </div>
-                          {isAllFeed ? (
+                          {isAllFeed || isTalkFeed ? (
                             <dl className="topic-metrics">
-                              {allFeedMetrics.map(({ key, label }) => {
+                              {topicListMetrics.map(({ key, label }) => {
                                 const value = topicMetricValue(topic, key);
                                 return (
                                   <div key={key}>
@@ -414,6 +416,12 @@ export default function Dashboard() {
                                   </div>
                                 );
                               })}
+                              {isTalkFeed && (
+                                <div>
+                                  <dt title="Unique users who posted or replied, including the topic author">Unique participants</dt>
+                                  <ForumParticipantCount key={`${topic.updatedAt}/${reload}`} topicId={topic.id} />
+                                </div>
+                              )}
                             </dl>
                           ) : (
                             <div className="topic-replies">
