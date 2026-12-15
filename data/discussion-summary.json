@@ -1,1 +1,52 @@
-null
+{
+  "windowStart": "2026-12-14T00:00:00.000Z",
+  "windowEnd": "2026-12-15T00:00:00.000Z",
+  "generatedAt": "2026-12-15T07:36:32.254Z",
+  "sources": [
+    "x",
+    "nervos-talk"
+  ],
+  "overview": "Fiber apps, post-quantum signing and DAO proposals featured in 18 collected X posts and six new Nervos Talk topics. Forum contributors explored how CKB scripts can work together, and the PagePay proposer responded to feedback on an earlier thread.",
+  "highlights": [
+    {
+      "title": "Fiber hackathon and testnet demos",
+      "detail": "A post promoted a $20,000 Fiber hackathon focused on apps for end users. On Nervos Talk, FiberCircle reported 20 payments across five wallets in a testnet demo, and Oppalix invited testers to swap CKB and cWBTC on Fiber testnet.",
+      "urls": [
+        "https://x.com/shelleymaeph/status/2132296736844722309",
+        "https://talk.nervos.org/t/11469",
+        "https://talk.nervos.org/t/11470"
+      ]
+    },
+    {
+      "title": "Optional post-quantum signing on CKB",
+      "detail": "X posts discussed how a CKB lock script can let users opt into SPHINCS+ signatures on mainnet without a hard fork.",
+      "urls": [
+        "https://x.com/0xrajaking/status/2132418145013084308",
+        "https://x.com/justholdit2021/status/2132514751859015791"
+      ]
+    },
+    {
+      "title": "CKAutomata and QuotaCell voting updates",
+      "detail": "CKB Community Fund DAO updates reported that CKAutomata reached the endorsement threshold to proceed to a vote and that QuotaCell advanced to a vote on Metaforo.",
+      "urls": [
+        "https://x.com/ckbdaoupdates/status/2132295136935805013",
+        "https://x.com/ckbdaoupdates/status/2132458264587874553"
+      ]
+    },
+    {
+      "title": "Composing CKB scripts",
+      "detail": "Two Nervos Talk posts explored how CellScript Recipes could combine contract actions in a single transaction and how overlapping rules could leave a Cell with no viable way to spend it.",
+      "urls": [
+        "https://talk.nervos.org/t/11464",
+        "https://talk.nervos.org/t/11465"
+      ]
+    },
+    {
+      "title": "PagePay responds to Spark Program feedback",
+      "detail": "PagePay’s proposer outlined plans to test per-page Fiber payments on a real printer and cap how many payments are held at once.",
+      "urls": [
+        "https://talk.nervos.org/t/11403"
+      ]
+    }
+  ]
+}
