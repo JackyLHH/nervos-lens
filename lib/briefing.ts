@@ -234,6 +234,7 @@ export function deriveBriefing(
 
 type OverviewActivity = Omit<Activity, "day"> & { observedAt: number };
 const overviewSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
+const discussionHighlightLimit = 10;
 
 function overviewTimestamp(value: string): number | null {
   const match = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
@@ -314,7 +315,7 @@ export function deriveDiscussionOverview(items: readonly Topic[], now: number | 
   }
   const selected = new Set(topBySource.values());
   for (const activity of ranked) {
-    if (selected.size >= 4) break;
+    if (selected.size >= discussionHighlightLimit) break;
     selected.add(activity);
   }
   const events = ranked.filter((activity) => selected.has(activity)).map((activity) => toEvent(activity, true));

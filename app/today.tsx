@@ -172,7 +172,7 @@ export function TodayOverview({ briefing, loading, isCurrentDay, latestEditorial
   const summaryTitle = rolling || activity ? "Discussion summary"
     : hasBriefing && !isCurrentDay ? "Latest briefing"
       : "Today’s summary";
-  const events = rolling ? briefing.events.slice(0, 4) : briefing.events;
+  const { events } = briefing;
 
   return (
     <div className="today-overview">
