@@ -63,14 +63,12 @@
 .today-brief-recency { margin-bottom: 0.32rem; color: var(--today-muted); font-size: 0.875rem; }
 .today-brief-summary { font-size: 1.06rem; line-height: 1.75; white-space: pre-line; overflow-wrap: anywhere; }
 .today-brief-scope { margin-top: 0.52rem; color: var(--today-muted); font-size: 0.875rem; overflow-wrap: anywhere; }
-.today-brief-archive { margin-top: 0.8rem; color: var(--today-accent); font-size: 0.875rem; text-align: left; text-decoration: underline; text-underline-offset: 0.18em; }
 
 .today-published-summary {
   grid-template-columns: minmax(12rem, 0.3fr) minmax(0, 1fr);
   margin-bottom: 1rem;
   background: var(--today-paper);
 }
-.today-published-summary + .today-brief { margin-top: 1rem; }
 .today-published-summary .today-brief-label { display: block; }
 .today-published-summary .today-brief-summary { font-weight: 540; }
 .today-summary-metadata {
@@ -93,66 +91,6 @@
 .today-summary-items h3 { margin: 0; font-size: 0.98rem; line-height: 1.38; overflow-wrap: anywhere; }
 .today-summary-items p { margin-top: 0.19rem; color: var(--today-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .today-summary-links { display: flex; flex-wrap: wrap; gap: 0.1rem 0.85rem; font-size: 0.83rem; }
-
-.today-discussion-totals {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.8rem 1rem;
-  margin: 0;
-}
-
-.today-discussion-totals > div {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 0.25rem;
-  padding: 0.65rem clamp(0.6rem, 2vw, 0.98rem);
-  border: 1px solid #e4ddee;
-  border-radius: 0.4rem;
-  background: #fcfaff;
-}
-
-.today-discussion-totals dt {
-  color: var(--today-muted);
-  font-size: 0.875rem;
-  line-height: 1.35;
-}
-
-.today-discussion-totals dd {
-  margin: 0;
-  color: var(--accent-dark, #3d2a77);
-  font-size: clamp(1.25rem, 3.6vw, 1.72rem);
-  font-weight: 740;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.today-discussion-breakdown {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.35rem 0.85rem;
-  margin-top: 0.72rem;
-  font-size: 0.85rem;
-}
-.today-discussion-breakdown h3 { margin: 0; color: var(--today-muted); font: inherit; }
-.today-discussion-breakdown dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.5rem;
-  margin: 0;
-}
-.today-discussion-breakdown dl > div {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  padding: 0.12rem 0.46rem;
-  border: 1px solid #e4ddee;
-  border-radius: 0.35rem;
-  background: #fcfaff;
-}
-.today-discussion-breakdown dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 680; }
 
 .today-events-heading {
   display: flex;
@@ -310,7 +248,6 @@
   .today-brief-label { display: flex; align-items: baseline; gap: 0.15rem 0.55rem; flex-wrap: wrap; }
   .today-brief-date { margin-top: 0; }
   .today-brief-summary { font-size: 1rem; line-height: 1.6; }
-  .today-discussion-totals { gap: 0.5rem; }
   .today-event-highlights { padding-top: 0.65rem; margin-bottom: 0.6rem; }
   .today-event { padding: 1rem; }
 }

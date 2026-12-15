@@ -1,24 +1,13 @@
-import { getExternalUrl, sourceLabels, topicCountFormat, type Briefing, type BriefingEvent, type SourceId } from "../lib/briefing";
+import { getExternalUrl, sourceLabels, topicCountFormat, type Briefing, type BriefingEvent } from "../lib/briefing";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import "./today.css";
 
-type DiscussionCounts = {
-  newPosts: number;
-  updatedThreads: number;
-  bySource: { id: SourceId; newPosts: number }[];
-};
-
 type TodayOverviewProps = {
   briefing: Briefing;
-  loading: boolean;
   isCurrentDay: boolean;
-  latestEditorialDay: string | null;
-  discussionCounts?: DiscussionCounts;
-  limitedCoverage?: boolean;
   publishedSummary?: PublishedDiscussionSummary | null;
   onOpenEvent: (id: string) => void;
   onOpenFeed: () => void;
-  onOpenDigest: (day: string) => void;
 };
 
 const dateOptions: Intl.DateTimeFormatOptions = {
@@ -96,50 +85,6 @@ function PublishedSummary({ summary }: { summary: PublishedDiscussionSummary }) 
   );
 }
 
-function DiscussionSummary({ counts, reading, limitedCoverage }: {
-  counts?: DiscussionCounts;
-  reading: boolean;
-  limitedCoverage: boolean;
-}) {
-  if (reading) return <p className="today-brief-summary" role="status">Loading discussions…</p>;
-
-  const hasForumCounts = counts?.bySource.some(({ id }) => id === "nervos-talk");
-  return (
-    <>
-      {counts ? (
-        <>
-          <dl className="today-discussion-totals">
-            <div>
-              <dt>New posts</dt>
-              <dd>{topicCountFormat.format(counts.newPosts)}</dd>
-            </div>
-            <div>
-              <dt>Older forum threads updated</dt>
-              <dd>{hasForumCounts ? topicCountFormat.format(counts.updatedThreads) : (
-                <><span aria-hidden="true">—</span><span className="sr-only">Unavailable</span></>
-              )}</dd>
-            </div>
-          </dl>
-          {counts.bySource.length > 0 && (
-            <div className="today-discussion-breakdown">
-              <h3 id="today-source-counts">New posts by source</h3>
-              <dl aria-labelledby="today-source-counts">
-                {counts.bySource.map(({ id, newPosts }) => (
-                  <div key={id}>
-                    <dt>{sourceLabels[id]}</dt>
-                    <dd>{topicCountFormat.format(newPosts)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          )}
-        </>
-      ) : <p className="today-brief-summary">Discussion counts are unavailable.</p>}
-      {limitedCoverage && <p className="today-brief-scope" role="status">Some source data is incomplete or unavailable.</p>}
-    </>
-  );
-}
-
 function DiscussionCard({ event, onOpen }: { event: BriefingEvent; onOpen: (id: string) => void }) {
   const newPost = event.category === "New post";
   const at = newPost ? event.timeline[0]?.at ?? event.updatedAt : event.updatedAt;
@@ -174,25 +119,21 @@ function DiscussionCard({ event, onOpen }: { event: BriefingEvent; onOpen: (id: 
   );
 }
 
-function EventCard({ event, lead, activity, onOpen }: {
+function EventCard({ event, lead, onOpen }: {
   event: BriefingEvent;
   lead: boolean;
-  activity: boolean;
   onOpen: (id: string) => void;
 }) {
   const date = new Date(event.updatedAt);
   const platforms = [...new Set(event.sources.map((source) => sourceLabels[source.platform]))];
-  const needsVerification = !activity && event.status === "unverified";
-  const status = activity ? "Collected"
-    : needsVerification ? "Needs verification"
-      : "Source checked";
+  const needsVerification = event.status === "unverified";
 
   return (
     <article className={lead ? "today-event today-event-lead" : "today-event"}>
       <div className="today-event-kicker">
         {event.category && <span className="today-event-category">{event.category}</span>}
-        <span className="today-event-status" data-status={needsVerification ? "unverified" : activity ? "collected" : "sourced"}>
-          {status}
+        <span className="today-event-status" data-status={needsVerification ? "unverified" : "sourced"}>
+          {needsVerification ? "Needs verification" : "Source checked"}
         </span>
       </div>
       <h3>
@@ -200,7 +141,7 @@ function EventCard({ event, lead, activity, onOpen }: {
           {event.title}
         </button>
       </h3>
-      {!activity && event.summary && <p className="today-event-summary">{event.summary}</p>}
+      {event.summary && <p className="today-event-summary">{event.summary}</p>}
       {lead && event.confirmed.length > 0 && (
         <ul className="today-event-highlights">
           {event.confirmed.slice(0, 2).map((fact) => <li key={fact.text}>{fact.text}</li>)}
@@ -216,20 +157,9 @@ function EventCard({ event, lead, activity, onOpen }: {
   );
 }
 
-export function TodayOverview({ briefing, loading, isCurrentDay, latestEditorialDay, discussionCounts, limitedCoverage,
-  publishedSummary, onOpenEvent, onOpenFeed, onOpenDigest }: TodayOverviewProps) {
+export function TodayOverview({ briefing, isCurrentDay, publishedSummary, onOpenEvent, onOpenFeed }: TodayOverviewProps) {
   const date = new Date(`${briefing.day}T12:00:00+08:00`);
-  const latestEditorialDate = latestEditorialDay ? new Date(`${latestEditorialDay}T12:00:00+08:00`) : null;
   const editorial = briefing.kind === "editorial";
-  const activity = briefing.kind === "activity";
-  const rolling = !editorial && (discussionCounts !== undefined || limitedCoverage !== undefined);
-  const hasBriefing = editorial || activity;
-  const reading = loading && (rolling ? !discussionCounts : briefing.kind === "empty");
-  const summary = reading ? "Loading the briefing…"
-    : hasBriefing ? briefing.summary : "No briefing yet.";
-  const summaryTitle = rolling || activity ? (publishedSummary ? "Discussion activity" : "Discussion summary")
-    : hasBriefing && !isCurrentDay ? "Latest briefing"
-      : "Today’s summary";
   const { events } = briefing;
 
   return (
@@ -243,48 +173,40 @@ export function TodayOverview({ briefing, loading, isCurrentDay, latestEditorial
       </header>
 
       {publishedSummary && <PublishedSummary summary={publishedSummary} />}
-      <section className="today-brief" aria-labelledby="today-brief-title" aria-busy={reading}>
-        <div className="today-brief-label">
-          <h2 id="today-brief-title">{summaryTitle}</h2>
-          {rolling ? <p className="today-brief-date">Past 24 hours</p> : hasBriefing && Number.isFinite(date.valueOf()) && (
-            <p className="today-brief-date">
-              <time dateTime={briefing.day}>{dateFormat.format(date)}</time>
-              <span>Beijing time</span>
-            </p>
-          )}
-        </div>
-        <div className="today-brief-copy">
-          {rolling ? <DiscussionSummary counts={discussionCounts} reading={reading} limitedCoverage={!!limitedCoverage} /> : (
-            <>
-              {hasBriefing && !isCurrentDay && <p className="today-brief-recency">Today’s briefing is pending.</p>}
-              <p className="today-brief-summary" role={reading ? "status" : undefined}>{summary}</p>
-              {hasBriefing && briefing.scope && <p className="today-brief-scope">{briefing.scope}</p>}
-            </>
-          )}
-          {(rolling || activity) && latestEditorialDay && latestEditorialDate && Number.isFinite(latestEditorialDate.valueOf()) && (
-            <button className="today-brief-archive" type="button" onClick={() => onOpenDigest(latestEditorialDay)}>
-              Read the latest editorial briefing ({dateFormat.format(latestEditorialDate)})
-            </button>
-          )}
-        </div>
-      </section>
+      {editorial && (
+        <section className="today-brief" aria-labelledby="today-brief-title">
+          <div className="today-brief-label">
+            <h2 id="today-brief-title">{isCurrentDay ? "Today’s summary" : "Latest briefing"}</h2>
+            {Number.isFinite(date.valueOf()) && (
+              <p className="today-brief-date">
+                <time dateTime={briefing.day}>{dateFormat.format(date)}</time>
+                <span>Beijing time</span>
+              </p>
+            )}
+          </div>
+          <div className="today-brief-copy">
+            {!isCurrentDay && <p className="today-brief-recency">Today’s briefing is pending.</p>}
+            <p className="today-brief-summary">{briefing.summary}</p>
+            {briefing.scope && <p className="today-brief-scope">{briefing.scope}</p>}
+          </div>
+        </section>
+      )}
 
       {events.length > 0 && (
         <section className="today-events" aria-labelledby="today-events-title">
           <header className="today-events-heading">
-            <h2 id="today-events-title">{rolling ? "Discussion highlights" : activity ? "Active discussions" : "Key developments"}</h2>
-            {rolling && <span>Beijing time</span>}
+            <h2 id="today-events-title">{editorial ? "Key developments" : "Discussion highlights"}</h2>
+            {!editorial && <span>Beijing time</span>}
           </header>
           <div className="today-event-grid" data-kind={briefing.kind} data-count={events.length}>
-            {events.map((event, index) => rolling ? <DiscussionCard key={event.id} event={event} onOpen={onOpenEvent} /> : (
+            {events.map((event, index) => editorial ? (
               <EventCard
                 key={event.id}
                 event={event}
-                lead={editorial && index === 0}
-                activity={activity}
+                lead={index === 0}
                 onOpen={onOpenEvent}
               />
-            ))}
+            ) : <DiscussionCard key={event.id} event={event} onOpen={onOpenEvent} />)}
           </div>
         </section>
       )}
