@@ -1,10 +1,11 @@
 import { getExternalUrl } from "./briefing";
+import { discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory } from "./discussion-summary-categories";
 import { discussionDayMs } from "./discussion-window";
 
 const summarySources = ["x", "nervos-talk"] as const;
 const sourceHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "talk.nervos.org"]);
 
-type SummaryHighlight = { title: string; detail: string; urls: string[] };
+type SummaryHighlight = { category?: DiscussionSummaryCategory; title: string; detail: string; urls: string[] };
 
 export type PublishedDiscussionSummary = {
   windowStart: string;
@@ -29,9 +30,16 @@ function summaryTime(value: unknown): number {
 
 function summaryHighlight(value: unknown): SummaryHighlight | null {
   const row = record(value);
-  const title = typeof row?.title === "string" ? row.title.trim() : "";
-  const detail = typeof row?.detail === "string" ? row.detail.trim() : "";
-  if (!title || !detail || !Array.isArray(row?.urls) || row.urls.length === 0) return null;
+  if (!row) return null;
+  const title = typeof row.title === "string" ? row.title.trim() : "";
+  const detail = typeof row.detail === "string" ? row.detail.trim() : "";
+  if (!title || !detail || !Array.isArray(row.urls) || row.urls.length === 0) return null;
+
+  let category: DiscussionSummaryCategory | undefined;
+  if (Object.hasOwn(row, "category")) {
+    if (!isDiscussionSummaryCategory(row.category)) return null;
+    category = row.category;
+  }
 
   const urls = new Set<string>();
   for (const value of row.urls) {
@@ -41,7 +49,7 @@ function summaryHighlight(value: unknown): SummaryHighlight | null {
     if (port || !sourceHosts.has(hostname)) return null;
     urls.add(url);
   }
-  return { title, detail, urls: [...urls] };
+  return { ...(category && { category }), title, detail, urls: [...urls] };
 }
 
 export function readDiscussionSummary(value: unknown): PublishedDiscussionSummary | null {
@@ -51,15 +59,23 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
     || !summarySources.every((source) => sources.includes(source))) return null;
 
   const overview = typeof summary.overview === "string" ? summary.overview.trim() : "";
-  if (!overview || !Array.isArray(summary.highlights) || summary.highlights.length > 5) return null;
+  if (!overview || !Array.isArray(summary.highlights) || summary.highlights.length > discussionSummaryHighlightLimit) return null;
 
   const start = summaryTime(summary.windowStart);
   const end = summaryTime(summary.windowEnd);
   const generated = summaryTime(summary.generatedAt);
   if (start % discussionDayMs !== 0 || end - start !== discussionDayMs || !Number.isFinite(generated) || generated < end) return null;
 
-  const highlights = summary.highlights.map(summaryHighlight);
-  if (highlights.some((highlight) => highlight === null)) return null;
+  const highlights: SummaryHighlight[] = [];
+  let categorized: boolean | undefined;
+  for (const value of summary.highlights) {
+    const highlight = summaryHighlight(value);
+    if (!highlight) return null;
+    const hasCategory = highlight.category !== undefined;
+    if (categorized !== undefined && hasCategory !== categorized) return null;
+    categorized = hasCategory;
+    highlights.push(highlight);
+  }
 
   return {
     windowStart: new Date(start).toISOString(),
@@ -67,6 +83,6 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
     generatedAt: new Date(generated).toISOString(),
     sources: summarySources,
     overview,
-    highlights: highlights.filter((highlight) => highlight !== null),
+    highlights,
   };
 }

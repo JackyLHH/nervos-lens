@@ -1,7 +1,7 @@
 {
   "windowStart": "2026-12-14T00:00:00.000Z",
   "windowEnd": "2026-12-15T00:00:00.000Z",
-  "generatedAt": "2026-12-15T07:36:32.254Z",
+  "generatedAt": "2026-12-15T08:33:59.408Z",
   "sources": [
     "x",
     "nervos-talk"
@@ -9,15 +9,24 @@
   "overview": "Fiber apps, post-quantum signing and DAO proposals featured in 18 collected X posts and six new Nervos Talk topics. Forum contributors explored how CKB scripts can work together, and the PagePay proposer responded to feedback on an earlier thread.",
   "highlights": [
     {
-      "title": "Fiber hackathon and testnet demos",
-      "detail": "A post promoted a $20,000 Fiber hackathon focused on apps for end users. On Nervos Talk, FiberCircle reported 20 payments across five wallets in a testnet demo, and Oppalix invited testers to swap CKB and cWBTC on Fiber testnet.",
+      "category": "Community & Events",
+      "title": "Fiber hackathon",
+      "detail": "An X post announced a $20,000 Fiber hackathon and encouraged participants to build apps for end users.",
       "urls": [
-        "https://x.com/shelleymaeph/status/2132296736844722309",
+        "https://x.com/shelleymaeph/status/2132296736844722309"
+      ]
+    },
+    {
+      "category": "Apps & Ecosystem Projects",
+      "title": "FiberCircle and Oppalix testnet demos",
+      "detail": "FiberCircle reported 20 payments across five wallets in a testnet demo. Oppalix invited users to test CKB and cWBTC swaps on Fiber testnet.",
+      "urls": [
         "https://talk.nervos.org/t/11469",
         "https://talk.nervos.org/t/11470"
       ]
     },
     {
+      "category": "Protocol & Infrastructure",
       "title": "Optional post-quantum signing on CKB",
       "detail": "X posts discussed how a CKB lock script can let users opt into SPHINCS+ signatures on mainnet without a hard fork.",
       "urls": [
@@ -26,14 +35,16 @@
       ]
     },
     {
-      "title": "CKAutomata and QuotaCell voting updates",
-      "detail": "CKB Community Fund DAO updates reported that CKAutomata reached the endorsement threshold to proceed to a vote and that QuotaCell advanced to a vote on Metaforo.",
+      "category": "DAOs & Funding",
+      "title": "CKAutomata and QuotaCell reach voting thresholds",
+      "detail": "CKB Community Fund DAO updates reported that CKAutomata reached the endorsement threshold for a vote and that QuotaCell qualified to proceed to a Metaforo vote.",
       "urls": [
         "https://x.com/ckbdaoupdates/status/2132295136935805013",
         "https://x.com/ckbdaoupdates/status/2132458264587874553"
       ]
     },
     {
+      "category": "Protocol & Infrastructure",
       "title": "Composing CKB scripts",
       "detail": "Two Nervos Talk posts explored how CellScript Recipes could combine contract actions in a single transaction and how overlapping rules could leave a Cell with no viable way to spend it.",
       "urls": [
@@ -42,6 +53,7 @@
       ]
     },
     {
+      "category": "Apps & Ecosystem Projects",
       "title": "PagePay responds to Spark Program feedback",
       "detail": "PagePay’s proposer outlined plans to test per-page Fiber payments on a real printer and cap how many payments are held at once.",
       "urls": [

@@ -27,6 +27,19 @@ The desktop Codex task starts at 08:30 Beijing time. It prepares inputs for the 
 
 The homepage shows the summary's coverage window and generation time. If a source is delayed, keep the last published summary until the new inputs are ready. The summary uses X and Nervos Talk.
 
+Each highlight includes a `category` from the six published headings. The homepage displays only categories with highlights, in the following order.
+
+| Category | What goes here |
+| --- | --- |
+| Protocol & Infrastructure | CKB and Fiber protocol progress, script design, tooling, and technical research. |
+| Apps & Ecosystem Projects | Releases, demos, test invitations, and product progress from ecosystem projects. |
+| DAOs & Funding | DAO proposals, endorsements, votes, and funding decisions, including Spark Program proposals and decisions. |
+| Community & Events | Hackathons, community meetings, education, and public calls for participation. |
+| Security & Incidents | Security advisories, vulnerability disclosures, outages, and recovery updates. |
+| Others | Relevant developments that do not fit the other headings. |
+
+Classify each highlight by what the update reports. For example, PagePay's Spark Program reply about testing printer payments belongs under Apps & Ecosystem Projects. A Spark funding decision belongs under DAOs & Funding. Group coverage of the same event into a single highlight and keep the relevant original links. When Telegram is authorized and connected, ordinary group discussion generally fits Community & Events, and substantive updates use the corresponding category.
+
 When the desktop sandbox restricts direct network requests, fetch the public snapshots through the Vercel connection and pass their JSON bodies to `node scripts/prepare-discussion-summary.mjs --x-receipts <path> --x-snapshot <path> --forum-snapshot <path>`. The same input checks apply.
 
 In production, configure the connected private Vercel Blob store and the dedicated `NERVOS_X_EXPORT_SECRET` for the snapshot receiver. The sender uses the same dedicated key and transmits only posts selected for public display.

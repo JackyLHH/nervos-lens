@@ -88,9 +88,20 @@
 }
 .today-summary-items li { padding: 0.72rem 0 0.2rem; border-top: 1px solid var(--today-rule); }
 .today-summary-items li + li { margin-top: 0.37rem; }
-.today-summary-items h3 { margin: 0; font-size: 0.98rem; line-height: 1.38; overflow-wrap: anywhere; }
+.today-summary-item-title { margin: 0; font-size: 0.98rem; line-height: 1.38; overflow-wrap: anywhere; }
 .today-summary-items p { margin-top: 0.19rem; color: var(--today-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .today-summary-links { display: flex; flex-wrap: wrap; gap: 0.1rem 0.85rem; font-size: 0.83rem; }
+.today-summary-groups { margin-top: 1rem; }
+.today-summary-group { padding-top: 0.76rem; border-top: 1px solid var(--today-rule); }
+.today-summary-group + .today-summary-group { margin-top: 0.82rem; }
+.today-summary-group > h3 {
+  margin: 0;
+  color: var(--accent-dark, #3d2a77);
+  font: 700 1.22rem/1.28 var(--today-serif);
+  overflow-wrap: anywhere;
+}
+.today-summary-group .today-summary-items { margin-top: 0.32rem; }
+.today-summary-group .today-summary-items li:first-child { padding-top: 0.25rem; border-top: 0; }
 
 .today-events-heading {
   display: flex;
