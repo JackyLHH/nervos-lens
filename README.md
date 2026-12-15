@@ -15,11 +15,17 @@ Open `/` for the English site. Old `/zh` and `/en` links redirect to `/` with th
 
 ## Data and deployment
 
-Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing groups recently fetched topics by publication date in Asia/Shanghai. The X feed receives published posts from the scheduled Grok collector. Reddit, Telegram, persistent briefing history, and alert delivery are pending connection.
+Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing groups recently fetched topics by publication date in Asia/Shanghai. The X feed receives published posts from the scheduled Grok collector. Reddit, a public Telegram feed, persistent briefing history, and alert delivery are pending connection.
 
 The Grok collection windows use Beijing time and exclude the ending timestamp. The 08:00 run covers the previous day at 20:00 through 08:00. The 20:00 run covers 08:00 through 20:00 on the same day.
 
 In production, configure the connected private Vercel Blob store and the dedicated `NERVOS_X_EXPORT_SECRET` for the snapshot receiver. The sender uses the same dedicated key and transmits only posts selected for public display.
+
+### Telegram imports
+
+Open `/admin` to sign in and upload a Telegram Desktop single-chat `result.json`. The file limit is 4 MiB. The admin dashboard shows the upload time, message count, and dates that actually appear in the file. Telegram Desktop exports of public groups and channels may contain only the exporting account's own messages. [Telegram export schema](https://core.telegram.org/import-export#chat)
+
+Set `NERVOS_LENS_ADMIN_KEY` as a server-side sensitive production environment variable. Generate a random 32-byte key, encoded as 64 lowercase hex characters, and store it in your password manager. Changing it invalidates existing admin sessions. If using a custom production domain, set `NERVOS_LENS_ADMIN_ORIGIN` to its full HTTPS origin. Configure a private Blob store for imports. Leave the admin key unset in previews, or use a separate key and private store for testing.
 
 Use the Next.js framework preset and the repository root on Vercel. Link the GitHub repository and select `main` as the Production Branch. Review changes in a PR preview, then merge to `main` for production deployment. The project owner controls preview access in Vercel.
 
