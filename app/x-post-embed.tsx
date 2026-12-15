@@ -25,9 +25,14 @@ type XWidgets = {
 };
 
 type XWidgetApi = { ready?: (callback: (api?: XWidgetApi) => void) => void; widgets?: XWidgets };
-type EmbedState = "idle" | "loading" | "embedded" | "fallback";
+type EmbedState = "loading" | "embedded" | "fallback";
 
-const widgetsUrl = "https://platform.x.com/widgets.js";
+const widgetsUrl = "https://platform.twitter.com/widgets.js";
+const widgetOrigins = [
+  "https://platform.twitter.com",
+  "https://syndication.twitter.com",
+  "https://cdn.syndication.twimg.com",
+];
 const widgetTimeout = 10_000;
 const xHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"]);
 export const xTimeFormat = new Intl.DateTimeFormat("en-US", {
@@ -44,24 +49,34 @@ let loadingWidgets: Promise<XWidgets> | undefined;
 function loadWidgets(): Promise<XWidgets> {
   if (loadingWidgets) return loadingWidgets;
 
-  loadingWidgets = new Promise<XWidgets>((resolve, reject) => {
+  const attempt = new Promise<XWidgets>((resolve, reject) => {
     const browser = window as Window & { twttr?: XWidgetApi };
+    if (typeof browser.twttr?.widgets?.createTweet === "function") {
+      resolve(browser.twttr.widgets);
+      return;
+    }
+
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${widgetsUrl}"]`);
     const script = existing ?? document.createElement("script");
+    let settled = false;
     const timeout = window.setTimeout(fail, widgetTimeout);
 
     function cleanUp() {
+      settled = true;
       window.clearTimeout(timeout);
       script.removeEventListener("load", onLoad);
       script.removeEventListener("error", fail);
     }
 
     function fail() {
+      if (settled) return;
       cleanUp();
+      script.remove();
       reject(new Error("X widgets unavailable"));
     }
 
     function onReady(api = browser.twttr) {
+      if (settled) return;
       if (typeof api?.widgets?.createTweet !== "function") {
         fail();
         return;
@@ -73,13 +88,12 @@ function loadWidgets(): Promise<XWidgets> {
 
     function onLoad() {
       const api = browser.twttr;
-      if (api?.ready) api.ready(onReady);
-      else onReady(api);
-    }
-
-    if (browser.twttr?.widgets) {
-      onLoad();
-      return;
+      try {
+        if (api?.ready) api.ready(onReady);
+        else onReady(api);
+      } catch {
+        fail();
+      }
     }
 
     script.addEventListener("load", onLoad, { once: true });
@@ -90,8 +104,26 @@ function loadWidgets(): Promise<XWidgets> {
       document.head.appendChild(script);
     }
   });
+  loadingWidgets = attempt;
+  void attempt.catch(() => {
+    loadingWidgets = undefined;
+  });
 
-  return loadingWidgets;
+  return attempt;
+}
+
+export function preloadXWidgets(): void {
+  if (typeof window === "undefined") return;
+
+  for (const origin of widgetOrigins) {
+    if (document.head.querySelector(`link[rel="preconnect"][href="${origin}"]`)) continue;
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = origin;
+    if (origin === "https://cdn.syndication.twimg.com") link.crossOrigin = "anonymous";
+    document.head.appendChild(link);
+  }
+  void loadWidgets();
 }
 
 function parsePostUrl(value: string): { id: string; url: string; author?: string } | null {
@@ -113,68 +145,49 @@ function PostCard({ topic, author, postId, postUrl }: {
   postId: string | null;
   postUrl: string | null;
 }) {
-  const cardRef = useRef<HTMLElement>(null);
   const widgetRef = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<EmbedState>(postId ? "idle" : "fallback");
+  const [state, setState] = useState<EmbedState>(postId ? "loading" : "fallback");
 
   useEffect(() => {
-    const card = cardRef.current;
     const widget = widgetRef.current;
-    if (!card || !widget || !postId) return;
+    if (!widget || !postId) return;
 
     let active = true;
-    let observer: IntersectionObserver | undefined;
-    let host: HTMLDivElement | undefined;
     let renderTimeout: number | undefined;
+    const host = document.createElement("div");
+    widget.appendChild(host);
 
     function showFallback() {
       if (!active) return;
       active = false;
-      host?.remove();
+      host.remove();
       setState("fallback");
     }
 
-    async function load(container: HTMLDivElement, id: string) {
+    async function load(id: string) {
       try {
         const widgets = await loadWidgets();
         if (!active) return;
 
         renderTimeout = window.setTimeout(showFallback, widgetTimeout);
-        const element = await widgets.createTweet(id, container, { dnt: true, lang: "en", theme: "light" });
-        window.clearTimeout(renderTimeout);
+        const element = await widgets.createTweet(id, host, { dnt: true, lang: "en", theme: "light" });
         if (!active) return;
 
-        if (element && container.contains(element)) setState("embedded");
+        if (element && host.contains(element)) setState("embedded");
         else showFallback();
       } catch {
-        window.clearTimeout(renderTimeout);
         showFallback();
+      } finally {
+        window.clearTimeout(renderTimeout);
       }
     }
 
-    function start(container: HTMLDivElement, id: string) {
-      if (!active || host) return;
-      observer?.disconnect();
-      host = document.createElement("div");
-      container.appendChild(host);
-      setState("loading");
-      void load(host, id);
-    }
-
-    if (typeof IntersectionObserver === "undefined") {
-      start(widget, postId);
-    } else {
-      observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) start(widget, postId);
-      }, { rootMargin: "180px" });
-      observer.observe(card);
-    }
+    void load(postId);
 
     return () => {
       active = false;
-      observer?.disconnect();
       window.clearTimeout(renderTimeout);
-      host?.remove();
+      host.remove();
     };
   }, [postId]);
 
@@ -185,9 +198,9 @@ function PostCard({ topic, author, postId, postUrl }: {
   });
 
   return (
-    <article className="x-post" ref={cardRef} data-embed-state={state}>
+    <article className="x-post" data-embed-state={state}>
       <div className="x-post-widget" ref={widgetRef} />
-      {state !== "embedded" && (
+      {state === "fallback" && (
         <div className="x-post-fallback">
           <p className="x-post-meta">
             <span className="x-post-kicker">X</span>
@@ -201,11 +214,9 @@ function PostCard({ topic, author, postId, postUrl }: {
               {observedMetrics.map(({ key, value, label }) => <span key={key}>{xCountFormat.format(value)} {label}</span>)}
             </p>
           )}
-          {postUrl && <a className="x-post-link" href={postUrl} target="_blank" rel="noopener noreferrer">View the original on X</a>}
-          {state === "loading" && <p className="x-post-status" role="status">Loading the X post…</p>}
-          {state === "fallback" && (
-            <p className="x-post-status" role="status">{postUrl ? "The embedded post is unavailable" : "The original link is unavailable"}</p>
-          )}
+          {postUrl ? (
+            <a className="x-post-link" href={postUrl} target="_blank" rel="noopener noreferrer">View the original on X</a>
+          ) : <p className="x-post-status" role="status">The original link is unavailable</p>}
         </div>
       )}
     </article>

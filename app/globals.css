@@ -260,21 +260,31 @@ h1, h2, p { margin: 0; }
   font-size: 0.9rem;
 }
 .x-sort-note { margin: 0; padding: 0 1.15rem 0.65rem; color: var(--subtle); font-size: 0.875rem; }
+.x-card-feed { background: #fbf9fe; border-top: 1px solid var(--border); }
 .x-post-list {
   display: grid;
+  position: relative;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   align-items: start;
   gap: clamp(0.85rem, 1.55vw, 1.65rem);
   justify-items: center;
   margin: 0;
-  padding: clamp(0.8rem, 1.45vw, 1.55rem);
-  border-top: 1px solid var(--border);
-  background: #fbf9fe;
+  padding: 0 clamp(0.8rem, 1.45vw, 1.55rem);
   list-style: none;
 }
+.x-post-list:has(.x-post[data-embed-state="embedded"], .x-post[data-embed-state="fallback"]) {
+  padding-block: clamp(0.8rem, 1.45vw, 1.55rem);
+}
 .x-post-list > li { width: 100%; max-width: 550px; min-width: 0; }
+.x-post-list > li:has(> .x-post[data-embed-state="loading"]) {
+  position: absolute;
+  inset: 0 auto auto 0;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
 .x-post-list[data-masonry] {
-  position: relative;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
   min-height: var(--x-list-height, 0);
 }
@@ -284,12 +294,17 @@ h1, h2, p { margin: 0; }
   width: var(--x-column-width);
   translate: var(--x-card-left, 0) var(--x-card-top, 0);
 }
+.x-card-feed-status, .x-card-feed-more {
+  margin: 0;
+  padding: 0.85rem 1.15rem;
+  color: var(--subtle);
+  font-size: 0.875rem;
+}
 .x-post-widget { overflow-wrap: anywhere; }
 .x-post-widget iframe { max-width: 100%; }
 .x-post-fallback {
   display: grid;
   gap: 0.45rem;
-  min-height: 8rem;
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: 0.85rem;

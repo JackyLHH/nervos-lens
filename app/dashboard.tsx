@@ -9,6 +9,7 @@ import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { TodayOverview } from "./today";
 import { XFeed } from "./x-feed";
+import { preloadXWidgets } from "./x-post-embed";
 import { XSourceStats } from "./x-source-stats";
 
 const platforms = ["x", "reddit", "nervos-talk", "telegram"] as const;
@@ -82,6 +83,10 @@ export default function Dashboard() {
   const isXView = view === "feed" && sourceId === "x";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
   const pollX = view === "feed";
+
+  useEffect(() => {
+    if (isXView) preloadXWidgets();
+  }, [isXView]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -184,6 +189,7 @@ export default function Dashboard() {
   }
 
   function openFeed(source: FeedSource = "all") {
+    if (source === "x") preloadXWidgets();
     setQuery("");
     go("feed", { source });
   }
@@ -315,7 +321,7 @@ export default function Dashboard() {
                 {isXView && xSnapshot?.hasMore && (
                   <p className="x-sort-note">Showing the 2,000 most recent published posts.</p>
                 )}
-                {isXView && xConnected ? <XFeed posts={topics} now={now} searchActive={!!normalizedQuery} /> : topics.length > 0 ? (
+                {isXView && xConnected ? <XFeed posts={topics} now={now} searchQuery={normalizedQuery} /> : topics.length > 0 ? (
                   <ol className="topic-list">
                     {topics.map((topic) => {
                       const href = getExternalUrl(topic.url);

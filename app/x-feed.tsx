@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getExternalUrl, type Topic } from "../lib/briefing";
 import { discussionRetentionDays, isInDiscussionWindow } from "../lib/discussion-window";
 import { xCountFormat, xMetrics, xMetricValue, XPostEmbed, xTimeFormat } from "./x-post-embed";
@@ -20,6 +20,7 @@ type Metric = typeof xMetrics[number]["key"];
 type Sort = Metric | "latest";
 type AgeRange = typeof ageRanges[number];
 type DisplayMode = typeof displayModes[number]["key"];
+const cardsPerBatch = 6;
 
 function pixels(value: string): number {
   return Number.parseFloat(value) || 0;
@@ -65,15 +66,123 @@ function XPostRow({ post, publishedAt }: { post: Topic; publishedAt: number }) {
   );
 }
 
-export function XFeed({ posts, now, searchActive }: {
+function XCardFeed({ posts, selection }: { posts: readonly Topic[]; selection: string }) {
+  const [page, setPage] = useState({ selection, limit: cardsPerBatch });
+  const [progress, setProgress] = useState({ orderedIds: "", ready: 0 });
+  const listRef = useRef<HTMLOListElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
+
+  if (page.selection !== selection) setPage({ selection, limit: cardsPerBatch });
+
+  const cards = posts.slice(0, page.limit);
+  const orderedIds = cards.map(({ id }) => id).join("\u0000");
+  const loading = progress.orderedIds !== orderedIds || progress.ready !== cards.length;
+  const hasMore = cards.length < posts.length;
+  const loadMore = useCallback(() => {
+    setPage((current) => current === page ? { ...page, limit: page.limit + cardsPerBatch } : current);
+  }, [page]);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const items = Array.from(list.children) as HTMLLIElement[];
+    let frame = 0;
+    let listWidth = 0;
+
+    function layout() {
+      if (!list || !list.clientWidth) return;
+      const ready = items.filter((item) => item.firstElementChild?.getAttribute("data-embed-state") !== "loading");
+      setProgress((current) => current.orderedIds === orderedIds && current.ready === ready.length
+        ? current : { orderedIds, ready: ready.length });
+      if (typeof ResizeObserver === "undefined") return;
+
+      listWidth = list.clientWidth;
+      list.dataset.masonry = "";
+      const style = getComputedStyle(list);
+      const tracks = style.gridTemplateColumns.match(/[\d.]+px/g) ?? ["0px"];
+      const columns = Math.min(items.length, tracks.length);
+      if (!columns) return;
+      const left = pixels(style.paddingLeft);
+      const top = pixels(style.paddingTop);
+      const gap = pixels(style.columnGap);
+      const contentWidth = listWidth - left - pixels(style.paddingRight);
+      const columnWidth = (contentWidth - (columns - 1) * gap) / columns;
+      list.style.setProperty("--x-column-width", `${columnWidth}px`);
+
+      const measurements = ready.map((item) => item.getBoundingClientRect());
+      const nextTop = Array<number>(columns).fill(top);
+      ready.forEach((item, index) => {
+        const column = nextTop.indexOf(Math.min(...nextTop));
+        const { width, height } = measurements[index];
+        const x = left + column * (columnWidth + gap) + (columnWidth - width) / 2;
+        item.style.setProperty("--x-card-left", `${x}px`);
+        item.style.setProperty("--x-card-top", `${nextTop[column]}px`);
+        nextTop[column] += height + gap;
+      });
+      const contentHeight = ready.length ? Math.max(...nextTop) - gap : top;
+      list.style.setProperty("--x-list-height", `${contentHeight + pixels(style.paddingBottom)}px`);
+    }
+
+    function scheduleLayout() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        layout();
+      });
+    }
+
+    layout();
+    const states = new MutationObserver(scheduleLayout);
+    states.observe(list, { subtree: true, attributes: true, attributeFilter: ["data-embed-state"] });
+    const size = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
+      if (entries.some(({ target }) => target !== list || list.clientWidth !== listWidth)) scheduleLayout();
+    });
+    size?.observe(list);
+    items.forEach((item) => size?.observe(item));
+    return () => {
+      states.disconnect();
+      size?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [orderedIds]);
+
+  useEffect(() => {
+    const next = moreRef.current;
+    if (!next || loading || !hasMore || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadMore();
+    }, { rootMargin: "320px" });
+    observer.observe(next);
+    return () => observer.disconnect();
+  }, [loading, hasMore, loadMore]);
+
+  return (
+    <div className="x-card-feed">
+      <ol ref={listRef} className="x-post-list" aria-label="X posts" aria-busy={loading}>
+        {cards.map((post) => <li key={post.id}><XPostEmbed topic={post} /></li>)}
+      </ol>
+      {loading && <p className="x-card-feed-status" role="status">Loading X posts…</p>}
+      {hasMore && !loading && (
+        <div ref={moreRef} className="x-card-feed-more">
+          <button type="button" className="all-sources" onClick={loadMore}>
+            Load more X posts
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function XFeed({ posts, now, searchQuery }: {
   posts: readonly Topic[];
   now: number | null;
-  searchActive?: boolean;
+  searchQuery: string;
 }) {
   const [sort, setSort] = useState<Sort>("viewCount");
   const [ageRange, setAgeRange] = useState<AgeRange>(ageRanges[1]);
   const [display, setDisplay] = useState<DisplayMode>("cards");
-  const listRef = useRef<HTMLOListElement>(null);
   const orderedPosts = useMemo(() => {
     if (now === null || !Number.isFinite(now)) return [];
     return posts.flatMap((post) => {
@@ -90,60 +199,7 @@ export function XFeed({ posts, now, searchActive }: {
     );
   }, [posts, sort, ageRange.days, now]);
   const missing = sort !== "latest" && orderedPosts.some(({ score }) => score === null);
-  const orderedIds = display === "cards" ? orderedPosts.map(({ post }) => post.id).join("\u0000") : "";
   const count = xCountFormat.format(orderedPosts.length);
-
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list || !orderedIds || typeof ResizeObserver === "undefined") return;
-    const cards = Array.from(list.querySelectorAll<HTMLLIElement>(":scope > li"));
-    let frame = 0;
-    let listWidth = 0;
-
-    function layout() {
-      if (!list || !list.clientWidth) return;
-      listWidth = list.clientWidth;
-      list.dataset.masonry = "";
-
-      const style = getComputedStyle(list);
-      const tracks = style.gridTemplateColumns.match(/[\d.]+px/g) ?? ["0px"];
-      const columns = Math.min(cards.length, tracks.length);
-      const left = pixels(style.paddingLeft);
-      const top = pixels(style.paddingTop);
-      const gap = pixels(style.columnGap);
-      const contentWidth = listWidth - left - pixels(style.paddingRight);
-      const columnWidth = (contentWidth - (columns - 1) * gap) / columns;
-      list.style.setProperty("--x-column-width", `${columnWidth}px`);
-
-      const measurements = cards.map((card) => card.getBoundingClientRect());
-      const nextTop = Array<number>(columns).fill(top);
-      cards.forEach((card, index) => {
-        const column = nextTop.indexOf(Math.min(...nextTop));
-        const { width, height } = measurements[index];
-        const x = left + column * (columnWidth + gap) + (columnWidth - width) / 2;
-        card.style.setProperty("--x-card-left", `${x}px`);
-        card.style.setProperty("--x-card-top", `${nextTop[column]}px`);
-        nextTop[column] += height + gap;
-      });
-      list.style.setProperty("--x-list-height", `${Math.max(...nextTop) - gap + pixels(style.paddingBottom) + pixels(style.borderTopWidth)}px`);
-    }
-
-    layout();
-    const observer = new ResizeObserver((entries) => {
-      if (!frame && entries.some(({ target }) => target !== list || list.clientWidth !== listWidth)) {
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          layout();
-        });
-      }
-    });
-    observer.observe(list);
-    cards.forEach((card) => observer.observe(card));
-    return () => {
-      observer.disconnect();
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [orderedIds]);
 
   return (
     <>
@@ -183,13 +239,7 @@ export function XFeed({ posts, now, searchActive }: {
         </p>
       )}
       {orderedPosts.length > 0 && display === "cards" && (
-        <ol ref={listRef} className="x-post-list" aria-label="X posts">
-          {orderedPosts.map(({ post }) => (
-            <li key={post.id}>
-              <XPostEmbed topic={post} />
-            </li>
-          ))}
-        </ol>
+        <XCardFeed posts={orderedPosts.map(({ post }) => post)} selection={`${ageRange.key}\u0000${sort}\u0000${searchQuery}`} />
       )}
       {orderedPosts.length > 0 && display === "list" && (
         <>
@@ -207,7 +257,7 @@ export function XFeed({ posts, now, searchActive }: {
       )}
       {orderedPosts.length === 0 && (
         <p className="empty-state" role="status">
-          {now === null ? "Loading posts…" : searchActive
+          {now === null ? "Loading posts…" : searchQuery
             ? "No X posts match this search in the selected time range."
             : "No X posts in the selected time range."}
         </p>
