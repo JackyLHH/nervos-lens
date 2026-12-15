@@ -1,10 +1,8 @@
-import { choose, languageTag, type Locale } from "../lib/locale";
 import "./x-source-stats.css";
 
 type Counts = { last24Hours: number; last7Days: number; last30Days: number };
 
 type XSourceStatsProps = {
-  locale: Locale;
   counts: Counts | null;
   countsArePartial?: boolean;
   countsAsOf?: string | null;
@@ -13,25 +11,18 @@ type XSourceStatsProps = {
 };
 
 const windows = [
-  { key: "last24Hours", zh: "过去 24 小时", en: "Past 24h" },
-  { key: "last7Days", zh: "过去 7 天", en: "Past 7d" },
-  { key: "last30Days", zh: "过去 30 天", en: "Past 30d" },
+  { key: "last24Hours", label: "Past 24h" },
+  { key: "last7Days", label: "Past 7d" },
+  { key: "last30Days", label: "Past 30d" },
 ] as const;
 
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
 const beijingOffset = 8 * hour;
-const timeOptions: Intl.DateTimeFormatOptions = {
+const timeFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Shanghai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-};
-const timeFormats = {
-  zh: new Intl.DateTimeFormat(languageTag.zh, timeOptions),
-  en: new Intl.DateTimeFormat(languageTag.en, timeOptions),
-};
-const countFormats = {
-  zh: new Intl.NumberFormat(languageTag.zh),
-  en: new Intl.NumberFormat(languageTag.en),
-};
+});
+const countFormat = new Intl.NumberFormat("en-US");
 
 function nextCollectionAt(now: number | null): number | null {
   if (now === null || !Number.isFinite(now)) return null;
@@ -50,15 +41,15 @@ function dateAt(value: string | number | null | undefined): Date | null {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-function Unavailable({ locale }: { locale: Locale }) {
-  return <><span aria-hidden="true">—</span><span className="sr-only">{choose(locale, "暂无数据", "Unavailable")}</span></>;
+function Unavailable() {
+  return <><span aria-hidden="true">—</span><span className="sr-only">Unavailable</span></>;
 }
 
-function CollectionTime({ date, locale }: { date: Date | null; locale: Locale }) {
-  return date ? <time dateTime={date.toISOString()}>{timeFormats[locale].format(date)}</time> : <Unavailable locale={locale} />;
+function CollectionTime({ date }: { date: Date | null }) {
+  return date ? <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time> : <Unavailable />;
 }
 
-export function XSourceStats({ locale, counts, countsArePartial, countsAsOf, lastCollectedAt, now }: XSourceStatsProps) {
+export function XSourceStats({ counts, countsArePartial, countsAsOf, lastCollectedAt, now }: XSourceStatsProps) {
   const counted = dateAt(countsAsOf);
   const last = dateAt(lastCollectedAt);
   const next = dateAt(nextCollectionAt(now));
@@ -66,19 +57,19 @@ export function XSourceStats({ locale, counts, countsArePartial, countsAsOf, las
   return (
     <span className="x-source-stats">
       <span className="x-source-stats-counts">
-        {windows.map(({ key, zh, en }) => {
+        {windows.map(({ key, label }) => {
           const count = counts?.[key];
           return (
             <span className="x-source-stats-count" key={key}>
-              <span className="x-source-stats-label">{choose(locale, zh, en)}</span>
+              <span className="x-source-stats-label">{label}</span>
               <span className="x-source-stats-number">
                 {typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? (
                   <>
-                    {countsArePartial && <span className="sr-only">{choose(locale, "至少", "At least")} </span>}
-                    {countFormats[locale].format(count)}
+                    {countsArePartial && <span className="sr-only">At least </span>}
+                    {countFormat.format(count)}
                     {countsArePartial && <span aria-hidden="true">+</span>}
                   </>
-                ) : <Unavailable locale={locale} />}
+                ) : <Unavailable />}
               </span>
             </span>
           );
@@ -86,17 +77,17 @@ export function XSourceStats({ locale, counts, countsArePartial, countsAsOf, las
       </span>
       {counts && counted && (
         <span className="x-source-stats-counted">
-          {choose(locale, "统计截至", "Counted as of")} <CollectionTime date={counted} locale={locale} />
+          Counted as of <CollectionTime date={counted} />
         </span>
       )}
       <span className="x-source-stats-timing">
         <span className="x-source-stats-time-row">
-          <span>{choose(locale, "最近采集", "Last collection")}</span>
-          <span className="x-source-stats-time-value"><CollectionTime date={last} locale={locale} /></span>
+          <span>Last collection</span>
+          <span className="x-source-stats-time-value"><CollectionTime date={last} /></span>
         </span>
         <span className="x-source-stats-time-row">
-          <span>{choose(locale, "下次采集", "Next collection")}</span>
-          <span className="x-source-stats-time-value"><CollectionTime date={next} locale={locale} /></span>
+          <span>Next collection</span>
+          <span className="x-source-stats-time-value"><CollectionTime date={next} /></span>
         </span>
       </span>
     </span>
