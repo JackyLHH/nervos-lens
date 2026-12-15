@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
-import { discussionSummaryArchiveDays, type PublishedDiscussionSummary } from "../lib/discussion-summary";
-import { discussionDayMs, isInDiscussionWindow } from "../lib/discussion-window";
+import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
+import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
+import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
@@ -192,8 +193,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
   const issues = useMemo(() => {
     if (now === null) return publishedIssues;
-    const oldest = (Math.floor(now / discussionDayMs) - discussionSummaryArchiveDays + 1) * discussionDayMs;
-    return publishedIssues.filter(({ windowEnd }) => Date.parse(windowEnd) >= oldest);
+    return publishedIssues.filter(({ windowEnd }) => isRetainedBriefingDate(windowEnd.slice(0, 10), now));
   }, [now, publishedIssues]);
   const publishedSummary = issues[0] ?? null;
   const overviewTopics = useMemo(
@@ -426,7 +426,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           )}
 
           {(isDigest || (isArchivedEvent && !event)) && (
-            <DailyDigest issues={issues} day={requestedDay} onSelectDay={(day) => go("digest", { day })}
+            <DailyDigest issues={issues} day={requestedDay}
               onOpenEvent={(id, day) => go("event", { id, day })} />
           )}
 

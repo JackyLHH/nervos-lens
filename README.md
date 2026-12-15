@@ -15,7 +15,7 @@ Open `/` for the English site. Old `/zh` and `/en` links redirect to `/` with th
 
 ## Data and deployment
 
-Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing stores published daily issues by reporting date for 100 days. The X feed receives published posts from the scheduled Grok collector. Reddit, a public Telegram feed, and alert delivery are pending connection.
+Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing lists published issues for 100 days, newest first. Each issue opens in a new tab and can be downloaded as Markdown. The X feed receives published posts from the scheduled Grok collector. Reddit, a public Telegram feed, and alert delivery are pending connection.
 
 The Grok collection windows use Beijing time and exclude the ending timestamp. The 08:00 run covers the previous day at 20:00 through 08:00. The 20:00 run covers 08:00 through 20:00 on the same day.
 

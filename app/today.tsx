@@ -64,10 +64,15 @@ export function PublishedSummary({ summary }: { summary: PublishedDiscussionSumm
     <section className="today-brief today-published-summary" aria-labelledby="today-published-summary-title">
       <div className="today-brief-label">
         <h2 id="today-published-summary-title">Discussion summary</h2>
-        <time className="today-summary-date" dateTime={summary.windowStart.slice(0, 10)}>
-          {summaryDateFormat.format(Date.parse(summary.windowStart))}
-        </time>
         <dl className="today-summary-metadata">
+          <div>
+            <dt>Reporting window (UTC)</dt>
+            <dd>
+              <time className="today-summary-date" dateTime={summary.windowStart.slice(0, 10)}>
+                {summaryDateFormat.format(Date.parse(summary.windowStart))}
+              </time>
+            </dd>
+          </div>
           <div>
             <dt>Generated (UTC)</dt>
             <dd><time dateTime={summary.generatedAt}>{summaryTimeFormat.format(Date.parse(summary.generatedAt))}</time></dd>
