@@ -2,7 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Topic } from "../lib/briefing";
-import { choose, type Locale } from "../lib/locale";
+
+export const xMetrics = [
+  { key: "viewCount", label: "Views", singular: "view" },
+  { key: "replyCount", label: "Replies", singular: "reply" },
+  { key: "likeCount", label: "Likes", singular: "like" },
+] as const;
+
+export const xCountFormat = new Intl.NumberFormat("en-US");
+
+export function xMetricValue(post: Topic, metric: typeof xMetrics[number]["key"]): number | null {
+  const count = post[metric];
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
 
 type XWidgets = {
   createTweet: (
@@ -18,15 +30,14 @@ type EmbedState = "idle" | "loading" | "embedded" | "fallback";
 const widgetsUrl = "https://platform.x.com/widgets.js";
 const widgetTimeout = 10_000;
 const xHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"]);
-const timeOptions: Intl.DateTimeFormatOptions = {
+export const xTimeFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Shanghai",
-  month: "2-digit",
-  day: "2-digit",
+  month: "short",
+  day: "numeric",
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
-};
-const timeFormats = { zh: new Intl.DateTimeFormat("zh-CN", timeOptions), en: new Intl.DateTimeFormat("en-US", timeOptions) };
+});
 
 let loadingWidgets: Promise<XWidgets> | undefined;
 
@@ -83,20 +94,25 @@ function loadWidgets(): Promise<XWidgets> {
   return loadingWidgets;
 }
 
-function parsePostUrl(value: string): { id: string; url: string } | null {
+function parsePostUrl(value: string): { id: string; url: string; author?: string } | null {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.port || url.username || url.password || !xHosts.has(url.hostname)) {
       return null;
     }
-    const match = url.pathname.match(/^\/(?:[A-Za-z0-9_]{1,15}|i\/web)\/status\/([1-9]\d{0,19})\/?$/);
-    return match ? { id: match[1], url: `https://x.com${url.pathname}` } : null;
+    const match = url.pathname.match(/^\/(?:(i\/web|i)|([A-Za-z0-9_]{1,15}))\/status\/([1-9]\d{0,19})\/?$/);
+    return match ? { id: match[3], url: `https://x.com${url.pathname}`, author: match[2] } : null;
   } catch {
     return null;
   }
 }
 
-function PostCard({ topic, locale, postId, postUrl }: { topic: Topic; locale: Locale; postId: string | null; postUrl: string | null }) {
+function PostCard({ topic, author, postId, postUrl }: {
+  topic: Topic;
+  author?: string;
+  postId: string | null;
+  postUrl: string | null;
+}) {
   const cardRef = useRef<HTMLElement>(null);
   const widgetRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<EmbedState>(postId ? "idle" : "fallback");
@@ -124,7 +140,7 @@ function PostCard({ topic, locale, postId, postUrl }: { topic: Topic; locale: Lo
         if (!active) return;
 
         renderTimeout = window.setTimeout(showFallback, widgetTimeout);
-        const element = await widgets.createTweet(id, container, { dnt: true, lang: choose(locale, "zh-cn", "en"), theme: "light" });
+        const element = await widgets.createTweet(id, container, { dnt: true, lang: "en", theme: "light" });
         window.clearTimeout(renderTimeout);
         if (!active) return;
 
@@ -160,27 +176,35 @@ function PostCard({ topic, locale, postId, postUrl }: { topic: Topic; locale: Lo
       window.clearTimeout(renderTimeout);
       host?.remove();
     };
-  }, [postId, locale]);
+  }, [postId]);
 
   const published = new Date(topic.publishedAt);
+  const observedMetrics = xMetrics.flatMap(({ key, label, singular }) => {
+    const value = xMetricValue(topic, key);
+    return value === null ? [] : [{ key, value, label: value === 1 ? singular : label.toLowerCase() }];
+  });
 
   return (
     <article className="x-post" ref={cardRef} data-embed-state={state}>
       <div className="x-post-widget" ref={widgetRef} />
       {state !== "embedded" && (
         <div className="x-post-fallback">
-          <p className="x-post-kicker">{choose(locale, "X 帖子摘要", "X post summary")}</p>
-          <p className="x-post-title">{topic.title}</p>
           <p className="x-post-meta">
-            {topic.author && <span>@{topic.author}</span>}
+            <span className="x-post-kicker">X</span>
+            <span>{author ? `@${author}` : "Unknown author"}</span>
             {Number.isFinite(published.valueOf()) && (
-              <time dateTime={topic.publishedAt}>{timeFormats[locale].format(published)}</time>
+              <time dateTime={topic.publishedAt}>{xTimeFormat.format(published)}</time>
             )}
           </p>
-          {postUrl && <a className="x-post-link" href={postUrl} target="_blank" rel="noopener noreferrer">{choose(locale, "在 X 查看原帖", "View the original on X")}</a>}
-          {state === "loading" && <p className="x-post-status" role="status">{choose(locale, "正在载入 X 原帖", "Loading the X post…")}</p>}
+          {observedMetrics.length > 0 && (
+            <p className="x-post-meta">
+              {observedMetrics.map(({ key, value, label }) => <span key={key}>{xCountFormat.format(value)} {label}</span>)}
+            </p>
+          )}
+          {postUrl && <a className="x-post-link" href={postUrl} target="_blank" rel="noopener noreferrer">View the original on X</a>}
+          {state === "loading" && <p className="x-post-status" role="status">Loading the X post…</p>}
           {state === "fallback" && (
-            <p className="x-post-status" role="status">{postUrl ? choose(locale, "暂时无法嵌入原帖", "The embedded post is unavailable") : choose(locale, "原帖链接不可用", "The original link is unavailable")}</p>
+            <p className="x-post-status" role="status">{postUrl ? "The embedded post is unavailable" : "The original link is unavailable"}</p>
           )}
         </div>
       )}
@@ -188,9 +212,10 @@ function PostCard({ topic, locale, postId, postUrl }: { topic: Topic; locale: Lo
   );
 }
 
-export function XPostEmbed({ topic, locale }: { topic: Topic; locale: Locale }) {
+export function XPostEmbed({ topic }: { topic: Topic }) {
   const post = parsePostUrl(topic.url);
   const knownId = topic.id.match(/^x:([1-9]\d{0,19})$/)?.[1];
   const postUrl = post?.url ?? (knownId ? `https://x.com/i/status/${knownId}` : null);
-  return <PostCard key={`${locale}:${post?.id ?? topic.id}`} topic={topic} locale={locale} postId={post?.id ?? null} postUrl={postUrl} />;
+  const author = topic.author?.trim().replace(/^@+/, "") || post?.author;
+  return <PostCard key={post?.id ?? topic.id} topic={topic} author={author} postId={post?.id ?? null} postUrl={postUrl} />;
 }

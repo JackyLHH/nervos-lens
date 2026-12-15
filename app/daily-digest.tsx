@@ -1,12 +1,10 @@
 import { useMemo } from "react";
 import { beijingDay, getExternalUrl, sourceLabels, type Briefing, type SourceId, type Topic } from "../lib/briefing";
-import { choose, type Locale } from "../lib/locale";
 import "./daily-digest.css";
 
 type DailyDigestProps = {
   items: readonly Topic[];
   editorial: Briefing | null;
-  locale: Locale;
   now: number | null;
   day: string | null;
   onSelectDay: (day: string) => void;
@@ -14,27 +12,26 @@ type DailyDigestProps = {
 };
 
 const sources: SourceId[] = ["x", "nervos-talk", "reddit", "telegram"];
-const sourceUnits: Record<Locale, Record<SourceId, string>> = {
-  zh: { x: "条帖子", reddit: "条讨论", "nervos-talk": "个主题", telegram: "条消息" },
-  en: { x: "post", reddit: "discussion", "nervos-talk": "topic", telegram: "message" },
+const sourceUnits: Record<SourceId, string> = {
+  x: "post", reddit: "discussion", "nervos-talk": "topic", telegram: "message",
 };
 const dateOptions: Intl.DateTimeFormatOptions = { timeZone: "Asia/Shanghai", dateStyle: "long" };
 const timeOptions: Intl.DateTimeFormatOptions = { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-const dateFormats = { zh: new Intl.DateTimeFormat("zh-CN", dateOptions), en: new Intl.DateTimeFormat("en-US", dateOptions) };
-const timeFormats = { zh: new Intl.DateTimeFormat("zh-CN", timeOptions), en: new Intl.DateTimeFormat("en-US", timeOptions) };
+const dateFormat = new Intl.DateTimeFormat("en-US", dateOptions);
+const timeFormat = new Intl.DateTimeFormat("en-US", timeOptions);
 const previewLimit = 5;
 
 function calendarDate(day: string) {
   return new Date(`${day}T12:00:00+08:00`);
 }
 
-function dateLabel(day: string, locale: Locale) {
-  return dateFormats[locale].format(calendarDate(day));
+function dateLabel(day: string) {
+  return dateFormat.format(calendarDate(day));
 }
 
-function sourceUnit(locale: Locale, source: SourceId, count: number) {
-  const unit = sourceUnits[locale][source];
-  return locale === "en" && count !== 1 ? `${unit}s` : unit;
+function sourceUnit(source: SourceId, count: number) {
+  const unit = sourceUnits[source];
+  return count === 1 ? unit : `${unit}s`;
 }
 
 function isCalendarDay(day: string) {
@@ -58,14 +55,14 @@ function recordsByDay(items: readonly Topic[], cutoff: number) {
   return grouped;
 }
 
-function TopicList({ topics, locale }: { topics: readonly Topic[]; locale: Locale }) {
+function TopicList({ topics }: { topics: readonly Topic[] }) {
   return (
     <ul className="digest-topic-list">
       {topics.map((topic) => {
         const url = getExternalUrl(topic.url);
         return (
           <li key={topic.id}>
-            <time dateTime={topic.publishedAt}>{timeFormats[locale].format(Date.parse(topic.publishedAt))}</time>
+            <time dateTime={topic.publishedAt}>{timeFormat.format(Date.parse(topic.publishedAt))}</time>
             {url ? <a href={url} target="_blank" rel="noopener noreferrer">{topic.title}</a> : <span>{topic.title}</span>}
           </li>
         );
@@ -74,7 +71,7 @@ function TopicList({ topics, locale }: { topics: readonly Topic[]; locale: Local
   );
 }
 
-export function DailyDigest({ items, editorial, locale, now, day, onSelectDay, onBrowse }: DailyDigestProps) {
+export function DailyDigest({ items, editorial, now, day, onSelectDay, onBrowse }: DailyDigestProps) {
   const today = now === null ? "" : beijingDay(now);
   const editorialDay = editorial?.kind === "editorial" && isCalendarDay(editorial.day) && (!today || editorial.day <= today)
     ? editorial.day : null;
@@ -94,20 +91,20 @@ export function DailyDigest({ items, editorial, locale, now, day, onSelectDay, o
     <div className="digest-page">
       <header className="digest-header">
         <div>
-          <h1>{choose(locale, "每日日报", "Daily digest")}</h1>
-          <p>{choose(locale, "查阅人工简报和每日收录的生态讨论。", "Browse daily ecosystem discussions and available editorial briefings.")}</p>
+          <h1>Daily Briefing</h1>
+          <p>Browse daily ecosystem discussions and available editorial briefings.</p>
         </div>
         <div className="digest-date-controls">
-          <label htmlFor="digest-date">{choose(locale, "查阅日期", "Select a date")} <span>{choose(locale, "北京时间", "Beijing time")}</span></label>
+          <label htmlFor="digest-date">Select a date <span>Beijing time</span></label>
           <select id="digest-date" value={selectedDay ?? ""} disabled={availableDays.length === 0} onChange={(event) => onSelectDay(event.target.value)}>
-            {selectedDay === null && <option value="">{choose(locale, "暂无可选日期", "No dates available")}</option>}
-            {isUnavailable && <option value={selectedDay}>{dateLabel(selectedDay, locale)} · {choose(locale, "暂无存档", "No archive")}</option>}
+            {selectedDay === null && <option value="">No dates available</option>}
+            {isUnavailable && <option value={selectedDay}>{dateLabel(selectedDay)} · No archive</option>}
             {availableDays.map((date) => (
-              <option key={date} value={date}>{dateLabel(date, locale)} · {date === editorialDay ? choose(locale, "人工简报", "Editorial briefing") : choose(locale, "讨论记录", "Discussions")}</option>
+              <option key={date} value={date}>{dateLabel(date)} · {date === editorialDay ? "Editorial briefing" : "Discussions"}</option>
             ))}
           </select>
           {latest && selectedDay !== latest && (
-            <button type="button" onClick={() => onSelectDay(latest)}>{choose(locale, "回到最新", "Back to latest")}</button>
+            <button type="button" onClick={() => onSelectDay(latest)}>Back to latest</button>
           )}
         </div>
       </header>
@@ -115,8 +112,8 @@ export function DailyDigest({ items, editorial, locale, now, day, onSelectDay, o
       {hasIssue && (
         <section className="digest-issue" aria-labelledby="digest-issue-title">
           <div className="digest-issue-top">
-            <h2 id="digest-issue-title">{choose(locale, "人工简报", "Editorial briefing")}</h2>
-            <time dateTime={editorial.day}>{dateLabel(editorial.day, locale)}</time>
+            <h2 id="digest-issue-title">Editorial briefing</h2>
+            <time dateTime={editorial.day}>{dateLabel(editorial.day)}</time>
           </div>
           <p className="digest-issue-summary">{editorial.summary}</p>
           <p className="digest-issue-scope">{editorial.scope}</p>
@@ -139,39 +136,36 @@ export function DailyDigest({ items, editorial, locale, now, day, onSelectDay, o
 
       <section className="digest-coverage" aria-labelledby="digest-coverage-title">
         <div className="digest-section-heading">
-          <h2 id="digest-coverage-title">{choose(locale, "讨论收录情况", "Discussion coverage")}</h2>
-          {selectedDay && <time dateTime={selectedDay}>{dateLabel(selectedDay, locale)}</time>}
+          <h2 id="digest-coverage-title">Discussion coverage</h2>
+          {selectedDay && <time dateTime={selectedDay}>{dateLabel(selectedDay)}</time>}
         </div>
-        <p className="digest-note">{choose(locale,
-          "按原帖发布时间归入北京时间的对应日期。数量来自本站已收录的讨论，平台覆盖以当前可用记录为限。",
-          "Posts are grouped by their original publication dates in Beijing time. Counts reflect the records this site has collected.",
-        )}</p>
+        <p className="digest-note">Posts are grouped by their original publication dates in Beijing time. Counts reflect the records this site has collected.</p>
         <dl className="digest-source-counts">
           {groups.map(({ source, topics }) => (
             <div key={source}>
               <dt>{sourceLabels[source]}</dt>
-              <dd>{topics.length ? <><strong>{topics.length}</strong> {sourceUnit(locale, source, topics.length)}</> : choose(locale, "暂无收录记录", "No records")}</dd>
+              <dd>{topics.length ? <><strong>{topics.length}</strong> {sourceUnit(source, topics.length)}</> : "No records"}</dd>
             </div>
           ))}
         </dl>
-        {selectedDay && selectedDay === today && <p className="digest-note">{choose(locale, "今日尚未结束。", "Today’s records are still accumulating.")}</p>}
+        {selectedDay && selectedDay === today && <p className="digest-note">Today’s records are still accumulating.</p>}
       </section>
 
       {dayItems.length > 0 ? (
         <section className="digest-discussions" aria-labelledby="digest-discussions-title">
           <div className="digest-section-heading">
-            <h2 id="digest-discussions-title">{choose(locale, "当日收录", "Discussions for this day")}</h2>
-            <button type="button" onClick={onBrowse}>{choose(locale, "查看讨论动态", "Browse discussions")}</button>
+            <h2 id="digest-discussions-title">Discussions for this day</h2>
+            <button type="button" onClick={onBrowse}>Browse discussions</button>
           </div>
           <div className="digest-discussion-groups">
             {groups.filter(({ topics }) => topics.length > 0).map(({ source, topics }) => (
               <section key={source} className="digest-discussion-group" aria-labelledby={`digest-source-${source}`}>
                 <h3 id={`digest-source-${source}`}>{sourceLabels[source]}</h3>
-                <TopicList topics={topics.slice(0, previewLimit)} locale={locale} />
+                <TopicList topics={topics.slice(0, previewLimit)} />
                 {topics.length > previewLimit && (
                   <details className="digest-more-topics">
-                    <summary>{choose(locale, `查看其余 ${topics.length - previewLimit} 条`, `Show ${topics.length - previewLimit} more`)}</summary>
-                    <TopicList topics={topics.slice(previewLimit)} locale={locale} />
+                    <summary>Show {topics.length - previewLimit} more</summary>
+                    <TopicList topics={topics.slice(previewLimit)} />
                   </details>
                 )}
               </section>
@@ -180,9 +174,9 @@ export function DailyDigest({ items, editorial, locale, now, day, onSelectDay, o
         </section>
       ) : (
         <p className="digest-unavailable" role="status">
-          {hasIssue ? choose(locale, "这期保留了人工简报，当前资料里暂无同日讨论记录。", "An editorial briefing is available for this date. There are no collected discussions for the same day yet.") : selectedDay
-            ? choose(locale, "这一天暂无可查阅的简报或讨论记录。", "No briefing or discussion records for this date.")
-            : choose(locale, "当前暂无可查阅的简报或讨论记录。", "No briefings or discussion records available yet.")}
+          {hasIssue ? "An editorial briefing is available for this date. There are no collected discussions for the same day yet." : selectedDay
+            ? "No briefing or discussion records for this date."
+            : "No briefings or discussion records available yet."}
         </p>
       )}
     </div>

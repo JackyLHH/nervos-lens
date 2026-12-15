@@ -1,5 +1,3 @@
-import { choose, languageTag, type Locale } from "./locale";
-
 export type SourceId = "x" | "reddit" | "nervos-talk" | "telegram";
 
 export type Topic = {
@@ -52,6 +50,7 @@ const dayFormat = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
 });
+const listFormat = new Intl.ListFormat("en-US");
 
 function instant(value: number | string | null): number | null {
   if (value === null) return null;
@@ -126,27 +125,27 @@ function findActivity(items: readonly Topic[], cutoff: number): Activity[] {
   return Array.from(seen.values());
 }
 
-function toEvent(activity: Activity, locale: Locale): BriefingEvent {
+function toEvent(activity: Activity): BriefingEvent {
   const { topic, publishedAt, latestAt, isNew, replyCount } = activity;
   const url = getExternalUrl(topic.url);
   const evidenceLink = url ? { sourceUrl: url } : {};
   const updatedAt = new Date(latestAt).toISOString();
   const platform = sourceLabels[topic.source];
-  const publication = choose(locale, `该主题当日在 ${platform} 公开发布。`, `This topic was published on ${platform}.`);
-  const update = choose(locale, `该主题当日在 ${platform} 有新活动。`, `This topic had new activity on ${platform}.`);
+  const publication = `This topic was published on ${platform}.`;
+  const update = `This topic had new activity on ${platform}.`;
   const facts = [{ text: isNew ? publication : update, ...evidenceLink }];
   const timeline = [];
 
   if (publishedAt !== null) {
-    timeline.push({ at: new Date(publishedAt).toISOString(), text: choose(locale, "主题发布", "Topic published"), ...evidenceLink });
+    timeline.push({ at: new Date(publishedAt).toISOString(), text: "Topic published", ...evidenceLink });
   }
   if (latestAt !== publishedAt) {
-    timeline.push({ at: updatedAt, text: choose(locale, "最近一次活动", "Most recent activity"), ...evidenceLink });
+    timeline.push({ at: updatedAt, text: "Most recent activity", ...evidenceLink });
     if (isNew) facts.push({ text: update, ...evidenceLink });
   }
   if (replyCount !== null) {
     facts.push({
-      text: choose(locale, `收录时共有 ${replyCount} 条回复。`, `The topic had ${replyCount} ${replyCount === 1 ? "reply" : "replies"} when collected.`),
+      text: `The topic had ${replyCount} ${replyCount === 1 ? "reply" : "replies"} when collected.`,
       ...evidenceLink,
     });
   }
@@ -155,7 +154,7 @@ function toEvent(activity: Activity, locale: Locale): BriefingEvent {
     id: `${topic.source}/${topic.id}`,
     kind: "activity",
     title: topic.title,
-    category: isNew ? choose(locale, "新主题", "New topic") : choose(locale, "讨论更新", "Discussion update"),
+    category: isNew ? "New topic" : "Discussion update",
     summary: isNew ? publication : update,
     updatedAt,
     status: "confirmed",
@@ -174,7 +173,6 @@ export function deriveBriefing(
   items: readonly Topic[],
   asOf: string | null,
   now: number | null,
-  locale: Locale,
   editorial?: Briefing,
 ): Briefing {
   const currentTime = instant(now);
@@ -197,30 +195,26 @@ export function deriveBriefing(
     return {
       day,
       kind: "empty",
-      summary: choose(locale, "暂无已收录的公开讨论。", "No public discussions have been collected yet."),
+      summary: "No public discussions have been collected yet.",
       events: [],
-      scope: choose(locale, "简报按北京时间自然日汇总。", "Briefings use calendar days in Beijing time."),
+      scope: "Briefings use calendar days in Beijing time.",
     };
   }
 
   const matches = activities.filter((activity) => activity.day === day);
-  const sources = new Intl.ListFormat(languageTag[locale]).format([...new Set(matches.map((activity) => sourceLabels[activity.topic.source]))]);
+  const sources = listFormat.format([...new Set(matches.map((activity) => sourceLabels[activity.topic.source]))]);
   const ranked = matches.sort((first, second) => {
     const firstSubstantive = first.isNew || (first.replyCount ?? 0) > 0;
     const secondSubstantive = second.isNew || (second.replyCount ?? 0) > 0;
     return Number(secondSubstantive) - Number(firstSubstantive) || second.latestAt - first.latestAt;
   });
-  const events = ranked.slice(0, 4).map((activity) => toEvent(activity, locale));
+  const events = ranked.slice(0, 4).map(toEvent);
 
   return {
     day,
     kind: "activity",
-    summary: choose(locale,
-      `${sources} 有 ${matches.length} 条已收录讨论发布或更新。`,
-      `${matches.length} ${matches.length === 1 ? "discussion was" : "discussions were"} posted or updated on ${sources}.`),
+    summary: `${matches.length} ${matches.length === 1 ? "discussion was" : "discussions were"} posted or updated on ${sources}.`,
     events,
-    scope: choose(locale,
-      "按北京时间自然日汇总收录记录。点击讨论可查看发布时间、最近活动和原文。",
-      "Activity is grouped by Beijing calendar day. Open a discussion to see its timeline and original post."),
+    scope: "Activity is grouped by Beijing calendar day. Open a discussion to see its timeline and original post.",
   };
 }

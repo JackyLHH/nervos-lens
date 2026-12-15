@@ -199,7 +199,9 @@ function rollingCounts(items: readonly Topic[], now: number): Counts {
 
 function snapshotResponse(status: SourceStatus, description: string, data: CapturedSnapshot | null = null, now = Date.now()) {
   const { asOf, items, hasMore, collection } = data ? removeExpired(data, now) : emptySnapshot;
-  const visibleItems = items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now));
+  const visibleItems = items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now)).map((item) => (
+    /\p{Script=Han}/u.test(item.title) ? { ...item, title: "English summary unavailable" } : item
+  ));
   const capturedCounts = hasMore ? collection?.countsAtCapture : undefined;
   return Response.json({
     asOf,
