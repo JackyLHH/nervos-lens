@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
 import { ForumParticipantCount } from "./forum-participant-count";
 import { useLocalTimeFormatter } from "./local-time";
@@ -14,6 +15,8 @@ const metrics = [
   { key: "likeCount", label: "Likes" },
   { key: "replyCount", label: "Replies" },
 ] as const;
+
+type ForumSort = typeof metrics[number]["key"];
 
 const topicIcons = {
   Author: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
@@ -48,69 +51,92 @@ export function TopicList({ topics, variant = "all", refresh = 0, label }: Topic
   const featured = variant === "featured";
   const all = variant === "all";
   const forum = variant === "forum";
+  const [forumSort, setForumSort] = useState<ForumSort | null>(null);
+  const orderedTopics = useMemo(() => {
+    if (!forum || forumSort === null) return topics;
+    return [...topics].sort((first, second) =>
+      (topicMetricValue(second, forumSort) ?? -1) - (topicMetricValue(first, forumSort) ?? -1),
+    );
+  }, [topics, forum, forumSort]);
   const layout = all ? "combined" : variant;
   const listClass = variant === "other" ? "topic-list" : `topic-list topic-list-${layout}`;
 
   return (
-    <ol className={listClass} aria-label={label} role="list">
-      {topics.map((topic) => {
-        const href = getExternalUrl(topic.url);
-        const sourceAndAuthor = `${sourceLabels[topic.source]}${topic.author ? ` · @${topic.author}` : ""}`;
+    <>
+      {forum && (
+        <div className="topic-columns topic-forum-columns">
+          <span>Topic</span>
+          <span>Activity</span>
+          <div className="topic-metrics topic-forum-sort" role="group" aria-label="Sort Nervos Talk topics">
+            {metrics.map(({ key, label }) => (
+              <button type="button" className="metric-sort-button" aria-pressed={forumSort === key}
+                key={key} onClick={() => setForumSort(key)}>
+                {label}{forumSort === key && <span aria-hidden="true"> ↓</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <ol className={listClass} aria-label={label} role="list">
+        {orderedTopics.map((topic) => {
+          const href = getExternalUrl(topic.url);
+          const sourceAndAuthor = `${sourceLabels[topic.source]}${topic.author ? ` · @${topic.author}` : ""}`;
 
-        return (
-          <li key={topic.id} className="topic">
-            <div className="topic-main">
-              {!featured && <span className="topic-source">{sourceAndAuthor}</span>}
-              {href ? (
-                <a href={href} target="_blank" rel="noopener noreferrer" className="topic-title">{topic.title}</a>
-              ) : <span className="topic-title">{topic.title}</span>}
-            </div>
-            {!featured && (
-              <div className="topic-times">
-                <span>Posted <TopicTime value={topic.publishedAt} formatter={timeFormat} /></span>
-                {!all && <span>Updated <TopicTime value={topic.updatedAt} formatter={timeFormat} /></span>}
+          return (
+            <li key={topic.id} className="topic">
+              <div className="topic-main">
+                {!featured && <span className="topic-source">{sourceAndAuthor}</span>}
+                {href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer" className="topic-title">{topic.title}</a>
+                ) : <span className="topic-title">{topic.title}</span>}
               </div>
-            )}
-            {all || featured || forum ? (
-              <dl className={featured ? "topic-metrics topic-reading-meta" : "topic-metrics"}>
-                {featured && (
-                  <>
+              {!featured && (
+                <div className="topic-times">
+                  <span>Posted <TopicTime value={topic.publishedAt} formatter={timeFormat} /></span>
+                  {!all && <span>Updated <TopicTime value={topic.updatedAt} formatter={timeFormat} /></span>}
+                </div>
+              )}
+              {all || featured || forum ? (
+                <dl className={featured ? "topic-metrics topic-reading-meta" : "topic-metrics"}>
+                  {featured && (
+                    <>
+                      <div>
+                        <TopicIconLabel label="Author" />
+                        <dd>{sourceAndAuthor}</dd>
+                      </div>
+                      <div>
+                        <TopicIconLabel label="Posted" />
+                        <dd><TopicTime value={topic.publishedAt} formatter={timeFormat} /></dd>
+                      </div>
+                    </>
+                  )}
+                  {metrics.map(({ key, label }) => {
+                    const value = topicMetricValue(topic, key);
+                    return (
+                      <div key={key}>
+                        {featured ? <TopicIconLabel label={label} /> : <dt>{label}</dt>}
+                        <dd>{value === null ? (
+                          <><span aria-hidden="true">—</span><span className="sr-only">Not collected</span></>
+                        ) : topicCountFormat.format(value)}</dd>
+                      </div>
+                    );
+                  })}
+                  {forum && (
                     <div>
-                      <TopicIconLabel label="Author" />
-                      <dd>{sourceAndAuthor}</dd>
+                      <dt title="Unique users who posted or replied, including the topic author">Unique participants</dt>
+                      <ForumParticipantCount key={`${topic.updatedAt}/${refresh}`} topicId={topic.id} />
                     </div>
-                    <div>
-                      <TopicIconLabel label="Posted" />
-                      <dd><TopicTime value={topic.publishedAt} formatter={timeFormat} /></dd>
-                    </div>
-                  </>
-                )}
-                {metrics.map(({ key, label }) => {
-                  const value = topicMetricValue(topic, key);
-                  return (
-                    <div key={key}>
-                      {featured ? <TopicIconLabel label={label} /> : <dt>{label}</dt>}
-                      <dd>{value === null ? (
-                        <><span aria-hidden="true">—</span><span className="sr-only">Not collected</span></>
-                      ) : topicCountFormat.format(value)}</dd>
-                    </div>
-                  );
-                })}
-                {forum && (
-                  <div>
-                    <dt title="Unique users who posted or replied, including the topic author">Unique participants</dt>
-                    <ForumParticipantCount key={`${topic.updatedAt}/${refresh}`} topicId={topic.id} />
-                  </div>
-                )}
-              </dl>
-            ) : (
-              <div className="topic-replies">
-                <span className="reply-label">Replies </span>{topic.replyCount ?? "—"}
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+                  )}
+                </dl>
+              ) : (
+                <div className="topic-replies">
+                  <span className="reply-label">Replies </span>{topic.replyCount ?? "—"}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }

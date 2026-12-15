@@ -33,14 +33,33 @@ function count(value: unknown): number | null {
 }
 
 function topicList(payload: unknown) {
-  const listing = asObject(asObject(payload)?.topic_list);
+  const data = asObject(payload);
+  const listing = asObject(data?.topic_list);
   if (!listing || !Array.isArray(listing.topics) || listing.topics.length > maximumTopics) {
     throw new Error("Invalid Nervos Talk topic list");
   }
-  return { entries: listing.topics, more: listing.more_topics_url };
+  const usernames = new Map<number, string>();
+  if (Array.isArray(data?.users)) {
+    for (const entry of data.users) {
+      const user = asObject(entry);
+      const username = typeof user?.username === "string" ? user.username.trim() : "";
+      if (typeof user?.id === "number" && Number.isSafeInteger(user.id) && username) {
+        usernames.set(user.id, username);
+      }
+    }
+  }
+  return { entries: listing.topics, more: listing.more_topics_url, usernames };
 }
 
-function publicTopics(list: readonly unknown[]): Topic[] {
+function originalAuthor(topic: Record<string, unknown>, usernames: ReadonlyMap<number, string>): string | undefined {
+  if (!Array.isArray(topic.posters)) return undefined;
+  const original = topic.posters.map(asObject).find((poster) =>
+    typeof poster?.description === "string" && /^Original Poster(?:,|$)/.test(poster.description),
+  );
+  return typeof original?.user_id === "number" ? usernames.get(original.user_id) : undefined;
+}
+
+function publicTopics(list: readonly unknown[], usernames: ReadonlyMap<number, string>): Topic[] {
   const topics = new Map<string, Topic>();
   for (const entry of list) {
     const topic = asObject(entry);
@@ -60,10 +79,12 @@ function publicTopics(list: readonly unknown[]): Topic[] {
     if (previous && previous.updatedAt > updatedAt) continue;
 
     const postsCount = count(topic.posts_count);
+    const author = originalAuthor(topic, usernames);
     topics.set(id, {
       id,
       source: "nervos-talk",
       title,
+      ...(author && { author }),
       url: `${forumOrigin}/t/${topicId}`,
       publishedAt,
       updatedAt,
@@ -131,7 +152,7 @@ function snapshot(
 
 async function fetchForumJson(url: string, signal: AbortSignal) {
   const response = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "NervosLens/1.0" },
+    headers: { Accept: "application/json", "Accept-Language": "en", "User-Agent": "NervosLens/1.0" },
     cache: "no-store",
     redirect: "manual",
     signal,
@@ -150,14 +171,14 @@ async function fetchTopicList(url: string, signal: AbortSignal) {
 }
 
 const publicForumSnapshot = unstable_cache(async () => {
-  const { response, entries } = await fetchTopicList(`${forumOrigin}/latest.json`, AbortSignal.timeout(requestTimeoutMs));
-  const topics = publicTopics(entries);
+  const { response, entries, usernames } = await fetchTopicList(`${forumOrigin}/latest.json`, AbortSignal.timeout(requestTimeoutMs));
+  const topics = publicTopics(entries, usernames);
   const now = Date.now();
   return {
     items: topics.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now)),
     asOf: observedAt(response, topics, now),
   };
-}, ["nervos-talk-public-topics-v2"], { revalidate: refreshSeconds });
+}, ["nervos-talk-public-topics-v3"], { revalidate: refreshSeconds });
 
 const combinedForumSnapshot = unstable_cache(async () => {
   const now = Date.now();
@@ -172,8 +193,8 @@ const combinedForumSnapshot = unstable_cache(async () => {
   for (let page = 0; page < maximumCombinedPages; page += 1) {
     if (page > 0) endpoint.searchParams.set("page", String(page));
     try {
-      const { response, entries, more } = await fetchTopicList(endpoint.href, signal);
-      const topics = publicTopics(entries);
+      const { response, entries, more, usernames } = await fetchTopicList(endpoint.href, signal);
+      const topics = publicTopics(entries, usernames);
       if (more != null && typeof more !== "string") throw new Error("Invalid Nervos Talk pagination");
 
       for (const topic of topics) {
@@ -200,7 +221,7 @@ const combinedForumSnapshot = unstable_cache(async () => {
 
   const items = [...retained.values()].sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
   return { items, asOf, collection: { lastCollectedAt: new Date(Date.now()).toISOString(), complete } };
-}, [`${combinedCacheTag}-v1`], { tags: [combinedCacheTag], revalidate: combinedRefreshSeconds });
+}, [`${combinedCacheTag}-v2`], { tags: [combinedCacheTag], revalidate: combinedRefreshSeconds });
 
 function canRefresh(authorization: string | null): boolean {
   const secret = process.env.CRON_SECRET;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getExternalUrl, topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
 import type { FeedAgeRange } from "./feed-age-filter";
 import { useLocalTimeFormatter } from "./local-time";
@@ -13,8 +13,7 @@ const displayModes = [
   { key: "list", label: "List" },
 ] as const;
 
-type Metric = typeof xMetrics[number]["key"];
-type Sort = Metric | "latest";
+type Metric = typeof xListMetrics[number]["key"];
 type DisplayMode = typeof displayModes[number]["key"];
 const cardsPerBatch = 6;
 
@@ -179,13 +178,16 @@ function XCardFeed({ posts, selection, timeFormat }: {
   );
 }
 
-export function XFeed({ posts, now, ageRangeKey, searchQuery }: {
+export function XFeed({ posts, now, ageRangeKey, searchQuery, connected, renderToolbar, fallback }: {
   posts: readonly Topic[];
   now: number | null;
   ageRangeKey: FeedAgeRange["key"];
   searchQuery: string;
+  connected: boolean;
+  renderToolbar: (displayOptions?: ReactNode) => ReactNode;
+  fallback: ReactNode;
 }) {
-  const [sort, setSort] = useState<Sort>("viewCount");
+  const [sort, setSort] = useState<Metric>("viewCount");
   const [display, setDisplay] = useState<DisplayMode>("list");
   const timeFormat = useLocalTimeFormatter(xTimeOptions);
   const orderedPosts = useMemo(() => {
@@ -193,68 +195,64 @@ export function XFeed({ posts, now, ageRangeKey, searchQuery }: {
     return posts.map((post) => ({
       post,
       publishedAt: Date.parse(post.publishedAt),
-      score: sort === "latest" ? null : topicMetricValue(post, sort),
+      score: topicMetricValue(post, sort),
     })).sort((first, second) =>
       (second.score ?? -1) - (first.score ?? -1) ||
       second.publishedAt - first.publishedAt ||
       second.post.id.localeCompare(first.post.id),
     );
   }, [posts, sort, now]);
-  const missing = sort !== "latest" && orderedPosts.some(({ score }) => score === null);
-  const count = topicCountFormat.format(orderedPosts.length);
+  const missing = orderedPosts.some(({ score }) => score === null);
+  const toolbar = renderToolbar(connected ? (
+    <div className="x-feed-display-options" role="group" aria-label="X post display mode">
+      {displayModes.map((mode) => (
+        <button type="button" key={mode.key} aria-pressed={display === mode.key} onClick={() => {
+          if (mode.key === "cards") preloadXWidgets();
+          setDisplay(mode.key);
+        }}>
+          {mode.label}
+        </button>
+      ))}
+    </div>
+  ) : undefined);
+  if (!connected) return <>{toolbar}{fallback}</>;
 
   return (
     <>
-      <div className="feed-toolbar x-feed-controls">
-        <div className="x-feed-sort-controls">
-          {now !== null && (
-            <span className="topic-count">{count} {orderedPosts.length === 1 ? "post" : "posts"}</span>
-          )}
-          <label className="x-sort">
-            <span className="sr-only">Sort X posts</span>
-            <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
-              {xMetrics.map(({ key, label }) => (
-                <option key={key} value={key}>{label} (highest first)</option>
-              ))}
-              <option value="latest">Most recent posts</option>
-            </select>
-          </label>
-          <div className="x-feed-display-options" role="group" aria-label="X post display mode">
-            {displayModes.map((mode) => (
-              <button type="button" key={mode.key} aria-pressed={display === mode.key} onClick={() => {
-                if (mode.key === "cards") preloadXWidgets();
-                setDisplay(mode.key);
-              }}>
-                {mode.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+      {toolbar}
       {missing && (
         <p className="x-sort-note" role="status">
           Posts without this metric appear last.
         </p>
+      )}
+      {orderedPosts.length > 0 && (
+        <div className={display === "list" ? "x-post-row x-post-row-heading" : "x-post-row x-post-row-heading x-card-heading"}>
+          {display === "list" && (
+            <>
+              <span className="x-post-column">Summary</span>
+              <span className="x-post-column">Posted</span>
+            </>
+          )}
+          <div className="x-post-row-metrics" role="group" aria-label="Sort X posts">
+            {xListMetrics.map(({ key, label }) => (
+              <button key={key} type="button" className="metric-sort-button"
+                title={`Sort by ${label.toLowerCase()}, highest first`} aria-pressed={sort === key} onClick={() => setSort(key)}>
+                {label}{sort === key && <span aria-hidden="true"> ↓</span>}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       {orderedPosts.length > 0 && display === "cards" && (
         <XCardFeed posts={orderedPosts.map(({ post }) => post)} selection={`${ageRangeKey}\u0000${sort}\u0000${searchQuery}`}
           timeFormat={timeFormat} />
       )}
       {orderedPosts.length > 0 && display === "list" && (
-        <>
-          <div className="x-post-row x-post-row-heading" aria-hidden="true">
-            <span>Summary</span>
-            <span>Posted</span>
-            <div className="x-post-row-metrics">
-              {xListMetrics.map(({ key, label }) => <span key={key}>{label}</span>)}
-            </div>
-          </div>
-          <ol className="x-post-row-list" role="list" aria-label="X posts">
-            {orderedPosts.map(({ post, publishedAt }) => (
-              <XPostRow key={post.id} post={post} publishedAt={publishedAt} timeFormat={timeFormat} />
-            ))}
-          </ol>
-        </>
+        <ol className="x-post-row-list" role="list" aria-label="X posts">
+          {orderedPosts.map(({ post, publishedAt }) => (
+            <XPostRow key={post.id} post={post} publishedAt={publishedAt} timeFormat={timeFormat} />
+          ))}
+        </ol>
       )}
       {orderedPosts.length === 0 && (
         <p className="empty-state" role="status">

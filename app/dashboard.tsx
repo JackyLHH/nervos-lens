@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
 import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
@@ -274,6 +274,66 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     go("feed", { source });
   }
 
+  function renderFeedToolbar(displayOptions?: ReactNode) {
+    const showsXPostCount = isXView && xConnected && now !== null;
+    const countLabel = showsXPostCount ? "post" : showsTopicCount ? "topic" : null;
+    return (
+      <>
+        <div className="feed-toolbar">
+          <div className="feed-scope">
+            <h2>{sourceId === "all" ? "All sources" : feedTitles[sourceId]}</h2>
+            {countLabel && (
+              <span className="topic-count">{topicCountFormat.format(topics.length)} {countLabel}{topics.length === 1 ? "" : "s"}</span>
+            )}
+          </div>
+          <div className="feed-controls">
+            <FeedAgeFilter label="Filter by post age" range={feedAgeRange}
+              onChange={(range) => setFeedAgeSelection({ source: sourceId, range })} />
+            {sourceId !== "all" && !isXView && (
+              <button type="button" className="all-sources" aria-label="View all sources" onClick={() => openFeed()}>
+                View all
+              </button>
+            )}
+            {displayOptions}
+            {(isForumView || isXView) && (
+              <label className="search">
+                <span className="sr-only">Search by topic or author</span>
+                <span className="search-mark" aria-hidden="true" />
+                <input type="search" placeholder="Search topics or authors"
+                  value={query} onChange={(change) => setQuery(change.target.value)} />
+              </label>
+            )}
+          </div>
+        </div>
+        {isXView && xSnapshot?.hasMore && (
+          <p className="x-sort-note">Showing the 2,000 most recent published posts.</p>
+        )}
+      </>
+    );
+  }
+
+  function renderFeed() {
+    const fallback = topics.length > 0 ? (
+      <TopicList topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : "other"} refresh={reload} />
+    ) : (
+      <p className="empty-state" role="status">{isXView ? (
+        xLoading ? "Loading X posts." :
+          xFailed ? "Please refresh and try again later." :
+            "The X source is pending setup."
+      ) : !isForumView ? "This source is pending setup." :
+          feedLoading ? "Loading discussions." :
+          normalizedQuery ? "No topics match your search in the selected time range." :
+            "No discussions in the selected time range."}</p>
+    );
+    if (isXView) {
+      return (
+        <XFeed posts={topics} now={now} ageRangeKey={feedAgeRange.key} searchQuery={normalizedQuery}
+          connected={xConnected} renderToolbar={renderFeedToolbar} fallback={fallback} />
+      );
+    }
+    return <>{renderFeedToolbar()}{fallback}</>;
+  }
+
   function renderPlatforms(withStats = false) {
     const sourceOrder = withStats ? discussionPlatforms : platforms;
     const forumSnapshot = withStats ? combinedForum : snapshot;
@@ -383,44 +443,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                   : "X posts are temporarily unavailable."}</p>
               )}
               <section className="feed-panel" aria-label="Topic list" aria-busy={feedLoading}>
-                <div className="feed-toolbar">
-                  <div className="feed-scope">
-                    <h2>{sourceId === "all" ? "All sources" : feedTitles[sourceId]}</h2>
-                    {showsTopicCount && <span className="topic-count">{topicCountFormat.format(topics.length)} {topics.length === 1 ? "topic" : "topics"}</span>}
-                  </div>
-                  <div className="feed-controls">
-                    <FeedAgeFilter label="Filter by post age" range={feedAgeRange}
-                      onChange={(range) => setFeedAgeSelection({ source: sourceId, range })} />
-                    {sourceId !== "all" && (
-                      <button type="button" className="all-sources" aria-label="View all sources" onClick={() => openFeed()}>
-                        View all
-                      </button>
-                    )}
-                    {(isForumView || isXView) && (
-                      <label className="search">
-                        <span className="sr-only">Search by topic or author</span>
-                        <span className="search-mark" aria-hidden="true" />
-                        <input type="search" placeholder="Search topics or authors"
-                          value={query} onChange={(change) => setQuery(change.target.value)} />
-                      </label>
-                    )}
-                  </div>
-                </div>
-                {isXView && xSnapshot?.hasMore && (
-                  <p className="x-sort-note">Showing the 2,000 most recent published posts.</p>
-                )}
-                {isXView && xConnected ? <XFeed posts={topics} now={now} ageRangeKey={feedAgeRange.key} searchQuery={normalizedQuery} /> : topics.length > 0 ? (
-                  <TopicList topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : "other"} refresh={reload} />
-                ) : (
-                  <p className="empty-state" role="status">{isXView ? (
-                    xLoading ? "Loading X posts." :
-                      xFailed ? "Please refresh and try again later." :
-                        "The X source is pending setup."
-                  ) : !isForumView ? "This source is pending setup." :
-                      feedLoading ? "Loading discussions." :
-                      normalizedQuery ? "No topics match your search in the selected time range." :
-                        "No discussions in the selected time range."}</p>
-                )}
+                {renderFeed()}
               </section>
             </>
           )}
