@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
+import { discussionSummaryHighlightLimit, isDiscussionSummaryCategory } from "../lib/discussion-summary-categories.ts";
 
 const dayMs = 86_400_000;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "overview", "highlights"];
-const highlightFields = ["title", "detail", "urls"];
+const highlightFields = ["category", "title", "detail", "urls"];
 
 function requireValid(condition, message) {
   if (!condition) throw new Error(message);
@@ -46,12 +47,15 @@ function validateSummary(summary, evidence) {
   requireValid(Array.isArray(summary.sources) && summary.sources.length === 2
     && summary.sources.includes("x") && summary.sources.includes("nervos-talk"), "Expected X and Nervos Talk sources.");
   requireValid(summaryText(summary.overview, 800), "The English overview must be between 1 and 800 characters.");
-  requireValid(Array.isArray(summary.highlights) && summary.highlights.length <= 5, "Expected up to five highlights.");
+  requireValid(Array.isArray(summary.highlights) && summary.highlights.length <= discussionSummaryHighlightLimit,
+    `Expected up to ${discussionSummaryHighlightLimit} highlights.`);
   const cited = new Set();
   for (const highlight of summary.highlights) {
     requireValid(hasFields(highlight, highlightFields) && summaryText(highlight.title, 150)
       && summaryText(highlight.detail, 500) && Array.isArray(highlight.urls)
-      && highlight.urls.length >= 1 && highlight.urls.length <= 4, "Each highlight needs a title, detail, and one to four original links.");
+      && highlight.urls.length >= 1 && highlight.urls.length <= 4,
+      "Each highlight needs a category, title, detail, and one to four original links.");
+    requireValid(isDiscussionSummaryCategory(highlight.category), "Expected an allowed discussion summary category.");
     highlight.urls.forEach((value) => cited.add(originalUrl(value)));
   }
   if (evidence) {

@@ -1,4 +1,5 @@
 import { getExternalUrl, sourceLabels, topicCountFormat, type Briefing, type BriefingEvent } from "../lib/briefing";
+import { discussionSummaryCategories } from "../lib/discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import "./today.css";
 
@@ -32,7 +33,38 @@ const summaryTimeFormat = new Intl.DateTimeFormat("en-US", {
   ...updateOptions, month: "short", year: "numeric", second: "2-digit",
 });
 
+function SummaryItems({ highlights, grouped = false }: { highlights: PublishedDiscussionSummary["highlights"]; grouped?: boolean }) {
+  const Headline = grouped ? "h4" : "h3";
+
+  return (
+    <ul className="today-summary-items" aria-label={grouped ? undefined : "Summary highlights"} role="list">
+      {highlights.map(({ title, detail, urls }, index) => (
+        <li key={`${index}:${title}`}>
+          <Headline className="today-summary-item-title">{title}</Headline>
+          <p>{detail}</p>
+          <div className="today-summary-links">
+            {urls.map((url, linkIndex) => {
+              const label = new URL(url).hostname === "talk.nervos.org" ? "Nervos Talk" : "X";
+              return (
+                <a className="today-original-link" href={url} target="_blank" rel="noopener noreferrer" key={url}
+                  aria-label={`${label} source ${linkIndex + 1} for ${title}`}>
+                  {label} <span aria-hidden="true">↗</span>
+                </a>
+              );
+            })}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PublishedSummary({ summary }: { summary: PublishedDiscussionSummary }) {
+  const groups = discussionSummaryCategories.map((category) => ({
+    category,
+    highlights: summary.highlights.filter((item) => item.category === category),
+  })).filter(({ highlights }) => highlights.length > 0);
+
   return (
     <section className="today-brief today-published-summary" aria-labelledby="today-published-summary-title">
       <div className="today-brief-label">
@@ -59,27 +91,16 @@ function PublishedSummary({ summary }: { summary: PublishedDiscussionSummary }) 
       </div>
       <div className="today-brief-copy">
         <p className="today-brief-summary">{summary.overview}</p>
-        {summary.highlights.length > 0 && (
-          <ul className="today-summary-items" aria-label="Summary highlights" role="list">
-            {summary.highlights.map(({ title, detail, urls }, index) => (
-              <li key={`${index}:${title}`}>
-                <h3>{title}</h3>
-                <p>{detail}</p>
-                <div className="today-summary-links">
-                  {urls.map((url, linkIndex) => {
-                    const label = new URL(url).hostname === "talk.nervos.org" ? "Nervos Talk" : "X";
-                    return (
-                      <a className="today-original-link" href={url} target="_blank" rel="noopener noreferrer" key={url}
-                        aria-label={`${label} source ${linkIndex + 1} for ${title}`}>
-                        {label} <span aria-hidden="true">↗</span>
-                      </a>
-                    );
-                  })}
-                </div>
-              </li>
+        {groups.length > 0 ? (
+          <div className="today-summary-groups">
+            {groups.map(({ category, highlights }, index) => (
+              <section className="today-summary-group" aria-labelledby={`today-summary-topic-${index}`} key={category}>
+                <h3 id={`today-summary-topic-${index}`}>{category}</h3>
+                <SummaryItems highlights={highlights} grouped />
+              </section>
             ))}
-          </ul>
-        )}
+          </div>
+        ) : summary.highlights.length > 0 && <SummaryItems highlights={summary.highlights} />}
       </div>
     </section>
   );
