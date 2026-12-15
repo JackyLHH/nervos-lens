@@ -219,9 +219,13 @@ async function participantsFor(topicParameter: string) {
   if (topicId === null) return participantResult(null, 400);
 
   try {
-    const { items } = await publicForumSnapshot();
-    const topic = items.find((item) => item.id === `nervos-talk:${topicId}`);
-    if (!topic || !isInDiscussionWindow(topic.publishedAt, Date.now())) return participantResult(null, 404);
+    const id = `nervos-talk:${topicId}`;
+    const combined = await combinedForumSnapshot().catch(() => null);
+    const combinedTopic = combined?.items.find((item) => item.id === id);
+    const latest = combinedTopic ? null : await publicForumSnapshot().catch(() => null);
+    const topic = combinedTopic ?? latest?.items.find((item) => item.id === id);
+    if (!topic) return participantResult(null, combined?.collection.complete ? 404 : 503);
+    if (!isInDiscussionWindow(topic.publishedAt, Date.now())) return participantResult(null, 404);
 
     const cachedCount = unstable_cache(async () => {
       // An anonymous JSON read does not request visit tracking. Persist only the numeric aggregate.

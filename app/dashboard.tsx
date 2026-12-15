@@ -83,7 +83,7 @@ export default function Dashboard() {
   const [forumResults, setForumResults] = useState<Partial<Record<ForumScope, ForumResult>>>({});
   const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
   const [xFailed, setXFailed] = useState(false);
-  const [allFeedAgeRange, setAllFeedAgeRange] = useState<FeedAgeRange>(past24HoursFeedAgeRange);
+  const [feedAgeSelection, setFeedAgeSelection] = useState<{ source: FeedSource; range: FeedAgeRange } | null>(null);
   const [query, setQuery] = useState("");
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState<number | null>(null);
@@ -97,7 +97,7 @@ export default function Dashboard() {
   const isXView = view === "feed" && sourceId === "x";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
   const showSourceStats = isOverview || view === "feed";
-  const forumScope = isOverview || isAllFeed ? "combined" : "latest";
+  const forumScope = showSourceStats ? "combined" : "latest";
   const forumResult = forumResults[forumScope];
   const snapshot = forumResult?.snapshot ?? null;
   const failed = forumResult?.failed ?? false;
@@ -132,10 +132,9 @@ export default function Dashboard() {
         if (!controller.signal.aborted) setNow(Date.now());
       }
     }
-    if (forumScope === "latest") void refresh("latest");
-    if (showSourceStats) void refresh("combined");
+    void refresh(forumScope);
     return () => controller.abort();
-  }, [forumScope, showSourceStats, reload]);
+  }, [forumScope, reload]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -202,7 +201,8 @@ export default function Dashboard() {
     ? briefing.events.find((entry) => entry.id === eventId) ?? findDiscussionOverviewEvent(overviewTopics, now, eventId)
     : null;
   const normalizedQuery = query.trim().toLowerCase();
-  const rangeDays = isAllFeed ? allFeedAgeRange.days : undefined;
+  const feedAgeRange = feedAgeSelection?.source === sourceId ? feedAgeSelection.range : past24HoursFeedAgeRange;
+  const rangeDays = feedAgeRange.days;
   const topics = useMemo(() => {
     const matching = [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])].filter((topic) => {
       const matchesSource = isAllFeed ? allFeedSources.has(topic.source) : sourceId === "all" || topic.source === sourceId;
@@ -245,6 +245,7 @@ export default function Dashboard() {
 
   function openFeed(source: FeedSource = "all") {
     setQuery("");
+    if (view !== "feed" || source !== sourceId) setFeedAgeSelection(null);
     go("feed", { source });
   }
 
@@ -369,7 +370,8 @@ export default function Dashboard() {
                     {showsTopicCount && <span className="topic-count">{topicCountFormat.format(topics.length)} {topics.length === 1 ? "topic" : "topics"}</span>}
                   </div>
                   <div className="feed-controls">
-                    {isAllFeed && <FeedAgeFilter label="Filter by post age" range={allFeedAgeRange} onChange={setAllFeedAgeRange} />}
+                    <FeedAgeFilter label="Filter by post age" range={feedAgeRange}
+                      onChange={(range) => setFeedAgeSelection({ source: sourceId, range })} />
                     {sourceId !== "all" && (
                       <button type="button" className="all-sources" aria-label="View all sources" onClick={() => openFeed()}>
                         View all
@@ -388,7 +390,7 @@ export default function Dashboard() {
                 {isXView && xSnapshot?.hasMore && (
                   <p className="x-sort-note">Showing the 2,000 most recent published posts.</p>
                 )}
-                {isXView && xConnected ? <XFeed posts={topics} now={now} searchQuery={normalizedQuery} /> : topics.length > 0 ? (
+                {isXView && xConnected ? <XFeed posts={topics} now={now} ageRangeKey={feedAgeRange.key} searchQuery={normalizedQuery} /> : topics.length > 0 ? (
                   <ol className={isAllFeed ? "topic-list topic-list-combined" : isTalkFeed ? "topic-list topic-list-forum" : "topic-list"}>
                     {topics.map((topic) => {
                       const href = getExternalUrl(topic.url);
@@ -439,8 +441,8 @@ export default function Dashboard() {
                         "The X source is pending setup."
                   ) : !isForumView ? "This source is pending setup." :
                       feedLoading ? "Loading discussions." :
-                      normalizedQuery ? (isAllFeed ? "No topics match your search in the selected time range." : "No topics match your search.") :
-                        isAllFeed ? "No discussions in the selected time range." : "No discussions are available."}</p>
+                      normalizedQuery ? "No topics match your search in the selected time range." :
+                        "No discussions in the selected time range."}</p>
                 )}
               </section>
             </>

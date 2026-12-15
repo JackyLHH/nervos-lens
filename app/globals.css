@@ -197,7 +197,7 @@ h1, h2, p { margin: 0; }
   background: var(--subtle);
   content: "";
 }
-.x-feed-controls { flex-wrap: wrap; }
+.x-feed-controls { justify-content: flex-end; }
 .feed-age-ranges, .x-feed-sort-controls { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
 
 .feed-age-ranges button {
