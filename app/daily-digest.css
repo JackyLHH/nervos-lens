@@ -1,4 +1,4 @@
-.digest-page { display: grid; gap: 1.15rem; }
+.digest-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; }
 .digest-page > .today-brief { margin-block: 0; }
 .digest-archive { gap: 0; }
 
@@ -11,7 +11,12 @@
   padding-bottom: 1.15rem;
   border-bottom: 1px solid var(--border);
 }
-.digest-header h1 { font: 680 clamp(1.85rem, 4vw, 2.9rem)/1.15 var(--serif); }
+.digest-header h1 {
+  min-width: 0;
+  max-width: 100%;
+  font: 680 clamp(1.85rem, 4vw, 2.9rem)/1.15 var(--serif);
+  overflow-wrap: anywhere;
+}
 .digest-back {
   flex-basis: 100%;
   color: var(--accent-dark);
@@ -49,5 +54,6 @@
 .digest-archive .digest-unavailable { margin-top: 1.15rem; }
 
 @media (max-width: 35rem) {
-  .digest-header { align-items: start; flex-direction: column; }
+  .digest-header { align-items: start; flex-flow: column nowrap; }
+  .digest-back { flex-basis: auto; }
 }
