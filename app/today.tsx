@@ -1,4 +1,5 @@
 import { getExternalUrl, sourceLabels, topicCountFormat, type Briefing, type BriefingEvent, type SourceId } from "../lib/briefing";
+import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import "./today.css";
 
 type DiscussionCounts = {
@@ -14,6 +15,7 @@ type TodayOverviewProps = {
   latestEditorialDay: string | null;
   discussionCounts?: DiscussionCounts;
   limitedCoverage?: boolean;
+  publishedSummary?: PublishedDiscussionSummary | null;
   onOpenEvent: (id: string) => void;
   onOpenFeed: () => void;
   onOpenDigest: (day: string) => void;
@@ -37,6 +39,62 @@ const updateOptions: Intl.DateTimeFormatOptions = {
 
 const dateFormat = new Intl.DateTimeFormat("en-US", dateOptions);
 const updateFormat = new Intl.DateTimeFormat("en-US", updateOptions);
+const summaryTimeFormat = new Intl.DateTimeFormat("en-US", {
+  ...updateOptions, month: "short", year: "numeric", second: "2-digit",
+});
+
+function PublishedSummary({ summary }: { summary: PublishedDiscussionSummary }) {
+  return (
+    <section className="today-brief today-published-summary" aria-labelledby="today-published-summary-title">
+      <div className="today-brief-label">
+        <h2 id="today-published-summary-title">Discussion summary</h2>
+        <p className="today-brief-date">Beijing time</p>
+        <dl className="today-summary-metadata">
+          <div>
+            <dt>Reporting window</dt>
+            <dd className="today-summary-window">
+              <time dateTime={summary.windowStart}>{summaryTimeFormat.format(Date.parse(summary.windowStart))}</time>
+              <span aria-hidden="true">–</span><span className="sr-only"> to </span>
+              <time dateTime={summary.windowEnd}>{summaryTimeFormat.format(Date.parse(summary.windowEnd))}</time>
+            </dd>
+          </div>
+          <div>
+            <dt>Generated</dt>
+            <dd><time dateTime={summary.generatedAt}>{summaryTimeFormat.format(Date.parse(summary.generatedAt))}</time></dd>
+          </div>
+          <div>
+            <dt>Sources</dt>
+            <dd>{summary.sources.map((source) => sourceLabels[source]).join(" · ")}</dd>
+          </div>
+        </dl>
+      </div>
+      <div className="today-brief-copy">
+        <p className="today-brief-summary">{summary.overview}</p>
+        {summary.highlights.length > 0 && (
+          <ul className="today-summary-items" aria-label="Summary highlights" role="list">
+            {summary.highlights.map(({ title, detail, urls }, index) => (
+              <li key={`${index}:${title}`}>
+                <h3>{title}</h3>
+                <p>{detail}</p>
+                <div className="today-summary-links">
+                  {urls.map((url, linkIndex) => {
+                    const label = new URL(url).hostname === "talk.nervos.org" ? "Nervos Talk" : "X";
+                    return (
+                      <a className="today-original-link" href={url} target="_blank" rel="noopener noreferrer" key={url}
+                        aria-label={`${label} source ${linkIndex + 1} for ${title}`}>
+                        {label} <span aria-hidden="true">↗</span>
+                      </a>
+                    );
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function DiscussionSummary({ counts, reading, limitedCoverage }: {
   counts?: DiscussionCounts;
@@ -159,7 +217,7 @@ function EventCard({ event, lead, activity, onOpen }: {
 }
 
 export function TodayOverview({ briefing, loading, isCurrentDay, latestEditorialDay, discussionCounts, limitedCoverage,
-  onOpenEvent, onOpenFeed, onOpenDigest }: TodayOverviewProps) {
+  publishedSummary, onOpenEvent, onOpenFeed, onOpenDigest }: TodayOverviewProps) {
   const date = new Date(`${briefing.day}T12:00:00+08:00`);
   const latestEditorialDate = latestEditorialDay ? new Date(`${latestEditorialDay}T12:00:00+08:00`) : null;
   const editorial = briefing.kind === "editorial";
@@ -169,7 +227,7 @@ export function TodayOverview({ briefing, loading, isCurrentDay, latestEditorial
   const reading = loading && (rolling ? !discussionCounts : briefing.kind === "empty");
   const summary = reading ? "Loading the briefing…"
     : hasBriefing ? briefing.summary : "No briefing yet.";
-  const summaryTitle = rolling || activity ? "Discussion summary"
+  const summaryTitle = rolling || activity ? (publishedSummary ? "Discussion activity" : "Discussion summary")
     : hasBriefing && !isCurrentDay ? "Latest briefing"
       : "Today’s summary";
   const { events } = briefing;
@@ -184,6 +242,7 @@ export function TodayOverview({ briefing, loading, isCurrentDay, latestEditorial
         <button type="button" className="today-feed-button" onClick={onOpenFeed}>Browse discussions</button>
       </header>
 
+      {publishedSummary && <PublishedSummary summary={publishedSummary} />}
       <section className="today-brief" aria-labelledby="today-brief-title" aria-busy={reading}>
         <div className="today-brief-label">
           <h2 id="today-brief-title">{summaryTitle}</h2>

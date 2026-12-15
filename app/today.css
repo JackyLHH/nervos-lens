@@ -65,6 +65,35 @@
 .today-brief-scope { margin-top: 0.52rem; color: var(--today-muted); font-size: 0.875rem; overflow-wrap: anywhere; }
 .today-brief-archive { margin-top: 0.8rem; color: var(--today-accent); font-size: 0.875rem; text-align: left; text-decoration: underline; text-underline-offset: 0.18em; }
 
+.today-published-summary {
+  grid-template-columns: minmax(12rem, 0.3fr) minmax(0, 1fr);
+  margin-bottom: 1rem;
+  background: var(--today-paper);
+}
+.today-published-summary + .today-brief { margin-top: 1rem; }
+.today-published-summary .today-brief-label { display: block; }
+.today-published-summary .today-brief-summary { font-weight: 540; }
+.today-summary-metadata {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.today-summary-metadata dt { color: var(--today-muted); }
+.today-summary-metadata dd { margin: 0.06rem 0 0; font-weight: 620; }
+.today-summary-window { display: flex; flex-wrap: wrap; gap: 0.1rem 0.3rem; }
+.today-summary-items {
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.today-summary-items li { padding: 0.72rem 0 0.2rem; border-top: 1px solid var(--today-rule); }
+.today-summary-items li + li { margin-top: 0.37rem; }
+.today-summary-items h3 { margin: 0; font-size: 0.98rem; line-height: 1.38; overflow-wrap: anywhere; }
+.today-summary-items p { margin-top: 0.19rem; color: var(--today-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.today-summary-links { display: flex; flex-wrap: wrap; gap: 0.1rem 0.85rem; font-size: 0.83rem; }
+
 .today-discussion-totals {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
