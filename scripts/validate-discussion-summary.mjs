@@ -9,15 +9,18 @@ const retentionMs = discussionSummaryArchiveDays * dayMs;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "overview", "highlights", "featuredDiscussions"];
 const highlightFields = ["category", "detail", "urls"];
 const featuredFields = ["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount"];
+const optionalFeaturedFields = ["viewCount", "likeCount"];
+const featuredMetricFields = ["replyCount", ...optionalFeaturedFields];
 const featuredLimit = 10;
 
 function requireValid(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function hasFields(value, fields) {
+function hasFields(value, fields, optionalFields = []) {
   return value !== null && typeof value === "object" && !Array.isArray(value)
-    && Object.keys(value).length === fields.length && fields.every((field) => Object.hasOwn(value, field));
+    && fields.every((field) => Object.hasOwn(value, field))
+    && Object.keys(value).every((field) => fields.includes(field) || optionalFields.includes(field));
 }
 
 function summaryText(value, limit) {
@@ -49,8 +52,9 @@ function validateFeaturedDiscussions(discussions, start, end) {
   const ids = new Set();
   const urls = new Set();
   for (const discussion of discussions) {
-    requireValid(hasFields(discussion, featuredFields), "Each featured discussion needs the seven public topic fields.");
-    const { id, source, title, url, publishedAt, updatedAt, replyCount } = discussion;
+    requireValid(hasFields(discussion, featuredFields, optionalFeaturedFields),
+      "Each featured discussion needs the public topic fields and may include views and likes.");
+    const { id, source, title, url, publishedAt, updatedAt } = discussion;
     requireValid((source === "x" || source === "nervos-talk") && typeof url === "string" && url === url.trim()
       && summaryText(title, source === "x" ? 500 : 350),
       "Each featured discussion needs an X or Nervos Talk source, title, and original link.");
@@ -62,8 +66,12 @@ function validateFeaturedDiscussions(discussions, start, end) {
     const updated = summaryTime(updatedAt);
     requireValid(published <= updated && updated >= start && updated < end,
       "Each featured discussion needs valid UTC times and activity within the summary window.");
-    requireValid(replyCount === null || (Number.isSafeInteger(replyCount) && replyCount >= 0),
-      "A featured discussion reply count must be a nonnegative integer or null.");
+    for (const field of featuredMetricFields) {
+      if (!Object.hasOwn(discussion, field)) continue;
+      const value = discussion[field];
+      requireValid(value === null || (Number.isSafeInteger(value) && value >= 0),
+        "Featured discussion engagement counts must be nonnegative integers or null.");
+    }
     requireValid(!ids.has(id) && !urls.has(url), "Featured discussion IDs and links must be unique.");
     ids.add(id);
     urls.add(url);
@@ -78,11 +86,13 @@ function validateFeaturedEvidence(discussions, pool) {
       ...item,
       updatedAt: item.latestActivityAt ?? item.publishedAt,
       replyCount: item.engagement?.replyCount ?? null,
+      viewCount: item.engagement?.viewCount ?? null,
+      likeCount: item.engagement?.likeCount ?? null,
     });
   }
   for (const discussion of discussions) {
     const verified = byId.get(discussion.id);
-    requireValid(verified && featuredFields.every((field) => discussion[field] === verified[field]),
+    requireValid(verified && Object.keys(discussion).every((field) => discussion[field] === verified[field]),
       "Each featured discussion must match a verified input topic exactly.");
   }
 }
