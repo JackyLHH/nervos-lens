@@ -3,26 +3,22 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { findDiscussionOverviewEvent, getExternalUrl, publishedDiscussionEvents, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
-import { discussionSummaryArchiveDays, type PublishedDiscussionSummary } from "../lib/discussion-summary";
-import { discussionDayMs, isInDiscussionWindow } from "../lib/discussion-window";
+import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
+import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
+import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
+import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
-import { ForumParticipantCount } from "./forum-participant-count";
 import { useLocalTimeFormatter } from "./local-time";
 import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
+import { TopicList } from "./topic-list";
 import { XFeed } from "./x-feed";
 
 const platforms = ["x", "reddit", "nervos-talk", "telegram"] as const;
 const discussionPlatforms = ["x", "nervos-talk", "telegram", "reddit"] as const;
 const allFeedSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
-const topicListMetrics = [
-  { key: "viewCount", label: "Views" },
-  { key: "likeCount", label: "Likes" },
-  { key: "replyCount", label: "Replies" },
-] as const;
 type View = "today" | "feed" | "digest" | "coverage" | "event";
 type FeedSource = SourceId | "all";
 type Snapshot = {
@@ -197,8 +193,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
   const issues = useMemo(() => {
     if (now === null) return publishedIssues;
-    const oldest = (Math.floor(now / discussionDayMs) - discussionSummaryArchiveDays + 1) * discussionDayMs;
-    return publishedIssues.filter(({ windowEnd }) => Date.parse(windowEnd) >= oldest);
+    return publishedIssues.filter(({ windowEnd }) => isRetainedBriefingDate(windowEnd.slice(0, 10), now));
   }, [now, publishedIssues]);
   const publishedSummary = issues[0] ?? null;
   const overviewTopics = useMemo(
@@ -209,6 +204,19 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     () => publishedSummary ? publishedDiscussionEvents(publishedSummary.featuredDiscussions, publishedSummary.windowEnd) : [],
     [publishedSummary],
   );
+  const featuredTopics = useMemo(() => {
+    const liveById = new Map(overviewTopics.map((topic) => [topic.id, topic]));
+    return (publishedSummary?.featuredDiscussions ?? []).map((topic) => {
+      const live = liveById.get(topic.id);
+      return live ? {
+        ...topic,
+        author: live.author,
+        viewCount: live.viewCount,
+        likeCount: live.likeCount,
+        replyCount: live.replyCount,
+      } : topic;
+    });
+  }, [overviewTopics, publishedSummary]);
   const eventId = params.get("id");
   const eventIssue = isArchivedEvent
     ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === requestedDay)
@@ -347,7 +355,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
         <main id="main" tabIndex={-1} className="main-content">
           {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
-            <TodayOverview highlights={highlights}
+            <TodayOverview featuredTopics={featuredTopics}
               publishedSummary={publishedSummary}
               platforms={renderPlatforms(true)}
               onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()} />
@@ -402,49 +410,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                   <p className="x-sort-note">Showing the 2,000 most recent published posts.</p>
                 )}
                 {isXView && xConnected ? <XFeed posts={topics} now={now} ageRangeKey={feedAgeRange.key} searchQuery={normalizedQuery} /> : topics.length > 0 ? (
-                  <ol className={isAllFeed ? "topic-list topic-list-combined" : isTalkFeed ? "topic-list topic-list-forum" : "topic-list"}>
-                    {topics.map((topic) => {
-                      const href = getExternalUrl(topic.url);
-                      return (
-                        <li key={topic.id} className="topic">
-                          <div className="topic-main">
-                            <span className="topic-source">{sourceLabels[topic.source]}{topic.author && ` · @${topic.author}`}</span>
-                            {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="topic-title">{topic.title}</a>
-                              : <span className="topic-title">{topic.title}</span>}
-                          </div>
-                          <div className="topic-times">
-                            <span>Posted <Time value={topic.publishedAt} formatter={timeFormat} /></span>
-                            {!isAllFeed && <span>Updated <Time value={topic.updatedAt} formatter={timeFormat} /></span>}
-                          </div>
-                          {isAllFeed || isTalkFeed ? (
-                            <dl className="topic-metrics">
-                              {topicListMetrics.map(({ key, label }) => {
-                                const value = topicMetricValue(topic, key);
-                                return (
-                                  <div key={key}>
-                                    <dt>{label}</dt>
-                                    <dd>{value === null ? (
-                                      <><span aria-hidden="true">—</span><span className="sr-only">Not collected</span></>
-                                    ) : topicCountFormat.format(value)}</dd>
-                                  </div>
-                                );
-                              })}
-                              {isTalkFeed && (
-                                <div>
-                                  <dt title="Unique users who posted or replied, including the topic author">Unique participants</dt>
-                                  <ForumParticipantCount key={`${topic.updatedAt}/${reload}`} topicId={topic.id} />
-                                </div>
-                              )}
-                            </dl>
-                          ) : (
-                            <div className="topic-replies">
-                              <span className="reply-label">Replies </span>{topic.replyCount ?? "—"}
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ol>
+                  <TopicList topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : "other"} refresh={reload} />
                 ) : (
                   <p className="empty-state" role="status">{isXView ? (
                     xLoading ? "Loading X posts." :
@@ -460,7 +426,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           )}
 
           {(isDigest || (isArchivedEvent && !event)) && (
-            <DailyDigest issues={issues} day={requestedDay} onSelectDay={(day) => go("digest", { day })}
+            <DailyDigest issues={issues} day={requestedDay}
               onOpenEvent={(id, day) => go("event", { id, day })} />
           )}
 

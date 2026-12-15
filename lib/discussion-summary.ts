@@ -9,6 +9,7 @@ export { discussionSummaryArchiveDays };
 const summarySources = ["x", "nervos-talk"] as const;
 const sourceHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "talk.nervos.org"]);
 const featuredLimit = 10;
+const featuredFields = new Set(["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount", "viewCount", "likeCount"]);
 const featuredUrls = {
   x: /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/([1-9]\d{0,19})$/,
   "nervos-talk": /^https:\/\/talk\.nervos\.org\/t\/([1-9]\d{0,15})$/,
@@ -38,6 +39,10 @@ function summaryTime(value: unknown): number {
   return Date.parse(value);
 }
 
+function isCount(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
 function summaryHighlight(value: unknown): SummaryHighlight | null {
   const row = record(value);
   if (!row) return null;
@@ -65,9 +70,12 @@ function summaryHighlight(value: unknown): SummaryHighlight | null {
 function featuredDiscussion(value: unknown, start: number, end: number): Topic | null {
   const row = record(value);
   if (!row || (row.source !== "x" && row.source !== "nervos-talk") || typeof row.url !== "string"
-    || typeof row.title !== "string" || row.title.length > (row.source === "x" ? 500 : 350)) return null;
+    || typeof row.title !== "string" || row.title.length > (row.source === "x" ? 500 : 350)
+    || Object.keys(row).some((field) => !featuredFields.has(field))) return null;
 
   const { source, url, replyCount } = row;
+  const viewCount = Object.hasOwn(row, "viewCount") ? row.viewCount : null;
+  const likeCount = Object.hasOwn(row, "likeCount") ? row.likeCount : null;
   const match = featuredUrls[source].exec(url);
   if (!match || url !== url.trim() || (source === "nervos-talk" && !Number.isSafeInteger(Number(match[1])))) return null;
 
@@ -77,9 +85,12 @@ function featuredDiscussion(value: unknown, start: number, end: number): Topic |
   const updated = summaryTime(row.updatedAt);
   if (id !== row.id || !title
     || !Number.isFinite(published) || !Number.isFinite(updated) || published > updated || updated < start || updated >= end
-    || (replyCount !== null && (typeof replyCount !== "number" || !Number.isSafeInteger(replyCount) || replyCount < 0))) return null;
+    || !isCount(replyCount) || !isCount(viewCount) || !isCount(likeCount)) return null;
 
-  return { id, source, title, url, publishedAt: new Date(published).toISOString(), updatedAt: new Date(updated).toISOString(), replyCount };
+  return {
+    id, source, title, url, publishedAt: new Date(published).toISOString(), updatedAt: new Date(updated).toISOString(),
+    replyCount, viewCount, likeCount,
+  };
 }
 
 export function readDiscussionSummary(value: unknown): PublishedDiscussionSummary | null {

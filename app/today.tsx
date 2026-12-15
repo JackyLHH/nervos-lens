@@ -1,12 +1,13 @@
 import { Fragment, type ReactNode } from "react";
-import { getExternalUrl, sourceLabels, topicCountFormat, type BriefingEvent } from "../lib/briefing";
+import { getExternalUrl, sourceLabels, topicCountFormat, type BriefingEvent, type Topic } from "../lib/briefing";
 import { discussionSummaryCategories } from "../lib/discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { useLocalTimeFormatter } from "./local-time";
+import { TopicList } from "./topic-list";
 import "./today.css";
 
 type TodayOverviewProps = {
-  highlights: readonly BriefingEvent[];
+  featuredTopics: readonly Topic[];
   platforms: ReactNode;
   publishedSummary?: PublishedDiscussionSummary | null;
   onOpenEvent: (id: string) => void;
@@ -63,10 +64,15 @@ export function PublishedSummary({ summary }: { summary: PublishedDiscussionSumm
     <section className="today-brief today-published-summary" aria-labelledby="today-published-summary-title">
       <div className="today-brief-label">
         <h2 id="today-published-summary-title">Discussion summary</h2>
-        <time className="today-summary-date" dateTime={summary.windowStart.slice(0, 10)}>
-          {summaryDateFormat.format(Date.parse(summary.windowStart))}
-        </time>
         <dl className="today-summary-metadata">
+          <div>
+            <dt>Reporting window (UTC)</dt>
+            <dd>
+              <time className="today-summary-date" dateTime={summary.windowStart.slice(0, 10)}>
+                {summaryDateFormat.format(Date.parse(summary.windowStart))}
+              </time>
+            </dd>
+          </div>
           <div>
             <dt>Generated (UTC)</dt>
             <dd><time dateTime={summary.generatedAt}>{summaryTimeFormat.format(Date.parse(summary.generatedAt))}</time></dd>
@@ -150,7 +156,7 @@ export function DiscussionHighlights({ highlights, onOpenEvent, showEmpty = fals
   );
 }
 
-export function TodayOverview({ highlights, platforms, publishedSummary, onOpenEvent, onOpenFeed }: TodayOverviewProps) {
+export function TodayOverview({ featuredTopics, platforms, publishedSummary, onOpenEvent, onOpenFeed }: TodayOverviewProps) {
   return (
     <div className="today-overview">
       <header className="today-masthead">
@@ -163,7 +169,16 @@ export function TodayOverview({ highlights, platforms, publishedSummary, onOpenE
 
       {platforms}
       {publishedSummary && <PublishedSummary summary={publishedSummary} />}
-      <DiscussionHighlights highlights={highlights} onOpenEvent={onOpenEvent} />
+      {featuredTopics.length > 0 && (
+        <section className="today-events today-worth-reading" aria-labelledby="today-worth-reading-title">
+          <header className="today-events-heading">
+            <h2 id="today-worth-reading-title">Worth Reading Today</h2>
+          </header>
+          <div className="feed-panel">
+            <TopicList topics={featuredTopics} onOpenTopic={({ source, id }) => onOpenEvent(`${source}/${id}`)} label="Selected discussions" />
+          </div>
+        </section>
+      )}
     </div>
   );
 }
