@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLocalTimeFormatter } from "../local-time";
 
 type ImportRecord = {
   id: string;
@@ -19,10 +20,10 @@ const importsEndpoint = "/api/admin/telegram-imports";
 const uploadLimit = 4 * 1024 * 1024;
 const numberFormat = new Intl.NumberFormat("en-US");
 const fileSizeFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-const timeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Shanghai", year: "numeric", month: "short", day: "numeric",
+const timeOptions: Intl.DateTimeFormatOptions = {
+  year: "numeric", month: "short", day: "numeric",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
+};
 
 async function parseResponse<T>(response: Response, fallback: string): Promise<T> {
   const data: unknown = await response.json().catch(() => null);
@@ -105,7 +106,7 @@ export function AdminSignOut() {
   );
 }
 
-function Time({ value }: { value: string }) {
+function Time({ value, timeFormat }: { value: string; timeFormat: Intl.DateTimeFormat }) {
   const instant = Date.parse(value);
   return Number.isFinite(instant) ? <time dateTime={value}>{timeFormat.format(instant)}</time> : <>Unavailable</>;
 }
@@ -125,6 +126,7 @@ export function TelegramImport() {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [reloadHistory, setReloadHistory] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const timeFormat = useLocalTimeFormatter(timeOptions);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -238,7 +240,6 @@ export function TelegramImport() {
       <section className="admin-card admin-imports" aria-labelledby="admin-imports-title">
         <div className="admin-section-heading">
           <h2 id="admin-imports-title">Recent imports</h2>
-          <span>Beijing time</span>
         </div>
         {historyError && (
           <div className="admin-history-error">
@@ -261,15 +262,15 @@ export function TelegramImport() {
                 <dl className="admin-import-details">
                   <div>
                     <dt>First message</dt>
-                    <dd>{item.firstMessageAt ? <Time value={item.firstMessageAt} /> : "Unavailable"}</dd>
+                    <dd>{item.firstMessageAt ? <Time value={item.firstMessageAt} timeFormat={timeFormat} /> : "Unavailable"}</dd>
                   </div>
                   <div>
                     <dt>Last message</dt>
-                    <dd>{item.lastMessageAt ? <Time value={item.lastMessageAt} /> : "Unavailable"}</dd>
+                    <dd>{item.lastMessageAt ? <Time value={item.lastMessageAt} timeFormat={timeFormat} /> : "Unavailable"}</dd>
                   </div>
                   <div>
                     <dt>Imported</dt>
-                    <dd><Time value={item.uploadedAt} /></dd>
+                    <dd><Time value={item.uploadedAt} timeFormat={timeFormat} /></dd>
                   </div>
                 </dl>
               </li>

@@ -3,7 +3,7 @@ import { discussionSummaryHighlightLimit, isDiscussionSummaryCategory } from "..
 
 const dayMs = 86_400_000;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "overview", "highlights"];
-const highlightFields = ["category", "title", "detail", "urls"];
+const highlightFields = ["category", "detail", "urls"];
 
 function requireValid(condition, message) {
   if (!condition) throw new Error(message);
@@ -51,10 +51,9 @@ function validateSummary(summary, evidence) {
     `Expected up to ${discussionSummaryHighlightLimit} highlights.`);
   const cited = new Set();
   for (const highlight of summary.highlights) {
-    requireValid(hasFields(highlight, highlightFields) && summaryText(highlight.title, 150)
-      && summaryText(highlight.detail, 500) && Array.isArray(highlight.urls)
+    requireValid(hasFields(highlight, highlightFields) && summaryText(highlight.detail, 500) && Array.isArray(highlight.urls)
       && highlight.urls.length >= 1 && highlight.urls.length <= 4,
-      "Each highlight needs a category, title, detail, and one to four original links.");
+      "Each highlight needs a category, detail, and one to four original links.");
     requireValid(isDiscussionSummaryCategory(highlight.category), "Expected an allowed discussion summary category.");
     highlight.urls.forEach((value) => cited.add(originalUrl(value)));
   }

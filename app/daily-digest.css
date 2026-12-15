@@ -17,7 +17,6 @@
 .digest-header p { margin-top: 0.55rem; color: var(--subtle); }
 .digest-date-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.45rem 0.65rem; min-width: 0; }
 .digest-date-controls label { flex-basis: 100%; font-size: 0.86rem; font-weight: 650; }
-.digest-date-controls label span { margin-left: 0.5rem; color: var(--subtle); font-weight: 500; }
 .digest-date-controls select, .digest-page button {
   min-height: 2.75rem;
   max-width: 100%;

@@ -5,7 +5,7 @@ import { discussionDayMs } from "./discussion-window";
 const summarySources = ["x", "nervos-talk"] as const;
 const sourceHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "talk.nervos.org"]);
 
-type SummaryHighlight = { category?: DiscussionSummaryCategory; title: string; detail: string; urls: string[] };
+type SummaryHighlight = { category?: DiscussionSummaryCategory; title?: string; detail: string; urls: string[] };
 
 export type PublishedDiscussionSummary = {
   windowStart: string;
@@ -31,9 +31,9 @@ function summaryTime(value: unknown): number {
 function summaryHighlight(value: unknown): SummaryHighlight | null {
   const row = record(value);
   if (!row) return null;
-  const title = typeof row.title === "string" ? row.title.trim() : "";
+  const title = typeof row.title === "string" ? row.title.trim() : undefined;
   const detail = typeof row.detail === "string" ? row.detail.trim() : "";
-  if (!title || !detail || !Array.isArray(row.urls) || row.urls.length === 0) return null;
+  if ((row.title !== undefined && !title) || !detail || !Array.isArray(row.urls) || row.urls.length === 0) return null;
 
   let category: DiscussionSummaryCategory | undefined;
   if (Object.hasOwn(row, "category")) {
@@ -49,7 +49,7 @@ function summaryHighlight(value: unknown): SummaryHighlight | null {
     if (port || !sourceHosts.has(hostname)) return null;
     urls.add(url);
   }
-  return { ...(category && { category }), title, detail, urls: [...urls] };
+  return { ...(category && { category }), ...(title && { title }), detail, urls: [...urls] };
 }
 
 export function readDiscussionSummary(value: unknown): PublishedDiscussionSummary | null {

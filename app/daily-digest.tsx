@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { beijingDay, getExternalUrl, sourceLabels, type Briefing, type SourceId, type Topic } from "../lib/briefing";
+import { getExternalUrl, sourceLabels, type Briefing, type SourceId, type Topic } from "../lib/briefing";
+import { localCalendarDay, useLocalTimeFormatter, useLocalTimeZone } from "./local-time";
 import "./daily-digest.css";
 
 type DailyDigestProps = {
@@ -15,18 +16,12 @@ const sources: SourceId[] = ["x", "nervos-talk", "reddit", "telegram"];
 const sourceUnits: Record<SourceId, string> = {
   x: "post", reddit: "discussion", "nervos-talk": "topic", telegram: "message",
 };
-const dateOptions: Intl.DateTimeFormatOptions = { timeZone: "Asia/Shanghai", dateStyle: "long" };
-const timeOptions: Intl.DateTimeFormatOptions = { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-const dateFormat = new Intl.DateTimeFormat("en-US", dateOptions);
-const timeFormat = new Intl.DateTimeFormat("en-US", timeOptions);
+const dateFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "long" });
+const timeOptions: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 const previewLimit = 5;
 
-function calendarDate(day: string) {
-  return new Date(`${day}T12:00:00+08:00`);
-}
-
 function dateLabel(day: string) {
-  return dateFormat.format(calendarDate(day));
+  return dateFormat.format(Date.parse(`${day}T00:00:00Z`));
 }
 
 function sourceUnit(source: SourceId, count: number) {
@@ -35,19 +30,24 @@ function sourceUnit(source: SourceId, count: number) {
 }
 
 function isCalendarDay(day: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) && beijingDay(calendarDate(day).valueOf()) === day;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const time = Date.parse(`${day}T00:00:00Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === day;
 }
 
-function recordsByDay(items: readonly Topic[], cutoff: number) {
+function recordsByDay(items: readonly Topic[], cutoff: number, timeZone: string) {
   const grouped = new Map<string, Topic[]>();
   const seen = new Set<string>();
   for (const item of items) {
+    if (!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(item.publishedAt)
+      || !isCalendarDay(item.publishedAt.slice(0, 10))) continue;
     const publishedAt = Date.parse(item.publishedAt);
     if (!Number.isFinite(publishedAt) || publishedAt > cutoff) continue;
     const key = `${item.source}/${item.id}`;
     if (seen.has(key)) continue;
+    const day = localCalendarDay(publishedAt, timeZone);
+    if (!day) continue;
     seen.add(key);
-    const day = beijingDay(publishedAt);
     const records = grouped.get(day) ?? [];
     records.push(item);
     grouped.set(day, records);
@@ -55,7 +55,7 @@ function recordsByDay(items: readonly Topic[], cutoff: number) {
   return grouped;
 }
 
-function TopicList({ topics }: { topics: readonly Topic[] }) {
+function TopicList({ topics, timeFormat }: { topics: readonly Topic[]; timeFormat: Intl.DateTimeFormat }) {
   return (
     <ul className="digest-topic-list">
       {topics.map((topic) => {
@@ -72,10 +72,12 @@ function TopicList({ topics }: { topics: readonly Topic[] }) {
 }
 
 export function DailyDigest({ items, editorial, now, day, onSelectDay, onBrowse }: DailyDigestProps) {
-  const today = now === null ? "" : beijingDay(now);
+  const timeZone = useLocalTimeZone();
+  const timeFormat = useLocalTimeFormatter(timeOptions);
+  const today = now === null ? "" : localCalendarDay(now, timeZone);
   const editorialDay = editorial?.kind === "editorial" && isCalendarDay(editorial.day) && (!today || editorial.day <= today)
     ? editorial.day : null;
-  const archive = useMemo(() => recordsByDay(items, now ?? Infinity), [items, now]);
+  const archive = useMemo(() => recordsByDay(items, now ?? Infinity, timeZone), [items, now, timeZone]);
   const availableDays = Array.from(new Set([...archive.keys(), ...(editorialDay ? [editorialDay] : [])])).sort().reverse();
   const latest = availableDays[0] ?? null;
   const selectedDay = day && isCalendarDay(day) ? day : latest;
@@ -95,7 +97,7 @@ export function DailyDigest({ items, editorial, now, day, onSelectDay, onBrowse 
           <p>Browse daily ecosystem discussions and available editorial briefings.</p>
         </div>
         <div className="digest-date-controls">
-          <label htmlFor="digest-date">Select a date <span>Beijing time</span></label>
+          <label htmlFor="digest-date">Select a date</label>
           <select id="digest-date" value={selectedDay ?? ""} disabled={availableDays.length === 0} onChange={(event) => onSelectDay(event.target.value)}>
             {selectedDay === null && <option value="">No dates available</option>}
             {isUnavailable && <option value={selectedDay}>{dateLabel(selectedDay)} · No archive</option>}
@@ -139,7 +141,7 @@ export function DailyDigest({ items, editorial, now, day, onSelectDay, onBrowse 
           <h2 id="digest-coverage-title">Discussion coverage</h2>
           {selectedDay && <time dateTime={selectedDay}>{dateLabel(selectedDay)}</time>}
         </div>
-        <p className="digest-note">Posts are grouped by their original publication dates in Beijing time. Counts reflect the records this site has collected.</p>
+        <p className="digest-note">Posts are grouped by publication date in your local time. Counts reflect the records this site has collected.</p>
         <dl className="digest-source-counts">
           {groups.map(({ source, topics }) => (
             <div key={source}>
@@ -161,11 +163,11 @@ export function DailyDigest({ items, editorial, now, day, onSelectDay, onBrowse 
             {groups.filter(({ topics }) => topics.length > 0).map(({ source, topics }) => (
               <section key={source} className="digest-discussion-group" aria-labelledby={`digest-source-${source}`}>
                 <h3 id={`digest-source-${source}`}>{sourceLabels[source]}</h3>
-                <TopicList topics={topics.slice(0, previewLimit)} />
+                <TopicList topics={topics.slice(0, previewLimit)} timeFormat={timeFormat} />
                 {topics.length > previewLimit && (
                   <details className="digest-more-topics">
                     <summary>Show {topics.length - previewLimit} more</summary>
-                    <TopicList topics={topics.slice(previewLimit)} />
+                    <TopicList topics={topics.slice(previewLimit)} timeFormat={timeFormat} />
                   </details>
                 )}
               </section>

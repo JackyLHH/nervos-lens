@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { beijingDay, deriveDiscussionOverview, findDiscussionOverviewEvent, getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
+import { deriveDiscussionOverview, findDiscussionOverviewEvent, getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
 import { ForumParticipantCount } from "./forum-participant-count";
+import { localCalendarDay, useLocalTimeFormatter } from "./local-time";
 import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
 import { XFeed } from "./x-feed";
@@ -64,23 +65,24 @@ const navigation = [
   ["coverage", "Coverage"],
 ] as const;
 
-const timeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Shanghai", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
+const timeOptions: Intl.DateTimeFormatOptions = {
+  month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+};
 const hourMs = 60 * 60 * 1000;
 
 function isSource(value: string | null): value is SourceId {
   return platforms.some((source) => source === value);
 }
 
-function Time({ value }: { value: string }) {
+function Time({ value, formatter }: { value: string; formatter: Intl.DateTimeFormat }) {
   const time = new Date(value);
   if (!Number.isFinite(time.valueOf())) return <span>Unknown time</span>;
-  return <time dateTime={value}>{timeFormat.format(time)}</time>;
+  return <time dateTime={value}>{formatter.format(time)}</time>;
 }
 
 export default function Dashboard({ publishedSummary }: { publishedSummary?: PublishedDiscussionSummary | null }) {
   const params = useSearchParams();
+  const timeFormat = useLocalTimeFormatter(timeOptions);
   const [forumResults, setForumResults] = useState<Partial<Record<ForumScope, ForumResult>>>({});
   const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
   const [xFailed, setXFailed] = useState(false);
@@ -276,7 +278,7 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
               </span>
               {!isX && (!isTalk || !withStats) && <span className="source-detail">{sourceDetails[source]}</span>}
               {isTalk && !withStats && snapshot?.asOf && (
-                <span className="source-timestamp">Forum snapshot <Time value={snapshot.asOf} /></span>
+                <span className="source-timestamp">Forum snapshot <Time value={snapshot.asOf} formatter={timeFormat} /></span>
               )}
               {isTalk && withStats && (
                 <SourceStats counts={talkCounts}
@@ -292,7 +294,7 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
                   lastCollectedAt={xSnapshot?.lastCollectedAt ?? null} />
               )}
               {isX && !withStats && xSnapshot?.asOf && (
-                <span className="source-timestamp">Last published <Time value={xSnapshot.asOf} /></span>
+                <span className="source-timestamp">Last published <Time value={xSnapshot.asOf} formatter={timeFormat} /></span>
               )}
             </button>
           );
@@ -331,16 +333,11 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
 
         <main id="main" tabIndex={-1} className="main-content">
           {(view === "today" || (view === "event" && !event)) && (
-            <>
-              <TodayOverview briefing={briefing}
-                publishedSummary={publishedSummary}
-                isCurrentDay={now !== null && briefing.day === beijingDay(now)}
-                onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()} />
-              <section className="platform-directory" aria-labelledby="platform-heading">
-                <h2 id="platform-heading">Platform discussions</h2>
-                {renderPlatforms(true)}
-              </section>
-            </>
+            <TodayOverview briefing={briefing}
+              publishedSummary={publishedSummary}
+              platforms={renderPlatforms(true)}
+              isCurrentDay={now !== null && briefing.day === localCalendarDay(now, timeFormat.resolvedOptions().timeZone)}
+              onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()} />
           )}
 
           {view === "event" && event && <EventDetail event={event} onBack={() => go("today")} />}
@@ -349,7 +346,6 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
             <>
               <div className="page-heading">
                 <h1>Discussions</h1>
-                <span className="timezone">Beijing time</span>
               </div>
               {renderPlatforms(true)}
               {failed && isForumView && (
@@ -401,8 +397,8 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
                               : <span className="topic-title">{topic.title}</span>}
                           </div>
                           <div className="topic-times">
-                            <span>Posted <Time value={topic.publishedAt} /></span>
-                            {!isAllFeed && <span>Updated <Time value={topic.updatedAt} /></span>}
+                            <span>Posted <Time value={topic.publishedAt} formatter={timeFormat} /></span>
+                            {!isAllFeed && <span>Updated <Time value={topic.updatedAt} formatter={timeFormat} /></span>}
                           </div>
                           {isAllFeed || isTalkFeed ? (
                             <dl className="topic-metrics">
@@ -467,10 +463,10 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
                 <dl className="coverage-rules">
                   <div><dt>Original posts</dt>
                     <dd>Discussion titles retain their original language and link to the source.</dd></div>
-                  <div><dt>X collection times</dt>
-                    <dd>In Beijing time, the morning run covers 20:00 the previous day to 08:00, and the evening run covers 08:00 to 20:00.</dd></div>
+                  <div><dt>X collection schedule</dt>
+                    <dd>Posts are collected twice daily. Each run covers the previous 12 hours.</dd></div>
                   <div><dt>Briefings and alerts</dt>
-                    <dd>The preview shows recently collected discussions in Beijing time. Scheduled briefs, AI analysis, and alerts are in development.</dd></div>
+                    <dd>Daily discussion summaries appear on the homepage. Alert delivery is in development.</dd></div>
                 </dl>
               </section>
             </div>

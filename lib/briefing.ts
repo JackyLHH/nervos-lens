@@ -210,7 +210,7 @@ export function deriveBriefing(
       kind: "empty",
       summary: "No public discussions have been collected yet.",
       events: [],
-      scope: "Briefings use calendar days in Beijing time.",
+      scope: "Briefings are grouped by calendar day.",
     };
   }
 
