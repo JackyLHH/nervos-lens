@@ -10,7 +10,6 @@ type TodayOverviewProps = {
   featuredTopics: readonly Topic[];
   platforms: ReactNode;
   publishedSummary?: PublishedDiscussionSummary | null;
-  onOpenEvent: (id: string) => void;
   onOpenFeed: () => void;
 };
 
@@ -156,7 +155,7 @@ export function DiscussionHighlights({ highlights, onOpenEvent, showEmpty = fals
   );
 }
 
-export function TodayOverview({ featuredTopics, platforms, publishedSummary, onOpenEvent, onOpenFeed }: TodayOverviewProps) {
+export function TodayOverview({ featuredTopics, platforms, publishedSummary, onOpenFeed }: TodayOverviewProps) {
   return (
     <div className="today-overview">
       <header className="today-masthead">
@@ -175,7 +174,7 @@ export function TodayOverview({ featuredTopics, platforms, publishedSummary, onO
             <h2 id="today-worth-reading-title">Worth Reading Today</h2>
           </header>
           <div className="feed-panel">
-            <TopicList topics={featuredTopics} onOpenTopic={({ source, id }) => onOpenEvent(`${source}/${id}`)} label="Selected discussions" />
+            <TopicList topics={featuredTopics} variant="featured" label="Selected discussions" />
           </div>
         </section>
       )}
