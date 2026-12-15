@@ -1,0 +1,72 @@
+import { getExternalUrl } from "./briefing";
+import { discussionDayMs } from "./discussion-window";
+
+const summarySources = ["x", "nervos-talk"] as const;
+const sourceHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "talk.nervos.org"]);
+
+type SummaryHighlight = { title: string; detail: string; urls: string[] };
+
+export type PublishedDiscussionSummary = {
+  windowStart: string;
+  windowEnd: string;
+  generatedAt: string;
+  sources: typeof summarySources;
+  overview: string;
+  highlights: SummaryHighlight[];
+};
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown> : null;
+}
+
+function summaryTime(value: unknown): number {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return NaN;
+  const day = new Date(`${value.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(day.valueOf()) || day.toISOString().slice(0, 10) !== value.slice(0, 10)) return NaN;
+  return Date.parse(value);
+}
+
+function summaryHighlight(value: unknown): SummaryHighlight | null {
+  const row = record(value);
+  const title = typeof row?.title === "string" ? row.title.trim() : "";
+  const detail = typeof row?.detail === "string" ? row.detail.trim() : "";
+  if (!title || !detail || !Array.isArray(row?.urls) || row.urls.length === 0) return null;
+
+  const urls = new Set<string>();
+  for (const value of row.urls) {
+    const url = typeof value === "string" ? getExternalUrl(value) : null;
+    if (!url) return null;
+    const { hostname, port } = new URL(url);
+    if (port || !sourceHosts.has(hostname)) return null;
+    urls.add(url);
+  }
+  return { title, detail, urls: [...urls] };
+}
+
+export function readDiscussionSummary(value: unknown): PublishedDiscussionSummary | null {
+  const summary = record(value);
+  const sources = summary?.sources;
+  if (!summary || !Array.isArray(sources) || sources.length !== summarySources.length
+    || !summarySources.every((source) => sources.includes(source))) return null;
+
+  const overview = typeof summary.overview === "string" ? summary.overview.trim() : "";
+  if (!overview || !Array.isArray(summary.highlights) || summary.highlights.length > 5) return null;
+
+  const start = summaryTime(summary.windowStart);
+  const end = summaryTime(summary.windowEnd);
+  const generated = summaryTime(summary.generatedAt);
+  if (start % discussionDayMs !== 0 || end - start !== discussionDayMs || !Number.isFinite(generated) || generated < end) return null;
+
+  const highlights = summary.highlights.map(summaryHighlight);
+  if (highlights.some((highlight) => highlight === null)) return null;
+
+  return {
+    windowStart: new Date(start).toISOString(),
+    windowEnd: new Date(end).toISOString(),
+    generatedAt: new Date(generated).toISOString(),
+    sources: summarySources,
+    overview,
+    highlights: highlights.filter((highlight) => highlight !== null),
+  };
+}

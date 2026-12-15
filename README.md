@@ -21,6 +21,12 @@ The Grok collection windows use Beijing time and exclude the ending timestamp. T
 
 All sources shows available posts from X, Nervos Talk, and Reddit by original publication time and defaults to the past 24 hours. Vercel Schedules collects the Nervos Talk combined snapshot once per hour. Each collection reads the current views, likes, and replies for topics created within the past 30 days. The source card shows rolling creation counts and the nominal time of the next scheduled run in Beijing time.
 
+### Homepage discussion summary
+
+The desktop Codex task starts at 08:30 Beijing time. It prepares inputs for the window ending at 08:00 Beijing time, checks the X morning and previous evening receipts and the Nervos Talk collection, and writes an English summary with original links. Keep the preparation files local and submit only `data/discussion-summary.json` on a `codex/discussion-summary-YYYY-MM-DD` branch. The discussion summary check verifies that the PR changes only that file. Once the validation and Vercel preview checks pass, merge the PR into `main` to deploy.
+
+The homepage shows the summary's coverage window and generation time. If a source is delayed, keep the last published summary until the new inputs are ready. The summary uses X and Nervos Talk.
+
 In production, configure the connected private Vercel Blob store and the dedicated `NERVOS_X_EXPORT_SECRET` for the snapshot receiver. The sender uses the same dedicated key and transmits only posts selected for public display.
 
 ### Telegram imports

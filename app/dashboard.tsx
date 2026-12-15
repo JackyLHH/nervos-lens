@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { beijingDay, deriveDiscussionOverview, findDiscussionOverviewEvent, getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
+import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
@@ -78,7 +79,7 @@ function Time({ value }: { value: string }) {
   return <time dateTime={value}>{timeFormat.format(time)}</time>;
 }
 
-export default function Dashboard() {
+export default function Dashboard({ publishedSummary }: { publishedSummary?: PublishedDiscussionSummary | null }) {
   const params = useSearchParams();
   const [forumResults, setForumResults] = useState<Partial<Record<ForumScope, ForumResult>>>({});
   const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
@@ -332,6 +333,7 @@ export default function Dashboard() {
           {(view === "today" || (view === "event" && !event)) && (
             <>
               <TodayOverview briefing={briefing} loading={loading || xLoading}
+                publishedSummary={publishedSummary}
                 discussionCounts={discussionCounts.bySource.length > 0 ? discussionCounts : undefined}
                 limitedCoverage={failed || xFailed || combinedForum?.collection?.complete === false || xSnapshot?.hasMore === true}
                 isCurrentDay={now !== null && briefing.day === beijingDay(now)} latestEditorialDay={null}
