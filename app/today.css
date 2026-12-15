@@ -64,17 +64,16 @@
 .today-summary-window { display: flex; flex-wrap: wrap; gap: 0.1rem 0.3rem; }
 .today-summary-items {
   margin: 0.85rem 0 0;
-  padding: 0;
-  list-style: none;
+  padding-inline-start: 1.2rem;
+  list-style: disc;
 }
-.today-summary-items li { padding: 0.72rem 0 0.2rem; border-top: 1px solid var(--today-rule); }
-.today-summary-items li + li { margin-top: 0.37rem; }
+.today-summary-items li + li { margin-top: 0.45rem; }
+.today-summary-items li::marker { color: var(--today-accent); }
 .today-summary-items p { color: var(--today-muted); font-size: 0.94rem; overflow-wrap: anywhere; }
 .today-summary-source { color: var(--today-accent); font-weight: inherit; text-underline-offset: 0.18em; }
 .today-summary-source:hover { color: var(--accent-dark, #39256c); }
 .today-summary-groups { margin-top: 1rem; }
-.today-summary-group { padding-top: 0.76rem; border-top: 1px solid var(--today-rule); }
-.today-summary-group + .today-summary-group { margin-top: 0.82rem; }
+.today-summary-group + .today-summary-group { margin-top: 1rem; }
 .today-summary-group > h3 {
   margin: 0;
   color: var(--accent-dark, #3d2a77);
@@ -82,7 +81,6 @@
   overflow-wrap: anywhere;
 }
 .today-summary-group .today-summary-items { margin-top: 0.32rem; }
-.today-summary-group .today-summary-items li:first-child { padding-top: 0.25rem; border-top: 0; }
 
 .today-events-heading {
   display: flex;
