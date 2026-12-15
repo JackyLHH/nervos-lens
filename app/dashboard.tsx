@@ -9,7 +9,7 @@ import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
-import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
+import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
 import { useLocalTimeFormatter } from "./local-time";
 import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { TodayOverview } from "./today";
@@ -226,7 +226,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     ? eventHighlights.find((entry) => entry.id === eventId) ?? (isArchivedEvent ? null : findDiscussionOverviewEvent(overviewTopics, now, eventId))
     : null;
   const normalizedQuery = query.trim().toLowerCase();
-  const feedAgeRange = feedAgeSelection?.source === sourceId ? feedAgeSelection.range : past24HoursFeedAgeRange;
+  const feedAgeRange = feedAgeSelection?.source === sourceId ? feedAgeSelection.range : defaultFeedAgeRange;
   const rangeDays = feedAgeRange.days;
   const topics = useMemo(() => {
     const matching = [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])].filter((topic) => {
