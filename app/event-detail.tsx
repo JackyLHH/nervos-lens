@@ -48,7 +48,11 @@ function EvidenceList({ items, empty }: { items: BriefingEvent["confirmed"]; emp
   );
 }
 
-export function EventDetail({ event, onBack }: { event: BriefingEvent; onBack: () => void }) {
+export function EventDetail({ event, onBack, backLabel = "Back to Nervos Today" }: {
+  event: BriefingEvent;
+  onBack: () => void;
+  backLabel?: string;
+}) {
   const timeFormat = useLocalTimeFormatter(timeOptions);
   const isActivity = event.kind === "activity";
   const platforms = [...new Set(event.sources.map((source) => source.platform))];
@@ -58,7 +62,7 @@ export function EventDetail({ event, onBack }: { event: BriefingEvent; onBack: (
 
   return (
     <article className="event-detail">
-      <button className="event-back" type="button" onClick={onBack}>Back to Nervos Today</button>
+      <button className="event-back" type="button" onClick={onBack}>{backLabel}</button>
       <header className="event-heading">
         <div className="event-kicker">
           <span>{event.category}</span>

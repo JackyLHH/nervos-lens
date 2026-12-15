@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { findDiscussionOverviewEvent, getExternalUrl, publishedDiscussionEvents, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
-import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
-import { isInDiscussionWindow } from "../lib/discussion-window";
+import { discussionSummaryArchiveDays, type PublishedDiscussionSummary } from "../lib/discussion-summary";
+import { discussionDayMs, isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { FeedAgeFilter, past24HoursFeedAgeRange, type FeedAgeRange } from "./feed-age-filter";
@@ -29,7 +29,6 @@ type Snapshot = {
   asOf: string | null;
   sources: { id: SourceId; status: "active" | "degraded" }[];
   items: Topic[];
-  archive?: Topic[];
   collection?: { lastCollectedAt: string; complete: boolean };
 };
 type ForumScope = "combined" | "latest";
@@ -80,7 +79,7 @@ function Time({ value, formatter }: { value: string; formatter: Intl.DateTimeFor
   return <time dateTime={value}>{formatter.format(time)}</time>;
 }
 
-export default function Dashboard({ publishedSummary }: { publishedSummary?: PublishedDiscussionSummary | null }) {
+export default function Dashboard({ publishedIssues }: { publishedIssues: readonly PublishedDiscussionSummary[] }) {
   const params = useSearchParams();
   const timeFormat = useLocalTimeFormatter(timeOptions);
   const [forumResults, setForumResults] = useState<Partial<Record<ForumScope, ForumResult>>>({});
@@ -92,6 +91,10 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
   const [now, setNow] = useState<number | null>(null);
   const requestedView = params.get("view");
   const view: View = requestedView === "event" ? "event" : navigation.find(([id]) => id === requestedView)?.[0] ?? "today";
+  const requestedDay = params.get("day");
+  const isDigest = view === "digest";
+  const isArchivedEvent = view === "event" && requestedDay !== null;
+  const needsLiveSources = !isDigest && !isArchivedEvent;
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
   const isOverview = view === "today" || view === "event";
@@ -111,6 +114,7 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
   const xConnected = xSnapshot?.status === "active";
 
   useEffect(() => {
+    if (!needsLiveSources) return;
     const controller = new AbortController();
     async function refresh(scope: ForumScope) {
       try {
@@ -137,9 +141,10 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
     }
     void refresh(forumScope);
     return () => controller.abort();
-  }, [forumScope, reload]);
+  }, [forumScope, needsLiveSources, reload]);
 
   useEffect(() => {
+    if (!needsLiveSources) return;
     const controller = new AbortController();
     let inFlight = false;
 
@@ -178,13 +183,24 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
       document.removeEventListener("visibilitychange", refreshVisibleFeed);
       window.removeEventListener("focus", refreshVisibleFeed);
     };
-  }, [showSourceStats, reload]);
+  }, [needsLiveSources, showSourceStats, reload]);
 
   useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(interval);
+    const updateClock = () => setNow(Date.now());
+    const initial = window.setTimeout(updateClock, 0);
+    const interval = window.setInterval(updateClock, 60_000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+    };
   }, []);
 
+  const issues = useMemo(() => {
+    if (now === null) return publishedIssues;
+    const oldest = (Math.floor(now / discussionDayMs) - discussionSummaryArchiveDays + 1) * discussionDayMs;
+    return publishedIssues.filter(({ windowEnd }) => Date.parse(windowEnd) >= oldest);
+  }, [now, publishedIssues]);
+  const publishedSummary = issues[0] ?? null;
   const overviewTopics = useMemo(
     () => [...(combinedForum?.items ?? []), ...(xSnapshot?.items ?? [])],
     [combinedForum, xSnapshot],
@@ -194,8 +210,12 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
     [publishedSummary],
   );
   const eventId = params.get("id");
+  const eventIssue = isArchivedEvent
+    ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === requestedDay)
+    : undefined;
+  const eventHighlights = eventIssue ? publishedDiscussionEvents(eventIssue.featuredDiscussions, eventIssue.windowEnd) : isArchivedEvent ? [] : highlights;
   const event = view === "event" && eventId
-    ? highlights.find((entry) => entry.id === eventId) ?? findDiscussionOverviewEvent(overviewTopics, now, eventId)
+    ? eventHighlights.find((entry) => entry.id === eventId) ?? (isArchivedEvent ? null : findDiscussionOverviewEvent(overviewTopics, now, eventId))
     : null;
   const normalizedQuery = query.trim().toLowerCase();
   const feedAgeRange = feedAgeSelection?.source === sourceId ? feedAgeSelection.range : past24HoursFeedAgeRange;
@@ -317,7 +337,7 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
           <div className="section-navigation">
             {navigation.map(([id, label]) => (
               <button key={id} type="button" className="section-button"
-                aria-pressed={view === id || (view === "event" && id === "today")}
+                aria-pressed={view === id || (view === "event" && id === (isArchivedEvent ? "digest" : "today"))}
                 onClick={() => id === "feed" ? openFeed() : go(id)}>
                 {label}
               </button>
@@ -326,14 +346,17 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
         </nav>
 
         <main id="main" tabIndex={-1} className="main-content">
-          {(view === "today" || (view === "event" && !event)) && (
+          {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
             <TodayOverview highlights={highlights}
               publishedSummary={publishedSummary}
               platforms={renderPlatforms(true)}
               onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()} />
           )}
 
-          {view === "event" && event && <EventDetail event={event} onBack={() => go("today")} />}
+          {view === "event" && event && (
+            <EventDetail event={event} backLabel={eventIssue ? "Back to Daily Briefing" : undefined}
+              onBack={() => eventIssue ? go("digest", { day: eventIssue.windowEnd.slice(0, 10) }) : go("today")} />
+          )}
 
           {view === "feed" && (
             <>
@@ -436,9 +459,9 @@ export default function Dashboard({ publishedSummary }: { publishedSummary?: Pub
             </>
           )}
 
-          {view === "digest" && (
-            <DailyDigest items={snapshot?.archive ?? snapshot?.items ?? []} editorial={null}
-              now={now} day={params.get("day")} onSelectDay={(day) => go("digest", { day })} onBrowse={openFeed} />
+          {(isDigest || (isArchivedEvent && !event)) && (
+            <DailyDigest issues={issues} day={requestedDay} onSelectDay={(day) => go("digest", { day })}
+              onOpenEvent={(id, day) => go("event", { id, day })} />
           )}
 
           {view === "coverage" && (

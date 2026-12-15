@@ -1,7 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { discussionSummaryHighlightLimit, isDiscussionSummaryCategory } from "../lib/discussion-summary-categories.ts";
+import { isDeepStrictEqual } from "node:util";
+import {
+  discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory,
+} from "../lib/discussion-summary-categories.ts";
 
 const dayMs = 86_400_000;
+const retentionMs = discussionSummaryArchiveDays * dayMs;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "overview", "highlights", "featuredDiscussions"];
 const highlightFields = ["category", "detail", "urls"];
 const featuredFields = ["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount"];
@@ -122,11 +126,99 @@ function validateSummary(summary, evidence) {
   };
 }
 
+function validateArchive(archive, evidence) {
+  requireValid(hasFields(archive, ["issues"]) && Array.isArray(archive.issues)
+    && archive.issues.length <= discussionSummaryArchiveDays,
+    `Expected a discussion summary archive with up to ${discussionSummaryArchiveDays} daily issues.`);
+  let previous = Infinity;
+  let cutoff = -Infinity;
+  let newest;
+  for (const [index, issue] of archive.issues.entries()) {
+    const issueResult = validateSummary(issue, index === 0 ? evidence : undefined);
+    const end = summaryTime(issueResult.windowEnd);
+    if (index === 0) {
+      newest = issueResult;
+      cutoff = end - retentionMs;
+    }
+    requireValid(end < previous, "Archive issues must be ordered newest first with one issue per UTC date.");
+    requireValid(end > cutoff, "An archive issue exceeds the retention window.");
+    previous = end;
+  }
+  requireValid(newest || evidence === undefined, "An archive needs a newest issue to match verified input.");
+  return { ...(newest ?? { windowEnd: null, highlights: 0, featuredDiscussions: 0 }), issues: archive.issues.length };
+}
+
+function archiveWithIssue(base, issue, evidence) {
+  validateArchive(base);
+  const { windowEnd } = validateSummary(issue, evidence);
+  const end = summaryTime(windowEnd);
+  const latest = base.issues[0];
+  requireValid(end > utcToday() - retentionMs, "A new or corrected issue must be within the current retention window.");
+  requireValid(!latest || end >= summaryTime(latest.windowEnd), "A new or corrected issue must be for the newest UTC date.");
+  const retained = retainedIssues(base.issues, end).filter((row) => row.windowEnd !== windowEnd);
+  return { issues: [issue, ...retained] };
+}
+
+function retainedIssues(issues, referenceDay) {
+  return issues.filter((issue) => summaryTime(issue.windowEnd) > referenceDay - retentionMs);
+}
+
+function utcToday() {
+  return Math.floor(Date.now() / dayMs) * dayMs;
+}
+
+function pruneArchive(archive) {
+  validateArchive(archive);
+  return { issues: retainedIssues(archive.issues, utcToday()) };
+}
+
+async function readJson(path) {
+  return JSON.parse(await readFile(path, "utf8"));
+}
+
+async function main(args) {
+  if (args[0] === "--help") {
+    console.log("Usage: node scripts/validate-discussion-summary.mjs [<archive> [<evidence>]]\n"
+      + "       node scripts/validate-discussion-summary.mjs --append <archive> <new-issue> <evidence>\n"
+      + "       node scripts/validate-discussion-summary.mjs --prune <archive>\n"
+      + "       node scripts/validate-discussion-summary.mjs --compare-base <base-archive> <candidate-archive> [<evidence>]\n"
+      + "Append and prune print the validated archive. Save it to a new file, then replace the archive after a successful run.");
+    return;
+  }
+  if (args[0] === "--append") {
+    requireValid(args.length === 4, "Append requires the current archive, a new issue, and its verified input.");
+    const [base, issue, evidence] = await Promise.all(args.slice(1).map(readJson));
+    const archive = archiveWithIssue(base, issue, evidence);
+    console.log(JSON.stringify(archive, null, 2));
+    return;
+  }
+  if (args[0] === "--prune") {
+    requireValid(args.length === 2, "Prune requires the current archive.");
+    console.log(JSON.stringify(pruneArchive(await readJson(args[1])), null, 2));
+    return;
+  }
+  if (args[0] === "--compare-base") {
+    requireValid(args.length === 3 || args.length === 4, "Comparison requires the base and candidate archives and optional verified input.");
+    const [base, candidate, evidence] = await Promise.all(args.slice(1).map(readJson));
+    const result = validateArchive(candidate, evidence);
+    const pruned = pruneArchive(base);
+    requireValid(!isDeepStrictEqual(candidate, base), "The candidate archive must add, revise, or expire an issue.");
+    if (!isDeepStrictEqual(candidate, pruned)) {
+      requireValid(candidate.issues.length > 0, "An empty candidate archive requires every issue to have expired.");
+      const expected = archiveWithIssue(base, candidate.issues[0]);
+      requireValid(isDeepStrictEqual(candidate, expected), "A publish may revise only the newest issue and remove expired issues.");
+    }
+    console.log(JSON.stringify(result));
+    return;
+  }
+  requireValid(args.length <= 2 && !args[0]?.startsWith("--"), "Expected an archive path and optional verified input.");
+  const [archivePath = "data/discussion-summary.json", evidencePath] = args;
+  const [archive, evidence] = await Promise.all([readJson(archivePath), evidencePath ? readJson(evidencePath) : undefined]);
+  console.log(JSON.stringify(validateArchive(archive, evidence)));
+}
+
 try {
-  const [summaryPath = "data/discussion-summary.json", evidencePath] = process.argv.slice(2);
-  const summary = JSON.parse(await readFile(summaryPath, "utf8"));
-  const evidence = evidencePath ? JSON.parse(await readFile(evidencePath, "utf8")) : undefined;
-  console.log(JSON.stringify(validateSummary(summary, evidence)));
+  await main(process.argv.slice(2));
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Unable to validate the discussion summary.");
   process.exitCode = 1;

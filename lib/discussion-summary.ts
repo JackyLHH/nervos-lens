@@ -1,6 +1,10 @@
 import { getExternalUrl, type Topic } from "./briefing";
-import { discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory } from "./discussion-summary-categories";
+import {
+  discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory,
+} from "./discussion-summary-categories";
 import { discussionDayMs } from "./discussion-window";
+
+export { discussionSummaryArchiveDays };
 
 const summarySources = ["x", "nervos-talk"] as const;
 const sourceHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "talk.nervos.org"]);
@@ -60,15 +64,18 @@ function summaryHighlight(value: unknown): SummaryHighlight | null {
 
 function featuredDiscussion(value: unknown, start: number, end: number): Topic | null {
   const row = record(value);
-  if (!row || (row.source !== "x" && row.source !== "nervos-talk") || typeof row.url !== "string") return null;
+  if (!row || (row.source !== "x" && row.source !== "nervos-talk") || typeof row.url !== "string"
+    || typeof row.title !== "string" || row.title.length > (row.source === "x" ? 500 : 350)) return null;
 
   const { source, url, replyCount } = row;
   const match = featuredUrls[source].exec(url);
-  const id = match && `${source}:${match[1]}`;
-  const title = typeof row.title === "string" ? row.title.trim() : "";
+  if (!match || url !== url.trim() || (source === "nervos-talk" && !Number.isSafeInteger(Number(match[1])))) return null;
+
+  const id = `${source}:${match[1]}`;
+  const title = row.title.trim();
   const published = summaryTime(row.publishedAt);
   const updated = summaryTime(row.updatedAt);
-  if (!id || url !== url.trim() || id !== row.id || !title || title.length > (source === "x" ? 500 : 350)
+  if (id !== row.id || !title
     || !Number.isFinite(published) || !Number.isFinite(updated) || published > updated || updated < start || updated >= end
     || (replyCount !== null && (typeof replyCount !== "number" || !Number.isSafeInteger(replyCount) || replyCount < 0))) return null;
 
@@ -120,4 +127,23 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
     highlights,
     featuredDiscussions,
   };
+}
+
+export function readDiscussionSummaryArchive(value: unknown): PublishedDiscussionSummary[] {
+  const archive = record(value);
+  if (!archive) return [];
+  const candidates = Object.hasOwn(archive, "issues") ? archive.issues : [archive];
+  if (!Array.isArray(candidates)) return [];
+
+  const byDay = new Map<string, PublishedDiscussionSummary>();
+  for (const candidate of candidates) {
+    const issue = readDiscussionSummary(candidate);
+    if (!issue) continue;
+    const day = issue.windowEnd.slice(0, 10);
+    if (!byDay.has(day)) byDay.set(day, issue);
+  }
+
+  return [...byDay.values()]
+    .sort((first, second) => second.windowEnd.localeCompare(first.windowEnd))
+    .slice(0, discussionSummaryArchiveDays);
 }

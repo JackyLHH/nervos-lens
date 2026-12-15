@@ -50,7 +50,7 @@ function SummaryItems({ highlights, grouped = false }: { highlights: PublishedDi
   );
 }
 
-function PublishedSummary({ summary }: { summary: PublishedDiscussionSummary }) {
+export function PublishedSummary({ summary }: { summary: PublishedDiscussionSummary }) {
   const groups = discussionSummaryCategories.map((category) => ({
     category,
     highlights: summary.highlights.filter((item) => item.category === category),
@@ -130,9 +130,29 @@ function DiscussionCard({ event, onOpen, timeFormat }: { event: BriefingEvent; o
   );
 }
 
-export function TodayOverview({ highlights, platforms, publishedSummary, onOpenEvent, onOpenFeed }: TodayOverviewProps) {
+export function DiscussionHighlights({ highlights, onOpenEvent, showEmpty = false }: {
+  highlights: readonly BriefingEvent[];
+  onOpenEvent: (id: string) => void;
+  showEmpty?: boolean;
+}) {
   const timeFormat = useLocalTimeFormatter(updateOptions);
+  if (!highlights.length && !showEmpty) return null;
 
+  return (
+    <section className="today-events" aria-labelledby="today-events-title">
+      <header className="today-events-heading">
+        <h2 id="today-events-title">Discussion highlights</h2>
+      </header>
+      {highlights.length > 0 ? (
+        <div className="today-event-grid" data-count={highlights.length}>
+          {highlights.map((event) => <DiscussionCard key={event.id} event={event} onOpen={onOpenEvent} timeFormat={timeFormat} />)}
+        </div>
+      ) : <p className="today-events-empty">No discussions were selected for this issue.</p>}
+    </section>
+  );
+}
+
+export function TodayOverview({ highlights, platforms, publishedSummary, onOpenEvent, onOpenFeed }: TodayOverviewProps) {
   return (
     <div className="today-overview">
       <header className="today-masthead">
@@ -145,16 +165,7 @@ export function TodayOverview({ highlights, platforms, publishedSummary, onOpenE
 
       {platforms}
       {publishedSummary && <PublishedSummary summary={publishedSummary} />}
-      {highlights.length > 0 && (
-        <section className="today-events" aria-labelledby="today-events-title">
-          <header className="today-events-heading">
-            <h2 id="today-events-title">Discussion highlights</h2>
-          </header>
-          <div className="today-event-grid" data-count={highlights.length}>
-            {highlights.map((event) => <DiscussionCard key={event.id} event={event} onOpen={onOpenEvent} timeFormat={timeFormat} />)}
-          </div>
-        </section>
-      )}
+      <DiscussionHighlights highlights={highlights} onOpenEvent={onOpenEvent} />
     </div>
   );
 }
