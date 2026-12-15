@@ -54,5 +54,6 @@
 .digest-archive .digest-unavailable { margin-top: 1.15rem; }
 
 @media (max-width: 35rem) {
-  .digest-header { align-items: start; flex-direction: column; }
+  .digest-header { align-items: start; flex-flow: column nowrap; }
+  .digest-back { flex-basis: auto; }
 }
