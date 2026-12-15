@@ -65,12 +65,78 @@
 .today-brief-scope { margin-top: 0.52rem; color: var(--today-muted); font-size: 0.875rem; overflow-wrap: anywhere; }
 .today-brief-archive { margin-top: 0.8rem; color: var(--today-accent); font-size: 0.875rem; text-align: left; text-decoration: underline; text-underline-offset: 0.18em; }
 
+.today-discussion-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem 1rem;
+  margin: 0;
+}
+
+.today-discussion-totals > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.65rem clamp(0.6rem, 2vw, 0.98rem);
+  border: 1px solid #e4ddee;
+  border-radius: 0.4rem;
+  background: #fcfaff;
+}
+
+.today-discussion-totals dt {
+  color: var(--today-muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.today-discussion-totals dd {
+  margin: 0;
+  color: var(--accent-dark, #3d2a77);
+  font-size: clamp(1.25rem, 3.6vw, 1.72rem);
+  font-weight: 740;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.today-discussion-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.85rem;
+  margin-top: 0.72rem;
+  font-size: 0.85rem;
+}
+.today-discussion-breakdown h3 { margin: 0; color: var(--today-muted); font: inherit; }
+.today-discussion-breakdown dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.5rem;
+  margin: 0;
+}
+.today-discussion-breakdown dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.12rem 0.46rem;
+  border: 1px solid #e4ddee;
+  border-radius: 0.35rem;
+  background: #fcfaff;
+}
+.today-discussion-breakdown dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 680; }
+
 .today-events-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.75rem;
   padding-bottom: 0.65rem;
   border-bottom: 1px solid var(--today-rule);
 }
 
 .today-events-heading h2 { font-family: var(--today-serif); font-size: clamp(1.35rem, 2.3vw, 1.8rem); line-height: 1.3; }
+.today-events-heading > span { color: var(--today-muted); font-size: 0.875rem; }
 
 .today-feed-button {
   min-height: 2.75rem;
@@ -147,6 +213,7 @@
 }
 
 .today-event-title::after { position: absolute; content: ""; inset: 0; }
+.today-discussion .today-event-title::after { content: none; }
 
 .today-event-lead .today-event-title {
   font-family: var(--today-serif);
@@ -188,6 +255,20 @@
 
 .today-event:not(:has(.today-event-summary)) h3 { padding-bottom: 0.88rem; }
 
+.today-discussion .today-event-meta { align-items: center; padding-top: 0.45rem; }
+.today-discussion-details { display: flex; flex-wrap: wrap; gap: 0.18rem 0.75rem; }
+.today-original-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-height: 1.85rem;
+  color: var(--today-accent);
+  font-weight: 660;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.today-original-link:hover { color: var(--accent-dark, #39256c); }
+
 @media (max-width: 48rem) {
   .today-event-grid, .today-event-grid[data-kind="editorial"] { grid-template-columns: minmax(0, 1fr); }
   .today-event-grid:not([data-count="1"], [data-count="2"]) .today-event-lead { grid-row: auto; }
@@ -200,6 +281,7 @@
   .today-brief-label { display: flex; align-items: baseline; gap: 0.15rem 0.55rem; flex-wrap: wrap; }
   .today-brief-date { margin-top: 0; }
   .today-brief-summary { font-size: 1rem; line-height: 1.6; }
+  .today-discussion-totals { gap: 0.5rem; }
   .today-event-highlights { padding-top: 0.65rem; margin-bottom: 0.6rem; }
   .today-event { padding: 1rem; }
 }

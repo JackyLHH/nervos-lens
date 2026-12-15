@@ -1,3 +1,5 @@
+import { discussionDayMs, isInDiscussionWindow } from "./discussion-window";
+
 export type SourceId = "x" | "reddit" | "nervos-talk" | "telegram";
 
 export type Topic = {
@@ -31,6 +33,7 @@ export type BriefingEvent = {
   category: string;
   summary: string;
   updatedAt: string;
+  replyCount?: number | null;
   status: "confirmed" | "unverified";
   timeline: (Evidence & { at: string })[];
   confirmed: Evidence[];
@@ -134,22 +137,22 @@ function findActivity(items: readonly Topic[], cutoff: number): Activity[] {
   return Array.from(seen.values());
 }
 
-function toEvent(activity: Activity): BriefingEvent {
+function toEvent(activity: Omit<Activity, "day">, overview = false): BriefingEvent {
   const { topic, publishedAt, latestAt, isNew, replyCount } = activity;
   const url = getExternalUrl(topic.url);
   const evidenceLink = url ? { sourceUrl: url } : {};
   const updatedAt = new Date(latestAt).toISOString();
   const platform = sourceLabels[topic.source];
-  const publication = `This topic was published on ${platform}.`;
-  const update = `This topic had new activity on ${platform}.`;
+  const publication = overview ? `Posted on ${platform}.` : `This topic was published on ${platform}.`;
+  const update = overview ? `New activity on ${platform}.` : `This topic had new activity on ${platform}.`;
   const facts = [{ text: isNew ? publication : update, ...evidenceLink }];
   const timeline = [];
 
   if (publishedAt !== null) {
-    timeline.push({ at: new Date(publishedAt).toISOString(), text: "Topic published", ...evidenceLink });
+    timeline.push({ at: new Date(publishedAt).toISOString(), text: overview ? "Posted" : "Topic published", ...evidenceLink });
   }
   if (latestAt !== publishedAt) {
-    timeline.push({ at: updatedAt, text: "Most recent activity", ...evidenceLink });
+    timeline.push({ at: updatedAt, text: overview ? "Updated" : "Most recent activity", ...evidenceLink });
     if (isNew) facts.push({ text: update, ...evidenceLink });
   }
   if (replyCount !== null) {
@@ -163,9 +166,10 @@ function toEvent(activity: Activity): BriefingEvent {
     id: `${topic.source}/${topic.id}`,
     kind: "activity",
     title: topic.title,
-    category: isNew ? "New topic" : "Discussion update",
+    category: overview ? (isNew ? "New post" : "Updated thread") : (isNew ? "New topic" : "Discussion update"),
     summary: isNew ? publication : update,
     updatedAt,
+    ...(overview ? { replyCount } : {}),
     status: "confirmed",
     timeline,
     confirmed: facts,
@@ -217,7 +221,7 @@ export function deriveBriefing(
     const secondSubstantive = second.isNew || (second.replyCount ?? 0) > 0;
     return Number(secondSubstantive) - Number(firstSubstantive) || second.latestAt - first.latestAt;
   });
-  const events = ranked.slice(0, 4).map(toEvent);
+  const events = ranked.slice(0, 4).map((activity) => toEvent(activity));
 
   return {
     day,
@@ -226,4 +230,106 @@ export function deriveBriefing(
     events,
     scope: "Activity is grouped by Beijing calendar day. Open a discussion to see its timeline and original post.",
   };
+}
+
+type OverviewActivity = Omit<Activity, "day"> & { observedAt: number };
+const overviewSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
+
+function overviewTimestamp(value: string): number | null {
+  const match = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  if (!match) return null;
+  const day = new Date(`${match[1]}T00:00:00Z`);
+  if (!Number.isFinite(day.valueOf()) || day.toISOString().slice(0, 10) !== match[1]) return null;
+  return instant(value);
+}
+
+function overviewActivities(items: readonly Topic[], now: number): Map<string, OverviewActivity> {
+  const seen = new Map<string, OverviewActivity>();
+  for (const topic of items) {
+    if (!overviewSources.has(topic.source) || !topic.id.trim() || !topic.title.trim() || !getExternalUrl(topic.url)) continue;
+
+    const publishedAt = overviewTimestamp(topic.publishedAt);
+    if (publishedAt === null || publishedAt > now) continue;
+
+    const updatedAt = overviewTimestamp(topic.updatedAt);
+    const observedAt = updatedAt !== null && updatedAt > publishedAt && updatedAt <= now ? updatedAt : publishedAt;
+    // Updates on X or Reddit may be metric checks. Only forum activity can advance the timeline.
+    const latestAt = topic.source === "nervos-talk" ? observedAt : publishedAt;
+    const id = `${topic.source}/${topic.id}`;
+    const existing = seen.get(id);
+    if (existing && (existing.latestAt > latestAt || (existing.latestAt === latestAt && existing.observedAt >= observedAt))) continue;
+
+    seen.set(id, {
+      topic,
+      publishedAt,
+      latestAt,
+      observedAt,
+      isNew: publishedAt >= now - discussionDayMs,
+      replyCount: updatedAt !== null && updatedAt > now ? null : topicMetricValue(topic, "replyCount"),
+    });
+  }
+  return seen;
+}
+
+export function deriveDiscussionOverview(items: readonly Topic[], now: number | null, availableSources: readonly SourceId[]): {
+  briefing: Briefing;
+  counts: { newPosts: number; updatedThreads: number; bySource: { id: SourceId; newPosts: number }[] };
+} {
+  const currentTime = instant(now);
+  const bySource = new Map<SourceId, { id: SourceId; newPosts: number }>(
+    [...new Set(availableSources)].filter((id) => overviewSources.has(id)).map((id) => [id, { id, newPosts: 0 }]),
+  );
+  const counts = { newPosts: 0, updatedThreads: 0, bySource: [...bySource.values()] };
+  const scope = bySource.size
+    ? `Past 24 hours, based on public discussions collected from ${listFormat.format([...bySource.keys()].map((id) => sourceLabels[id]))}.`
+    : "Past 24 hours of collected public discussions.";
+  const day = currentTime === null ? "" : beijingDay(currentTime);
+  const matches: OverviewActivity[] = [];
+
+  if (currentTime !== null && bySource.size) {
+    const cutoff = currentTime - discussionDayMs;
+    for (const activity of overviewActivities(items, currentTime).values()) {
+      const source = bySource.get(activity.topic.source);
+      if (!source || activity.latestAt < cutoff) continue;
+      if (activity.isNew) {
+        source.newPosts += 1;
+        counts.newPosts += 1;
+      } else counts.updatedThreads += 1;
+      matches.push(activity);
+    }
+  }
+
+  if (matches.length === 0) {
+    const summary = currentTime === null || !bySource.size
+      ? "No public discussion data is available yet."
+      : "No new posts or forum updates were collected in the past 24 hours.";
+    return { briefing: { day, kind: "empty", summary, events: [], scope }, counts };
+  }
+
+  const ranked = matches.sort((first, second) =>
+    (second.replyCount ?? -1) - (first.replyCount ?? -1) || second.latestAt - first.latestAt);
+  const topBySource = new Map<SourceId, OverviewActivity>();
+  for (const activity of ranked) {
+    if (!topBySource.has(activity.topic.source)) topBySource.set(activity.topic.source, activity);
+  }
+  const selected = new Set(topBySource.values());
+  for (const activity of ranked) {
+    if (selected.size >= 4) break;
+    selected.add(activity);
+  }
+  const events = ranked.filter((activity) => selected.has(activity)).map((activity) => toEvent(activity, true));
+  const { newPosts, updatedThreads } = counts;
+  const posted = `${topicCountFormat.format(newPosts)} new ${newPosts === 1 ? "post" : "posts"}`;
+  const updated = `${topicCountFormat.format(updatedThreads)} existing Nervos Talk ${updatedThreads === 1 ? "thread" : "threads"} with new activity`;
+  const summary = `Collected ${bySource.has("nervos-talk") ? `${posted} and ${updated}` : posted} in the past 24 hours.`;
+  return { briefing: { day, kind: "activity", summary, events, scope }, counts };
+}
+
+export function findDiscussionOverviewEvent(items: readonly Topic[], now: number | null, id: string): BriefingEvent | null {
+  const currentTime = instant(now);
+  if (currentTime === null) return null;
+  const matching = items.filter((topic) => `${topic.source}/${topic.id}` === id && isInDiscussionWindow(topic.publishedAt, currentTime));
+  const activity = overviewActivities(matching, currentTime).get(id);
+  if (!activity) return null;
+  return toEvent({ ...activity, isNew: activity.isNew || activity.latestAt === activity.publishedAt }, true);
 }

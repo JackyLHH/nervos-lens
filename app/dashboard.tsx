@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { beijingDay, deriveBriefing, getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
+import { beijingDay, deriveDiscussionOverview, findDiscussionOverviewEvent, getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type SourceId, type Topic } from "../lib/briefing";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
@@ -90,16 +90,20 @@ export default function Dashboard() {
   const view: View = requestedView === "event" ? "event" : navigation.find(([id]) => id === requestedView)?.[0] ?? "today";
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
+  const isOverview = view === "today" || view === "event";
   const isAllFeed = view === "feed" && sourceId === "all";
   const isXView = view === "feed" && sourceId === "x";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
-  const pollX = view === "feed";
-  const forumScope = isAllFeed ? "combined" : "latest";
+  const showSourceStats = isOverview || view === "feed";
+  const forumScope = isOverview || isAllFeed ? "combined" : "latest";
   const forumResult = forumResults[forumScope];
   const snapshot = forumResult?.snapshot ?? null;
   const failed = forumResult?.failed ?? false;
   const loading = forumResult?.reload !== reload;
-  const combinedForum = forumResults.combined?.snapshot ?? null;
+  const combinedResult = forumResults.combined;
+  const combinedForum = combinedResult?.snapshot ?? null;
+  const xLoading = xSnapshot === null && !xFailed;
+  const xConnected = xSnapshot?.status === "active";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -127,9 +131,9 @@ export default function Dashboard() {
       }
     }
     if (forumScope === "latest") void refresh("latest");
-    if (pollX) void refresh("combined");
+    if (showSourceStats) void refresh("combined");
     return () => controller.abort();
-  }, [forumScope, pollX, reload]);
+  }, [forumScope, showSourceStats, reload]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -157,7 +161,7 @@ export default function Dashboard() {
     }
 
     void readPublished();
-    if (!pollX) return () => controller.abort();
+    if (!showSourceStats) return () => controller.abort();
     function refreshVisibleFeed() {
       if (document.visibilityState === "visible") void readPublished();
     }
@@ -170,18 +174,31 @@ export default function Dashboard() {
       document.removeEventListener("visibilitychange", refreshVisibleFeed);
       window.removeEventListener("focus", refreshVisibleFeed);
     };
-  }, [pollX, reload]);
+  }, [showSourceStats, reload]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(interval);
   }, []);
 
-  const briefing = useMemo(
-    () => deriveBriefing(snapshot?.items ?? [], snapshot?.asOf ?? null, now),
-    [snapshot, now],
+  const overviewTopics = useMemo(
+    () => [...(combinedForum?.items ?? []), ...(xSnapshot?.items ?? [])],
+    [combinedForum, xSnapshot],
   );
-  const event = briefing.events.find((entry) => entry.id === params.get("id"));
+  const overview = useMemo(() => {
+    const availableSources = new Set<SourceId>();
+    for (const source of combinedForum?.sources ?? []) {
+      if (source.status === "active") availableSources.add(source.id);
+    }
+    for (const topic of overviewTopics) availableSources.add(topic.source);
+    if (xConnected) availableSources.add("x");
+    return deriveDiscussionOverview(overviewTopics, now, discussionPlatforms.filter((source) => availableSources.has(source)));
+  }, [combinedForum, now, overviewTopics, xConnected]);
+  const { briefing, counts: discussionCounts } = overview;
+  const eventId = params.get("id");
+  const event = view === "event" && eventId
+    ? briefing.events.find((entry) => entry.id === eventId) ?? findDiscussionOverviewEvent(overviewTopics, now, eventId)
+    : null;
   const normalizedQuery = query.trim().toLowerCase();
   const rangeDays = isAllFeed ? allFeedAgeRange.days : undefined;
   const topics = useMemo(() => {
@@ -195,8 +212,6 @@ export default function Dashboard() {
       ? matching.sort((first, second) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt) || first.id.localeCompare(second.id))
       : matching.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
   }, [snapshot, xSnapshot, isAllFeed, sourceId, normalizedQuery, now, rangeDays]);
-  const xLoading = xSnapshot === null && !xFailed;
-  const xConnected = xSnapshot?.status === "active";
   const showsTopicCount = isForumView && (snapshot !== null || (isAllFeed && xSnapshot !== null));
   const feedLoading = (isForumView && loading) || ((isAllFeed || isXView) && xLoading);
   const talkCounts = useMemo(() => {
@@ -231,45 +246,48 @@ export default function Dashboard() {
     go("feed", { source });
   }
 
-  function renderPlatforms(showSelection = false) {
-    const sourceOrder = showSelection ? discussionPlatforms : platforms;
+  function renderPlatforms(withStats = false) {
+    const sourceOrder = withStats ? discussionPlatforms : platforms;
+    const forumSnapshot = withStats ? combinedForum : snapshot;
+    const forumFailed = withStats ? combinedResult?.failed : failed;
+    const forumLoading = withStats ? combinedResult?.reload !== reload : loading;
     return (
       <div className="sources" aria-label="Sources">
         {sourceOrder.map((source) => {
           const isTalk = source === "nervos-talk";
           const isX = source === "x";
-          const state = (isTalk && failed) || (isX && xFailed) ? "degraded" :
-            (isTalk && snapshot !== null) || (isX && xConnected) ? "active" : "pending";
+          const state = (isTalk && forumFailed) || (isX && xFailed) ? "degraded" :
+            (isTalk && forumSnapshot !== null) || (isX && xConnected) ? "active" : "pending";
           const status = {
             degraded: "Unavailable",
             active: "Connected",
-            pending: (isTalk && loading) || (isX && xLoading) ? "Loading" : "Pending",
+            pending: (isTalk && forumLoading) || (isX && xLoading) ? "Loading" : "Pending",
           }[state];
           return (
             <button key={source} type="button" className="source-card"
-              aria-pressed={showSelection ? sourceId === source : undefined} onClick={() => openFeed(source)}>
+              aria-pressed={view === "feed" ? sourceId === source : undefined} onClick={() => openFeed(source)}>
               <span className="source-card-top">
                 <span className="source-name">{sourceLabels[source]}</span>
                 <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>
               </span>
-              {!isX && (!isTalk || !showSelection) && <span className="source-detail">{sourceDetails[source]}</span>}
-              {isTalk && !showSelection && snapshot?.asOf && (
+              {!isX && (!isTalk || !withStats) && <span className="source-detail">{sourceDetails[source]}</span>}
+              {isTalk && !withStats && snapshot?.asOf && (
                 <span className="source-timestamp">Forum snapshot <Time value={snapshot.asOf} /></span>
               )}
-              {isTalk && showSelection && (
+              {isTalk && withStats && (
                 <SourceStats counts={talkCounts}
                   countsArePartial={combinedForum?.collection?.complete === false}
                   lastCollectedAt={combinedForum?.collection?.lastCollectedAt ?? null}
                   nextCollectedAt={nextTalkCollectionAt} />
               )}
-              {isX && showSelection && (
+              {isX && withStats && (
                 <XSourceStats now={now}
                   counts={xConnected ? xSnapshot.counts : null}
                   countsAsOf={xSnapshot?.countsAsOf}
                   countsArePartial={xSnapshot?.countsArePartial}
                   lastCollectedAt={xSnapshot?.lastCollectedAt ?? null} />
               )}
-              {isX && !showSelection && xSnapshot?.asOf && (
+              {isX && !withStats && xSnapshot?.asOf && (
                 <span className="source-timestamp">Last published <Time value={xSnapshot.asOf} /></span>
               )}
             </button>
@@ -310,13 +328,15 @@ export default function Dashboard() {
         <main id="main" tabIndex={-1} className="main-content">
           {(view === "today" || (view === "event" && !event)) && (
             <>
-              <TodayOverview briefing={briefing} loading={loading}
+              <TodayOverview briefing={briefing} loading={loading || xLoading}
+                discussionCounts={discussionCounts.bySource.length > 0 ? discussionCounts : undefined}
+                limitedCoverage={failed || xFailed || combinedForum?.collection?.complete === false || xSnapshot?.hasMore === true}
                 isCurrentDay={now !== null && briefing.day === beijingDay(now)} latestEditorialDay={null}
-                onOpenEvent={(id) => go("event", { id })} onOpenFeed={openFeed}
+                onOpenEvent={(id) => go("event", { id })} onOpenFeed={() => openFeed()}
                 onOpenDigest={(day) => go("digest", { day })} />
               <section className="platform-directory" aria-labelledby="platform-heading">
                 <h2 id="platform-heading">Platform discussions</h2>
-                {renderPlatforms()}
+                {renderPlatforms(true)}
               </section>
             </>
           )}

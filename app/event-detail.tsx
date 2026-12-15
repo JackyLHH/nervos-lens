@@ -47,6 +47,7 @@ export function EventDetail({ event, onBack }: { event: BriefingEvent; onBack: (
   const isActivity = event.kind === "activity";
   const platforms = [...new Set(event.sources.map((source) => source.platform))];
   const timeline = [...event.timeline].sort((first, second) => Date.parse(first.at) - Date.parse(second.at));
+  const timeLabel = event.category === "New post" && timeline.length === 1 ? "Posted" : "Updated";
 
   return (
     <article className="event-detail">
@@ -54,7 +55,7 @@ export function EventDetail({ event, onBack }: { event: BriefingEvent; onBack: (
       <header className="event-heading">
         <div className="event-kicker">
           <span>{event.category}</span>
-          <span>Updated <EventTime at={event.updatedAt} /> · Beijing time</span>
+          <span>{timeLabel} <EventTime at={event.updatedAt} /> · Beijing time</span>
         </div>
         <h1>{event.title}</h1>
         <p>{event.summary}</p>
