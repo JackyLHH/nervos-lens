@@ -1,6 +1,183 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-15T00:00:00.000Z",
+      "windowEnd": "2026-12-16T00:00:00.000Z",
+      "generatedAt": "2026-12-16T00:31:47.859Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "overview": "CKBA revisited how CKB supports opt-in post-quantum signatures and reported more than 650 online full nodes. On Nervos Talk, a member asked whether DAO funding should pause for a review, FiberTap applied to Spark, and the Spark committee posted decisions on three other proposals.",
+      "highlights": [
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "CKBA said Quantum Purse already lets users opt in to SPHINCS+ signatures on CKB mainnet through a lock script, without a protocol upgrade. Nervos Network also highlighted how CKB lets holdings define their own spending rules.",
+          "urls": [
+            "https://x.com/ckba_build/status/2132857574856749062",
+            "https://x.com/nervosnetwork/status/2132787729092247556"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "CKBA reported more than 650 online CKB full nodes across at least 20 countries and regions, naming France, the United States, Germany, Hong Kong and Singapore among the leading locations.",
+          "urls": [
+            "https://x.com/ckba_build/status/2132830541665779837"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "The QuotaCell discussion drew new forum activity around shared spending accounts for teams and applications on CKB.",
+          "urls": [
+            "https://talk.nervos.org/t/11447"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "A Nervos Talk member opened a discussion asking whether the Community Fund DAO should pause funding to review how it works.",
+          "urls": [
+            "https://talk.nervos.org/t/11476"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "FiberTap applied to the Spark Program with a proposal for pay-per-call utilities and an agent endpoint metered through Fiber L402.",
+          "urls": [
+            "https://talk.nervos.org/t/11474"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The Spark committee declined separate grants for CKB script regression fixtures, FiberStream Pay and ed25519-ccc. It cited limited evidence of demand for standalone fixtures, overlap with existing Fiber payment tools, and a weak case for prioritizing the wallet integration now.",
+          "urls": [
+            "https://talk.nervos.org/t/11264",
+            "https://talk.nervos.org/t/11430",
+            "https://talk.nervos.org/t/11437"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "CryptoJobsList advertised a Payment Channel Team Lead opening at CKBA to lead open-source development on Fiber. The Fiber Network Product Hackathon announcement also drew new activity on Nervos Talk.",
+          "urls": [
+            "https://x.com/cryptojobslist/status/2132745342730846361",
+            "https://talk.nervos.org/t/11371"
+          ]
+        }
+      ],
+      "featuredDiscussions": [
+        {
+          "id": "nervos-talk:11476",
+          "source": "nervos-talk",
+          "title": "DAO资助是否需暂停复盘下？",
+          "url": "https://talk.nervos.org/t/11476",
+          "publishedAt": "2026-12-15T14:05:14.236Z",
+          "updatedAt": "2026-12-15T14:05:14.236Z",
+          "replyCount": 6,
+          "viewCount": 36,
+          "likeCount": 18
+        },
+        {
+          "id": "nervos-talk:11474",
+          "source": "nervos-talk",
+          "title": "Spark Program | FiberTap: Consumption-Side Pay-Per-Call Micro-Utility Studio & Autonomous Agent Endpoint Metered by Fiber L402",
+          "url": "https://talk.nervos.org/t/11474",
+          "publishedAt": "2026-12-15T09:19:29.565Z",
+          "updatedAt": "2026-12-15T09:19:29.565Z",
+          "replyCount": 0,
+          "viewCount": 21,
+          "likeCount": 1
+        },
+        {
+          "id": "x:2132857574856749062",
+          "source": "x",
+          "title": "CKBA notes that CKB, not covered in a Helius Review post-quantum report, was designed for flexible signature schemes, with SPHINCS+ live on mainnet via Quantum Purse since January without protocol changes.",
+          "url": "https://x.com/ckba_build/status/2132857574856749062",
+          "publishedAt": "2026-12-15T15:17:27.000Z",
+          "updatedAt": "2026-12-15T15:17:27.000Z",
+          "replyCount": 0,
+          "viewCount": 395,
+          "likeCount": 16
+        },
+        {
+          "id": "nervos-talk:11447",
+          "source": "nervos-talk",
+          "title": "[DIS] QuotaCell: Shared Spending Accounts for Teams and Applications on CKB",
+          "url": "https://talk.nervos.org/t/11447",
+          "publishedAt": "2026-12-07T12:22:37.518Z",
+          "updatedAt": "2026-12-15T03:56:09.728Z",
+          "replyCount": 12,
+          "viewCount": 242,
+          "likeCount": 66
+        },
+        {
+          "id": "x:2132830541665779837",
+          "source": "x",
+          "title": "CKBA reports CKB has more than 650 full nodes online in at least 20 countries and regions, listing top locations including France, the United States, Germany, Hong Kong, and Singapore.",
+          "url": "https://x.com/ckba_build/status/2132830541665779837",
+          "publishedAt": "2026-12-15T13:30:01.000Z",
+          "updatedAt": "2026-12-15T13:30:01.000Z",
+          "replyCount": 2,
+          "viewCount": 824,
+          "likeCount": 38
+        },
+        {
+          "id": "nervos-talk:11465",
+          "source": "nervos-talk",
+          "title": "What Else Could a Cell Become? [2] : The Price of Expressiveness",
+          "url": "https://talk.nervos.org/t/11465",
+          "publishedAt": "2026-12-14T05:19:33.593Z",
+          "updatedAt": "2026-12-15T03:59:01.397Z",
+          "replyCount": 3,
+          "viewCount": 64,
+          "likeCount": 5
+        },
+        {
+          "id": "nervos-talk:11430",
+          "source": "nervos-talk",
+          "title": "Spark Program | FiberStream Pay — Drop-In HTTP 402 Fiber Micropayment SDK, Merchant Checkout & Developer Pitfalls Guide",
+          "url": "https://talk.nervos.org/t/11430",
+          "publishedAt": "2026-12-05T05:19:12.614Z",
+          "updatedAt": "2026-12-15T17:14:26.433Z",
+          "replyCount": 1,
+          "viewCount": 72,
+          "likeCount": 1
+        },
+        {
+          "id": "nervos-talk:11264",
+          "source": "nervos-talk",
+          "title": "Spark Program | CKB script regression fixtures: reproducible tests for review findings",
+          "url": "https://talk.nervos.org/t/11264",
+          "publishedAt": "2026-11-19T10:45:02.658Z",
+          "updatedAt": "2026-12-15T17:17:22.874Z",
+          "replyCount": 2,
+          "viewCount": 86,
+          "likeCount": 1
+        },
+        {
+          "id": "nervos-talk:11371",
+          "source": "nervos-talk",
+          "title": "Show Me the Use Case: Fiber Network Product Hackathon announcement!",
+          "url": "https://talk.nervos.org/t/11371",
+          "publishedAt": "2026-11-26T09:15:33.760Z",
+          "updatedAt": "2026-12-15T19:17:27.698Z",
+          "replyCount": 9,
+          "viewCount": 1565,
+          "likeCount": 51
+        },
+        {
+          "id": "nervos-talk:11426",
+          "source": "nervos-talk",
+          "title": "Spark Program | validating-fiber-signer — An External Policy Signer for Fiber Channels",
+          "url": "https://talk.nervos.org/t/11426",
+          "publishedAt": "2026-12-04T13:10:29.085Z",
+          "updatedAt": "2026-12-15T17:15:28.338Z",
+          "replyCount": 1,
+          "viewCount": 49,
+          "likeCount": 1
+        }
+      ]
+    },
+    {
       "windowStart": "2026-12-14T00:00:00.000Z",
       "windowEnd": "2026-12-15T00:00:00.000Z",
       "generatedAt": "2026-12-15T08:33:59.408Z",
