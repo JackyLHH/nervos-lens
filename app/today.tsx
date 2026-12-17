@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import { digestTitle, editionFigures, telegramSummaryTitle } from "../lib/edition";
 import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
+import { siteOrigin } from "../lib/site-origins";
 import { briefingHighlightGroups, formatSummaryGeneratedTime, getTodayContent } from "../lib/today-content";
 import { TelegramSummarySection } from "./telegram-summary";
 import "./today.css";
@@ -214,7 +215,7 @@ export function TodayContent({ publishedSummary, reportingDay, onOpenFeed }: {
         : <p className="no-edition">No briefing is available yet.</p>}
       {telegram && <TelegramSummarySection summary={telegram} />}
       <div className="paper-end" aria-hidden="true">✦ ✦ ✦</div>
-      <footer className="paper-domain">nervoslens.top</footer>
+      <footer className="paper-domain">{new URL(siteOrigin).hostname}</footer>
     </div>
   );
 }

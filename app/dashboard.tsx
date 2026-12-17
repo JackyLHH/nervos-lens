@@ -373,11 +373,11 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           const isReddit = source === "reddit";
           const state = isReddit ? redditState : (isTalk && failed) || (isX && xFailed) ? "degraded" :
             isTelegram || (isTalk && snapshot !== null) || (isX && xConnected) ? "active" : "pending";
-          const redditLabel = redditSnapshot?.preview ? "Preview" : redditCollectionStarted ? "Connected" : "Snapshot";
+          const redditLabel = redditSnapshot?.preview ? "Preview" : redditCollectionStarted ? null : "Snapshot";
           const status = {
             degraded: "Unavailable",
             paused: "Quota paused",
-            active: isTelegram ? "Imported" : isReddit ? redditLabel : "Connected",
+            active: isReddit ? redditLabel : null,
             pending: (isTalk && loading) || (isX && xLoading) || (isReddit && redditLoading) ? "Loading" : "Pending",
           }[state];
           return (
@@ -388,7 +388,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                   <PlatformIcon source={source} />
                   <span className={isX ? "sr-only" : undefined}>{sourceLabels[source]}</span>
                 </span>
-                <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>
+                {status && <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>}
               </span>
               {isReddit && (
                 <SourceStats counts={redditCounts} lastCollectedAt={redditSnapshot?.lastCollectedAt ?? null}
@@ -474,17 +474,17 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                   : "X posts are temporarily unavailable."}</p>
               )}
               {(isAllFeed || isRedditView) && redditSnapshot?.preview && (
-                <p className="notice" role="status">Local snapshot of public Reddit posts since Dec 1, 2026 (UTC). Scores and replies reflect the collection time.</p>
+                <p className="notice" role="status">Local Reddit snapshot. Scores and replies reflect the collection time.</p>
               )}
               {isRedditView && redditState === "paused" && (
                 <p className="notice" role="status">Reddit searches will resume automatically when Tavily’s free credits are available.</p>
               )}
               {isRedditView && redditAvailable && redditState !== "paused" && !redditSnapshot?.preview && !redditCollectionStarted && (
-                <p className="notice" role="status">Showing posts from the initial Reddit collection. The Tavily trial has yet to start.</p>
+                <p className="notice" role="status">Showing the initial Reddit snapshot while waiting for the first scheduled search.</p>
               )}
               {isRedditView && redditSnapshot?.trial && !redditSnapshot.trial.ended && (
                 <p className="notice" role="status">
-                  Reddit trial in progress.{" "}
+                  First week of Reddit collection ·{" "}
                   {redditSnapshot.trial.completedRuns ?? redditSnapshot.trial.completedDays} of{" "}
                   {redditSnapshot.trial.totalRuns ?? redditSnapshot.trial.totalDays} collections completed.
                 </p>

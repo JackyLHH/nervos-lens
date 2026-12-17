@@ -64,6 +64,7 @@
 .discussion-page .source-name {
   display: flex;
   align-items: center;
+  min-height: 1.18em;
   gap: 0.48rem;
   font: 700 clamp(1.18rem, 7.4cqi, 1.45rem)/1.18 var(--serif);
   letter-spacing: -0.035em;

@@ -2,8 +2,8 @@ import { createReadStream } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { redditDiscussionUrl } from '../lib/discussion-summary-sources.ts';
+import { siteOrigin } from '../lib/site-origins.ts';
 
-const origin = 'https://nervos-lens.vercel.app';
 const hourMs = 3_600_000;
 const dayMs = 24 * hourMs;
 const toleranceMs = 60_000;
@@ -74,7 +74,7 @@ async function boundedJson(stream, bytesLimit) {
 
 async function fetchSnapshot(fetcher, path, label) {
   try {
-    const response = await fetcher(new URL(path, origin), {
+    const response = await fetcher(new URL(path, siteOrigin), {
       headers: { Accept: 'application/json' },
       redirect: 'error',
       cache: 'no-store',

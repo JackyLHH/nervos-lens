@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
 import type { EditionFiles } from "../lib/edition";
-import { siteOrigin, vercelOrigin } from "../lib/site-origins";
+import { siteOrigin } from "../lib/site-origins";
 import { PlatformIcon } from "./source-stats";
 import "./press-tools.css";
 
@@ -43,8 +43,7 @@ function ShareEdition({ files }: { files: EditionFiles }) {
   const day = formatBriefingDate(files.day);
   const title = "Nervos Today · " + day;
   const filename = files.name + ".jpg";
-  const origin = opened && window.location.origin === siteOrigin ? siteOrigin : vercelOrigin;
-  const x = "https://x.com/intent/tweet?" + new URLSearchParams({ text: title, url: origin + files.permalink });
+  const x = "https://x.com/intent/tweet?" + new URLSearchParams({ text: title, url: siteOrigin + files.permalink });
 
   function openComposer() {
     // X web intents cannot attach files. Avoid a second download if the
