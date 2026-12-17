@@ -1,21 +1,13 @@
 import type { CommunitySentiment, SentimentWindow } from "../lib/community-sentiment";
 
-const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const trendMark = { up: "↑", down: "↓", steady: "→" };
 const tones = ["positive", "neutral", "negative"] as const;
 
-function Period({ period, label, partial }: { period: SentimentWindow; label: string; partial: boolean }) {
-  const { mood, topics, days, start, end, sample, sources } = period;
-  const interval = date.formatRange(new Date(start), new Date(end));
+function Period({ period, label }: { period: SentimentWindow; label: string }) {
+  const { mood, topics } = period;
   return (
     <section className="sentiment-period" aria-label={label}>
-      <header><strong>{label}</strong> <span>{interval} UTC</span></header>
-      <div className="sentiment-meta">
-        {sample} {sample === 1 ? "item" : "items"} · {sources.length}/4 sources
-        {start !== end && days < 7 && <> · {days}/7 days</>}
-        {partial && <> · Partial</>}
-      </div>
-      <h3>Hot Topics</h3>
+      <h3>Hot Topics<span className="sentiment-print-period"> · {label}</span></h3>
       {topics.length ? <ol>
         {topics.map(({ name, trend }, index) => (
           <li key={index}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
@@ -28,10 +20,6 @@ function Period({ period, label, partial }: { period: SentimentWindow; label: st
         <div aria-hidden="true">{tones.map(t => <i key={t} style={{ width: mood[t] + "%" }} />)}</div>
         <dl>{tones.map(t => <div key={t}><dt>{t}</dt><dd>{mood[t]}%</dd></div>)}</dl>
       </div> : <p>Insufficient evidence for a mood estimate.</p>}
-      <dl className="sentiment-tones">
-        <div><dt>Market</dt><dd>{period.market}</dd></div>
-        <div><dt>Ecosystem</dt><dd>{period.ecosystem}</dd></div>
-      </dl>
     </section>
   );
 }
@@ -45,8 +33,8 @@ export function SentimentColumn({ data }: { data: CommunitySentiment }) {
         <label><input type="radio" name="mood-window" value="week" />Past 7 days</label>
       </div>
       <div className="sentiment-periods">
-        <Period label="Today" period={data.today} partial={data.partial} />
-        <Period label="Past 7 days" period={data.week} partial={data.partial} />
+        <Period label="Today" period={data.today} />
+        <Period label="Past 7 days" period={data.week} />
       </div>
     </aside>
   );

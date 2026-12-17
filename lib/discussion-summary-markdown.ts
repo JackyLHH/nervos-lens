@@ -47,19 +47,15 @@ export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary): string
     ...(issue.cover ? ["", `![${text(issue.cover.alt)}](${siteOrigin}${editionArtworkPath(issue.windowStart)})`] : []),
   ];
   if (issue.sentiment) {
-    const { today, week, partial } = issue.sentiment;
+    const { today, week } = issue.sentiment;
     lines.push("", "## Community Sentiment", "");
     for (const [label, w] of [["Today", today], ["Past 7 days", week]] as const) {
-      const dates = w.start === w.end ? w.end : w.start + " – " + w.end;
-      lines.push(`### ${label} · ${dates} UTC`, "",
-        `${w.sample} ${w.sample === 1 ? "item" : "items"} · ${w.days} ${w.days === 1 ? "day" : "days"} · ${w.sources.length}/4 sources${partial ? " · Partial coverage" : ""}`, "",
-        "#### Hot Topics", "",
+      lines.push(`### Hot Topics · ${label}`, "",
         ...w.topics.map(({ name, trend }, idx) => `${idx + 1}. ${text(name)}${trend ? " (" + trend + ")" : ""}`),
         ...(w.topics.length ? [] : ["Insufficient topic data."]), "",
         "#### Community Mood", "", w.mood
           ? `Positive ${w.mood.positive}% · Neutral ${w.mood.neutral}% · Negative ${w.mood.negative}%`
-          : "Insufficient evidence for a mood estimate.", "",
-        `Market · ${w.market} / Ecosystem · ${w.ecosystem}`, "");
+          : "Insufficient evidence for a mood estimate.", "");
     }
   }
   lines.push("", `## ${digestTitle}`);

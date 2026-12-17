@@ -19,7 +19,7 @@ node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --prior --out "$WORK/inpu
 
 ## Review and classify
 
-Codex reviews every input in context. Create a private decisions JSON with the same `end` and an `items` array. Omit `notes`. Both panels end with the market and ecosystem labels. Use one decision per input ID.
+Codex reviews every input in context. Create a private decisions JSON with the same `end` and an `items` array. Omit `notes`. Both panels end with the positive, neutral and negative shares. Use one decision per input ID.
 
 - Set `useGrok` to true for a reviewed X annotation that can be used as supplied. Replace unreliable annotations with an editorial classification. For a discarded bot, an unrelated item, a bare link or a continuation already merged with a previous turn, set `skip` to true.
 - Otherwise supply `id`, `topics` (one to three short canonical English labels), `sentiment` (positive, neutral, negative or JSON null when unclear), `emotion`, `sentimentTarget` (market, ecosystem or other), `confidence` (0 to 1) and `isPromotion` (boolean). Use a shared `duplicateGroup` only for identical claims repeated without new commentary. Combine adjacent fragments from a single speaker. Separate the writer's stance from a quotation. Criticism can be informative. Never infer a mental state about an individual.
@@ -29,7 +29,7 @@ Codex reviews every input in context. Create a private decisions JSON with the s
 node scripts/compile-sentiment.mjs "$WORK/input.json" "$WORK/decisions.json" > "$WORK/sentiment.json"
 ```
 
-Copy only the resulting object to the new issue's `sentiment` field before running the usual validation, rendering and release checks. Report gaps and the actual counts. Delete temporary evidence and decisions after verification. If inputs fail, publish the verified news independently. Never copy a previous period's results into a missing one.
+Copy only the resulting object to the new issue's `sentiment` field before running the usual validation, rendering and release checks. Report gaps and counts privately in the job result. Keep dates, coverage counts and collection status out of the sentiment panels. Delete temporary evidence and decisions after verification. If inputs fail, publish the verified news independently. Never copy a previous period's results into a missing one.
 
 ## Reading the numbers
 
