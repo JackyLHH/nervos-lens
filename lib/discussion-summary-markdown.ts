@@ -58,8 +58,7 @@ export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary): string
         ...(w.topics.length ? [] : ["Insufficient topic data."]), "",
         "#### Community Mood", "", w.mood
           ? `Positive ${w.mood.positive}% · Neutral ${w.mood.neutral}% · Negative ${w.mood.negative}%`
-          : "Insufficient evidence for a mood estimate.", "",
-        `Market · ${w.market} / Ecosystem · ${w.ecosystem}`, "");
+          : "Insufficient evidence for a mood estimate.", "");
     }
   }
   lines.push("", `## ${digestTitle}`);

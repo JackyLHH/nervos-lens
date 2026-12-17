@@ -28,10 +28,6 @@ function Period({ period, label, partial }: { period: SentimentWindow; label: st
         <div aria-hidden="true">{tones.map(t => <i key={t} style={{ width: mood[t] + "%" }} />)}</div>
         <dl>{tones.map(t => <div key={t}><dt>{t}</dt><dd>{mood[t]}%</dd></div>)}</dl>
       </div> : <p>Insufficient evidence for a mood estimate.</p>}
-      <dl className="sentiment-tones">
-        <div><dt>Market</dt><dd>{period.market}</dd></div>
-        <div><dt>Ecosystem</dt><dd>{period.ecosystem}</dd></div>
-      </dl>
     </section>
   );
 }

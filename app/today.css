@@ -397,16 +397,10 @@
 .sentiment-scale i { height: .55rem; background: #266755; }
 .sentiment-scale i:nth-child(2) { background: #aba599; }
 .sentiment-scale i:last-child { background: var(--accent); }
-.sentiment-scale dl, .sentiment-tones, .sentiment-tones div { display: flex; justify-content: space-between; }
-.sentiment-scale dl { font: 530 .78rem/1.35 var(--font); text-transform: capitalize; }
+.sentiment-scale dl { display: flex; justify-content: space-between; font: 530 .78rem/1.35 var(--font); text-transform: capitalize; }
 .sentiment-scale dl div:nth-child(2) { text-align: center; }
 .sentiment-scale dl div:last-child { text-align: right; }
 .sentiment-scale dd { font: 650 1.2rem/1.3 var(--serif); }
-.sentiment-period .sentiment-tones {
-  flex-direction: column; font: 520 .84rem/1.55 var(--font); border-block: 1px solid var(--border);
-  margin-block: .55rem; padding-block: .36rem;
-}
-.sentiment-tones dd { font-weight: 680; }
 .sentiment-period p { font: italic 450 1rem/1.32 var(--serif); margin-block: .5rem; }
 @media screen {
   .with-sentiment { grid-template-columns: minmax(0, 1fr) max(30%, 19rem); }
@@ -440,8 +434,8 @@
   .sentiment-period li + li::before { content: " · "; }
   .sentiment-scale > div { margin-block: .5mm; }
   .sentiment-scale i { height: 1mm; }
-  .sentiment-scale dl, .sentiment-period .sentiment-tones { font-size: 7pt; flex-direction: row; margin: 0; padding: 0; border: 0; }
-  .sentiment-scale dl div, .sentiment-tones div { display: flex; gap: 1mm; align-items: baseline; }
+  .sentiment-scale dl { font-size: 7pt; }
+  .sentiment-scale dl div { display: flex; gap: 1mm; align-items: baseline; }
   .sentiment-scale dd { font-size: 8pt; }
   .sentiment-period p { font-size: 8pt; line-height: 1.14; margin: .55mm 0; }
 }
