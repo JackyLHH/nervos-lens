@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
+import { isEditionCover } from "../lib/edition-artwork.ts";
 import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory,
 } from "../lib/discussion-summary-categories.ts";
@@ -8,7 +9,7 @@ import { readDiscussionSummarySources, redditDiscussionUrl } from "../lib/discus
 const dayMs = 86_400_000;
 const retentionMs = discussionSummaryArchiveDays * dayMs;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "highlights", "featuredDiscussions"];
-const legacySummaryFields = ["overview"];
+const optionalSummaryFields = ["overview", "cover"];
 const highlightFields = ["category", "detail", "urls"];
 const featuredFields = ["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount"];
 const optionalFeaturedFields = ["viewCount", "likeCount"];
@@ -105,7 +106,7 @@ function validateFeaturedEvidence(discussions, pool) {
 }
 
 function validateSummary(summary, evidence) {
-  requireValid(hasFields(summary, summaryFields, legacySummaryFields), "Expected only the public discussion summary fields.");
+  requireValid(hasFields(summary, summaryFields, optionalSummaryFields), "Expected only the public discussion summary fields.");
   const start = summaryTime(summary.windowStart);
   const end = summaryTime(summary.windowEnd);
   const generated = summaryTime(summary.generatedAt);
@@ -118,6 +119,10 @@ function validateSummary(summary, evidence) {
   }
   requireValid(Array.isArray(summary.highlights) && summary.highlights.length <= discussionSummaryHighlightLimit,
     `Expected up to ${discussionSummaryHighlightLimit} highlights.`);
+  if (Object.hasOwn(summary, "cover")) {
+    requireValid(summary.highlights.length && isEditionCover(summary.cover),
+      "A cover needs a lead story, a headline (1–100 characters) and illustration alt text (1–240 characters).");
+  }
   const cited = new Set();
   for (const highlight of summary.highlights) {
     requireValid(hasFields(highlight, highlightFields) && summaryText(highlight.detail, 500) && Array.isArray(highlight.urls)
@@ -175,6 +180,8 @@ function archiveWithIssue(base, issue, evidence) {
   const { windowEnd } = validateSummary(issue, evidence);
   const end = summaryTime(windowEnd);
   const latest = base.issues[0];
+  requireValid(!issue.highlights.length || issue.cover || (latest?.windowEnd === windowEnd && !latest.cover),
+    "Provide a cover for the first highlight of each new issue.");
   requireValid(end > utcToday() - retentionMs, "A new or corrected issue must be within the current retention window.");
   requireValid(!latest || end >= summaryTime(latest.windowEnd), "A new or corrected issue must be for the newest UTC date.");
   const retained = retainedIssues(base.issues, end).filter((row) => row.windowEnd !== windowEnd);

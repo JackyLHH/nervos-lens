@@ -3,6 +3,7 @@ import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory,
 } from "./discussion-summary-categories";
 import { discussionDayMs } from "./discussion-window";
+import { isEditionCover, type EditionCover } from "./edition-artwork";
 import { readDiscussionSummarySources, redditDiscussionUrl } from "./discussion-summary-sources";
 
 export { discussionSummaryArchiveDays };
@@ -24,6 +25,7 @@ export type PublishedDiscussionSummary = {
   generatedAt: string;
   sources: NonNullable<ReturnType<typeof readDiscussionSummarySources>>;
   highlights: SummaryHighlight[];
+  cover?: EditionCover;
   featuredDiscussions: Topic[];
 };
 
@@ -128,7 +130,10 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
     highlights.push(highlight);
   }
 
+  const cover = summary.cover;
+  if (cover !== undefined && (!isEditionCover(cover) || !highlights.length)) return null;
   return {
+    ...(cover && { cover }),
     windowStart: new Date(start).toISOString(),
     windowEnd: new Date(end).toISOString(),
     generatedAt: new Date(generated).toISOString(),
