@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     { "path": "/api/grok-x/published", "schedule": "0 18 * * *" },
-    { "path": "/api/reddit", "schedule": "0 0 * * *" }
+    { "path": "/api/reddit", "schedule": "0 0 * * *" },
+    { "path": "/api/reddit", "schedule": "0 12 * * *" }
   ],
   "schedules": {
     "nervos-talk-hourly": {
