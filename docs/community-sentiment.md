@@ -29,7 +29,7 @@ Codex reviews every input in context. Create a private decisions JSON with the s
 node scripts/compile-sentiment.mjs "$WORK/input.json" "$WORK/decisions.json" > "$WORK/sentiment.json"
 ```
 
-Copy only the resulting object to the new issue's `sentiment` field before running the usual validation, rendering and release checks. Report gaps and the actual counts. Delete temporary evidence and decisions after verification. If inputs fail, publish the verified news independently. Never copy a previous period's results into a missing one.
+Copy only the resulting object to the new issue's `sentiment` field before running the usual validation, rendering and release checks. Report gaps and counts privately in the job result. Keep dates, coverage counts and collection status out of the sentiment panels. Delete temporary evidence and decisions after verification. If inputs fail, publish the verified news independently. Never copy a previous period's results into a missing one.
 
 ## Reading the numbers
 
