@@ -10,8 +10,12 @@ const markets: Record<string, { closeUsd: number | null; marketCapUsd: number | 
 export const digestTitle = "Ecosystem Digest";
 export const telegramSummaryTitle = "Telegram Summary";
 
+export function editionMarket(day: string) {
+  return markets[day] ?? null;
+}
+
 export function editionFigures(day: string) {
-  const row = markets[day];
+  const row = editionMarket(day);
   return [
     { label: "PRICE", value: row?.closeUsd ? "$" + row.closeUsd.toFixed(5) : "—",
       source: history, description: "CKB closing price in USD · CoinGecko (UTC)" },
@@ -32,6 +36,7 @@ export function editionFiles(issue: PublishedDiscussionSummary, home: boolean) {
   const routeDay = issue.windowEnd.slice(0, 10);
   return {
     day, name, pdf: base + ".pdf", jpg: base + ".jpg",
+    markdown: "/api/briefings?day=" + routeDay,
     permalink: "/?view=digest&day=" + routeDay,
   };
 }

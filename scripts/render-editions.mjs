@@ -65,7 +65,7 @@ async function render(page, css, { files, markup }) {
 }
 
 await collectMarkets();
-const editions = await loadEditions();
+const { entries: editions, latest } = await loadEditions();
 // Keep the local art briefs in sync with the daily task and out of the public files.
 if (!process.env.VERCEL) {
   const template = await readFile("scripts/illustration-prompt.txt", "utf8");
@@ -105,6 +105,7 @@ if (editions.length) {
 }
 
 await writeFile(path.join(directory, "covers.json"), JSON.stringify(coverVersions));
+await writeFile(path.join(directory, "latest.json"), JSON.stringify(latest, null, 2) + "\n");
 const current = new Set(editions.flatMap(({ files }) => [path.basename(files.pdf), path.basename(files.jpg)]));
 for (const name of await readdir(directory)) {
   if (/^Nervos-Today-\d{4}-\d{2}-\d{2}(-home)?\.(pdf|jpg)$/.test(name) && !current.has(name)) {

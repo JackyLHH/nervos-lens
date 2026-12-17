@@ -58,22 +58,22 @@ export function DailyDigest({ issues, day }: DailyDigestProps) {
 
   const selectedDay = isDailyBriefingDate(day) ? day : null;
   const issue = selectedDay ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === selectedDay) : undefined;
-  const reportingDay = issue ? briefingReportingDay(issue) : null;
+  const files = issue ? editionFiles(issue, false) : null;
 
   return (
     <div className="digest-page today-overview">
       <header className="digest-header issue-actions">
         <a className="digest-back" href={archiveHref}><span aria-hidden="true">←</span> Back to archive</a>
-        <h1>{reportingDay ? <><time dateTime={reportingDay}>{formatBriefingDate(reportingDay)}</time> Daily Briefing</> : "Daily Briefing"}</h1>
-        {reportingDay && selectedDay && (
-          <a className="digest-download today-feed-button" href={`/api/briefings?day=${selectedDay}`} download={`daily-briefing-${reportingDay}.md`}>
+        <h1>{files ? <><time dateTime={files.day}>{formatBriefingDate(files.day)}</time> Daily Briefing</> : "Daily Briefing"}</h1>
+        {files && (
+          <a className="digest-download today-feed-button" href={files.markdown} download={`daily-briefing-${files.day}.md`}>
             Download Markdown <span aria-hidden="true">↓</span>
           </a>
         )}
       </header>
 
-      {issue && reportingDay ? (
-        <TodayContent publishedSummary={issue} reportingDay={reportingDay} />
+      {issue && files ? (
+        <TodayContent publishedSummary={issue} reportingDay={files.day} />
       ) : (
         <p className="digest-unavailable" role="status">
           {selectedDay ? <>No briefing is available for <time dateTime={selectedDay}>{formatBriefingDate(selectedDay)}</time>.</>

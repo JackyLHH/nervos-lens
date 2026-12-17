@@ -2,14 +2,41 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { editionLead, TodayContent } from "../app/today";
 import archive from "../data/discussion-summary.json";
 import { briefingReportingDay, isRetainedBriefingDate } from "../lib/daily-briefing-date";
-import { readDiscussionSummaryArchive } from "../lib/discussion-summary";
-import { editionFiles } from "../lib/edition";
+import { readDiscussionSummaryArchive, type PublishedDiscussionSummary } from "../lib/discussion-summary";
+import { editionFiles, editionMarket } from "../lib/edition";
+import { siteOrigin } from "../lib/site-origins";
+import { getTodayContent } from "../lib/today-content";
+
+function briefingJson(issue: PublishedDiscussionSummary) {
+  const files = editionFiles(issue, false);
+  const lead = editionLead(issue);
+  const { telegram } = getTodayContent(issue, files.day);
+  return {
+    publication: "Nervos Lens",
+    reportingDate: files.day,
+    windowStart: issue.windowStart,
+    windowEnd: issue.windowEnd,
+    generatedAt: issue.generatedAt,
+    url: siteOrigin + files.permalink,
+    sources: issue.sources,
+    market: editionMarket(files.day),
+    topStory: lead ? { headline: lead.headline, ...lead.item } : null,
+    highlights: issue.highlights.filter(item => item !== lead?.item),
+    sentiment: issue.sentiment ?? null,
+    telegram,
+    downloads: {
+      markdown: siteOrigin + files.markdown,
+      pdf: siteOrigin + files.pdf,
+      jpg: siteOrigin + files.jpg,
+    },
+  };
+}
 
 export function editions(now: number) {
   const issues = readDiscussionSummaryArchive(archive).filter(
     issue => isRetainedBriefingDate(issue.windowEnd.slice(0, 10), now),
   );
-  return issues.flatMap((issue, index) => {
+  const entries = issues.flatMap((issue, index) => {
     const day = briefingReportingDay(issue);
     const lead = editionLead(issue);
     const archiveFiles = editionFiles(issue, false);
@@ -25,4 +52,5 @@ export function editions(now: number) {
       ),
     }));
   });
+  return { entries, latest: issues.length ? briefingJson(issues[0]) : null };
 }
