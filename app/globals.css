@@ -126,7 +126,7 @@ h1, h2, p { margin: 0; }
 .source-status { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--subtle); font-size: 0.825rem; white-space: nowrap; }
 .source-status span { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; }
 .source-status.active { color: #24715e; }
-.source-status.degraded { color: #96501a; }
+.source-status.degraded, .source-status.paused { color: #96501a; }
 .source-detail { color: var(--subtle); font-size: 0.86rem; line-height: 1.55; overflow-wrap: anywhere; }
 .notice { padding: 0.75rem 1rem; margin-bottom: 0.85rem; border: 1px solid #ecd2a3; border-radius: 0.55rem; background: #fff6e6; color: #764a1f; font-size: 0.9rem; }
 

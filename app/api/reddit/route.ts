@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { redditBackfillCollectedAt, redditBackfillTopics } from "../../../data/reddit-backfill";
 import { discussionDayMs, discussionRetentionDays } from "../../../lib/discussion-window";
-import { readRedditTopic, searchRedditTopics, type RedditTopic } from "../../../lib/reddit-collection";
+import { readRedditTopic, readTavilySearchBudget, searchRedditTopics, type RedditTopic } from "../../../lib/reddit-collection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +11,7 @@ export const maxDuration = 45;
 const trialDays = 7;
 const collectionIntervalMs = discussionDayMs / 2;
 const trialRuns = (trialDays * discussionDayMs) / collectionIntervalMs;
+const maxRunHistory = discussionRetentionDays * 2;
 const snapshotPath = "nervos-lens/reddit-trial-v1.json";
 const responseHeaders = { "Cache-Control": "no-store" };
 const storeTimeoutMs = 4000;
@@ -19,11 +20,11 @@ const maxSnapshotBytes = 1024 * 1024;
 type Run = {
   startedAt: string;
   finishedAt?: string;
-  status: "running" | "success" | "failed";
+  status: "running" | "success" | "failed" | "quota-paused";
   found?: number;
   added?: number;
 };
-type Snapshot = { runs: Run[]; items: RedditTopic[] };
+type Snapshot = { runs: Run[]; items: RedditTopic[]; pilotStartedAt?: string; lastCollectedAt?: string };
 type Stored = { snapshot: Snapshot; etag: string };
 
 const emptySnapshot: Snapshot = { runs: [], items: [] };
@@ -37,10 +38,6 @@ function collectionSlot(time: number) {
   return Math.floor(time / collectionIntervalMs) * collectionIntervalMs;
 }
 
-function trialEnd(runs: Run[]) {
-  return runs.length > 0 ? collectionSlot(Date.parse(runs[0].startedAt)) + trialDays * discussionDayMs : Infinity;
-}
-
 function pruneTopics(items: RedditTopic[], now: number) {
   const cutoff = dayStart(now) - (discussionRetentionDays - 1) * discussionDayMs;
   return items.filter(({ publishedAt }) => {
@@ -49,18 +46,22 @@ function pruneTopics(items: RedditTopic[], now: number) {
   });
 }
 
+function isTimestamp(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
 function isRun(value: unknown): value is Run {
   if (!value || typeof value !== "object") return false;
   const run = value as Partial<Run>;
-  return typeof run.startedAt === "string" && Number.isFinite(Date.parse(run.startedAt))
-    && (run.status === "running" || ((run.status === "success" || run.status === "failed")
-      && typeof run.finishedAt === "string" && Date.parse(run.finishedAt) >= Date.parse(run.startedAt)));
+  return isTimestamp(run.startedAt)
+    && (run.status === "running" || ((run.status === "success" || run.status === "failed" || run.status === "quota-paused")
+      && isTimestamp(run.finishedAt) && Date.parse(run.finishedAt) >= Date.parse(run.startedAt)));
 }
 
 function readSnapshot(value: unknown): Snapshot {
   if (!value || typeof value !== "object") throw new Error("Invalid Reddit snapshot.");
-  const { runs, items } = value as Partial<Snapshot>;
-  if (!Array.isArray(runs) || runs.length < 1 || runs.length > trialRuns || !runs.every(isRun) || !Array.isArray(items)) {
+  const { runs, items, pilotStartedAt, lastCollectedAt } = value as Partial<Snapshot>;
+  if (!Array.isArray(runs) || runs.length < 1 || runs.length > maxRunHistory || !runs.every(isRun) || !Array.isArray(items)) {
     throw new Error("Invalid Reddit snapshot.");
   }
   // The public read only returns the supported post metadata, even if the stored object has other fields.
@@ -69,7 +70,12 @@ function readSnapshot(value: unknown): Snapshot {
     const topic = readRedditTopic(item);
     if (topic && !topics.has(topic.id)) topics.set(topic.id, topic);
   }
-  return { runs, items: [...topics.values()] };
+  return {
+    runs,
+    items: [...topics.values()],
+    pilotStartedAt: isTimestamp(pilotStartedAt) ? pilotStartedAt : runs[0].startedAt,
+    lastCollectedAt: isTimestamp(lastCollectedAt) ? lastCollectedAt : runs.findLast(({ status }) => status === "success")?.finishedAt,
+  };
 }
 
 async function readStored(forWrite = false): Promise<Stored | null> {
@@ -111,31 +117,30 @@ function snapshotResponse(snapshot: Snapshot = emptySnapshot, {
   unavailable = false, preview = false, configured = false,
 }: { unavailable?: boolean; preview?: boolean; configured?: boolean } = {}) {
   const now = Date.now();
-  const { runs, items } = snapshot;
+  const { runs, items, pilotStartedAt } = snapshot;
   const visibleItems = pruneTopics(items, now);
   const latestRun = runs.at(-1);
   const successes = runs.filter(({ status }) => status === "success");
-  const end = trialEnd(runs);
   const next = collectionSlot(now) + collectionIntervalMs;
-  const latestRunSlot = latestRun ? collectionSlot(Date.parse(latestRun.startedAt)) : null;
-  const ended = now >= end || (latestRunSlot === end - collectionIntervalMs && latestRun?.status !== "running");
+  const trialInProgress = pilotStartedAt && now < collectionSlot(Date.parse(pilotStartedAt)) + trialDays * discussionDayMs;
   const completedDays = new Set(successes.map(({ startedAt }) => dayStart(Date.parse(startedAt)))).size;
   const hasBackfill = visibleItems.some(({ publishedAtEstimated }) => publishedAtEstimated === false);
-  const lastCollectedAt = successes.at(-1)?.finishedAt ?? (hasBackfill ? redditBackfillCollectedAt : null);
+  const lastCollectedAt = snapshot.lastCollectedAt ?? (hasBackfill ? redditBackfillCollectedAt : null);
   const interrupted = latestRun?.status === "running" && now - Date.parse(latestRun.startedAt) > maxDuration * 1000;
   const status = unavailable || latestRun?.status === "failed" || interrupted ? "degraded"
-    : lastCollectedAt ? "active" : "pending";
+    : latestRun?.status === "quota-paused" ? "paused" : lastCollectedAt ? "active" : "pending";
   return Response.json({
     status,
     items: visibleItems,
     lastCollectedAt,
-    nextCollectedAt: configured && next < end ? next : null,
-    trial: latestRun ? {
+    nextCollectedAt: configured ? next : null,
+    collectionStarted: Boolean(pilotStartedAt),
+    trial: trialInProgress ? {
       completedDays: Math.min(completedDays, trialDays),
       totalDays: trialDays,
       completedRuns: successes.length,
       totalRuns: trialRuns,
-      ended,
+      ended: false,
     } : null,
     preview,
   }, { headers: responseHeaders });
@@ -169,48 +174,62 @@ async function collect(request: Request) {
   const slot = collectionSlot(now);
   try {
     const current = await readStored(true);
-    const { runs, items } = current?.snapshot ?? initialSnapshot;
+    const snapshot = current?.snapshot ?? initialSnapshot;
+    const { runs, items } = snapshot;
     const retained = pruneTopics(items, now);
-    if (now >= trialEnd(runs)) {
-      if (retained.length !== items.length) await writeStored({ runs, items: retained }, current?.etag);
-      return collectionResponse(200, { status: "trial-ended" });
-    }
     if (!apiKey) {
-      if (current && retained.length !== items.length) await writeStored({ runs, items: retained }, current.etag);
+      if (current && retained.length !== items.length) await writeStored({ ...snapshot, items: retained }, current.etag);
       return collectionResponse(200, { status: "awaiting-configuration" });
     }
     if (runs.some(({ startedAt }) => collectionSlot(Date.parse(startedAt)) === slot)) {
       return collectionResponse(200, { status: "already-attempted" });
     }
+    const latestRun = runs.at(-1);
+    if (latestRun?.status === "running" && now - Date.parse(latestRun.startedAt) < maxDuration * 1000) {
+      return collectionResponse(200, { status: "already-running" });
+    }
 
     const run: Run = { startedAt: new Date(now).toISOString(), status: "running" };
+    const recentRuns = runs.slice(1 - maxRunHistory);
+    const claimedSnapshot = {
+      ...snapshot,
+      items: retained,
+      pilotStartedAt: snapshot.pilotStartedAt ?? run.startedAt,
+      runs: [...recentRuns, run],
+    };
     // Claim the half-day slot before querying Tavily so repeated deliveries spend credits once.
-    const claim = await writeStored({ runs: [...runs, run], items: retained }, current?.etag);
-    let found: RedditTopic[];
+    const claim = await writeStored(claimedSnapshot, current?.etag);
+    let result: Awaited<ReturnType<typeof searchRedditTopics>>;
     try {
-      found = await searchRedditTopics(apiKey, now, runs.some(({ status }) => status === "success") ? 3 : 7);
+      const budget = await readTavilySearchBudget(apiKey);
+      result = await searchRedditTopics(apiKey, now, snapshot.lastCollectedAt ? 3 : 7, budget);
     } catch (error) {
       const httpStatus = error instanceof Error
-        ? /^Tavily Reddit search returned HTTP (\d{3})\.$/.exec(error.message)?.[1]
+        ? /^Tavily (?:usage|Reddit search) returned HTTP (\d{3})\.$/.exec(error.message)?.[1]
         : undefined;
-      console.warn("Tavily Reddit search failed", httpStatus ? `HTTP ${httpStatus}` : "Invalid response or request failure");
+      console.warn("Tavily Reddit collection failed", httpStatus ? `HTTP ${httpStatus}` : "Could not verify free credits or complete search");
       const failed: Run = { ...run, status: "failed", finishedAt: new Date().toISOString() };
-      await writeStored({ runs: [...runs, failed], items: retained }, claim.etag);
-      return collectionResponse(502, { error: "Tavily Reddit search failed." });
+      await writeStored({ ...claimedSnapshot, runs: [...recentRuns, failed] }, claim.etag);
+      return collectionResponse(502, { error: "Tavily Reddit collection failed." });
     }
     const merged = new Map(retained.map((item) => [item.id, item]));
-    for (const item of found) {
+    for (const item of result.items) {
       if (!merged.has(item.id)) merged.set(item.id, item);
     }
     const complete: Run = {
       ...run,
-      status: "success",
+      status: result.exhausted ? "quota-paused" : "success",
       finishedAt: new Date().toISOString(),
-      found: found.length,
+      found: result.items.length,
       added: merged.size - retained.length,
     };
     const newest = [...merged.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.id.localeCompare(b.id));
-    await writeStored({ runs: [...runs, complete], items: newest }, claim.etag);
+    await writeStored({
+      ...claimedSnapshot,
+      items: newest,
+      lastCollectedAt: result.completedSearches > 0 ? complete.finishedAt : snapshot.lastCollectedAt,
+      runs: [...recentRuns, complete],
+    }, claim.etag);
     return collectionResponse(200, { status: complete.status, found: complete.found, added: complete.added });
   } catch (error) {
     if (error instanceof BlobPreconditionFailedError) {
