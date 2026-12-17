@@ -1,0 +1,113 @@
+// Build the exact same newspaper once for all devices. No browser, user URL
+// or external requests are needed in a deployed download handler.
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { build } from "esbuild";
+import { PDFDocument } from "pdf-lib";
+import { chromium } from "playwright-core";
+import { collectMarkets } from "./edition-markets.mjs";
+
+async function localBrowser() {
+  if (process.env.CHROME_PATH) return chromium.launch({ executablePath: process.env.CHROME_PATH });
+  if (process.platform !== "linux") return chromium.launch({ channel: "chrome" });
+  const { default: headless } = await import("@sparticuz/chromium");
+  return chromium.launch({ executablePath: await headless.executablePath(), args: headless.args });
+}
+
+async function loadEditions() {
+  const outfile = path.resolve("node_modules/.cache/nervos-lens/edition-markup.cjs");
+  await build({
+    entryPoints: ["scripts/edition-markup.tsx"], outfile, bundle: true, packages: "external",
+    platform: "node", format: "cjs", jsx: "automatic", loader: { ".css": "empty" },
+  });
+  return createRequire(import.meta.url)(outfile).editions(Date.now());
+}
+
+async function singlePage(page) {
+  // Reflow at the same print width, reducing scale only if the complete
+  // content really spans more than one page. Never truncate a longer issue.
+  const height = await page.locator(".today-content").evaluate(node => node.getBoundingClientRect().height);
+  let scale = Math.min(1, 1027 / height);
+  while (scale >= 0.1) {
+    const pdf = await page.pdf({ format: "A4", printBackground: true, scale });
+    if ((await PDFDocument.load(pdf)).getPageCount() === 1) return pdf;
+    scale *= 0.96;
+  }
+  throw new Error("Unable to fit the full newspaper on A4.");
+}
+
+async function render(page, css, { files, markup }) {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <base href="https://press.invalid/"><title>Nervos Today · ${files.day}</title>
+    <style>${css}
+      body { min-height: 0; margin: 0 auto; width: 702px; }
+      html.jpg { background: var(--grain), var(--surface); padding: 30px; }
+      html.jpg body { background: transparent; }
+    </style></head><body>${markup}</body></html>`;
+  await page.setContent(html, { waitUntil: "load" });
+  await page.evaluate(async () => {
+    await Promise.all([...document.images].map(image => image.decode()));
+    await document.fonts.ready;
+    if (!document.fonts.check("50pt Chomsky") || !document.fonts.check("12pt Newsreader")) {
+      throw new Error("Newspaper fonts failed to load");
+    }
+    if (document.body.scrollWidth > document.body.clientWidth + 1) throw new Error("Newspaper overflows");
+  });
+  const pdf = await singlePage(page);
+  await page.evaluate(() => document.documentElement.classList.add("jpg"));
+  const jpg = await page.screenshot({ type: "jpeg", quality: 92, fullPage: true, animations: "disabled" });
+  await Promise.all([writeFile("public" + files.pdf, pdf), writeFile("public" + files.jpg, jpg)]);
+  console.log(files.name, "· 1 A4 page ·", Math.round(jpg.byteLength / 1024), "KB JPG");
+  return createHash("sha256").update(jpg).digest("hex").slice(0, 12);
+}
+
+await collectMarkets();
+const editions = await loadEditions();
+// The local art brief uses the same lead as the printed story. Keep the
+// prompts out of the public files and independent of the daily summary PR.
+if (!process.env.VERCEL) {
+  const template = await readFile("scripts/illustration-prompt.txt", "utf8");
+  const briefs = editions.filter(entry => entry.artworkLead).map(({ files, artworkLead }) =>
+    `## ${files.day}\n\n${template.replace("{{LEAD}}", () => JSON.stringify(artworkLead)).trim()}`
+  );
+  await mkdir("output", { recursive: true });
+  await writeFile("output/illustration-prompts.md", ["# Nervos Today illustration prompts", ...briefs].join("\n\n") + "\n");
+}
+const directory = "public/editions";
+await mkdir(directory, { recursive: true });
+const css = (await Promise.all(["globals", "telegram-summary", "today"].map(
+  name => readFile("app/" + name + ".css", "utf8"),
+))).join("\n");
+
+const coverVersions = {};
+if (editions.length) {
+  const browser = await localBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width: 762, height: 300 }, deviceScaleFactor: 3 });
+    await page.emulateMedia({ media: "print", reducedMotion: "reduce" });
+    // Serve originals from disk, including Next's scaled image requests.
+    await page.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      const asset = url.pathname === "/_next/image" ? url.searchParams.get("url") : url.pathname;
+      if (url.origin !== "https://press.invalid" || !/^\/press\/[a-z0-9-]+\.(png|otf|ttf|svg)$/.test(asset ?? "")) {
+        return route.abort();
+      }
+      return route.fulfill({ path: "public" + asset, headers: { "Access-Control-Allow-Origin": "*" } });
+    });
+    for (const entry of editions) {
+      coverVersions[entry.files.jpg] = await render(page, css, entry);
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+await writeFile(path.join(directory, "covers.json"), JSON.stringify(coverVersions));
+const current = new Set(editions.flatMap(({ files }) => [path.basename(files.pdf), path.basename(files.jpg)]));
+for (const name of await readdir(directory)) {
+  if (/^Nervos-Today-\d{4}-\d{2}-\d{2}(-home)?\.(pdf|jpg)$/.test(name) && !current.has(name)) {
+    await unlink(path.join(directory, name));
+  }
+}

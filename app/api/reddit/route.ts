@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { redditBackfillCollectedAt, redditBackfillTopics } from "../../../data/reddit-backfill";
 import { discussionDayMs, discussionRetentionDays } from "../../../lib/discussion-window";
+import { localPreviewFeed } from "../../../lib/local-preview-feed";
 import { readRedditTopic, readTavilySearchBudget, searchRedditTopics, type RedditTopic } from "../../../lib/reddit-collection";
 
 export const runtime = "nodejs";
@@ -241,6 +242,8 @@ async function collect(request: Request) {
 }
 
 export async function GET(request: Request) {
+  const preview = localPreviewFeed(request, "reddit");
+  if (preview) return preview;
   if (request.headers.has("x-vercel-cron-schedule") || new URL(request.url).searchParams.get("refresh") === "1") {
     return collect(request);
   }

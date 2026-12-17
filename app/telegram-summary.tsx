@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { topicCountFormat } from "../lib/briefing";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
+import { telegramSummaryTitle } from "../lib/edition";
 import { telegramSummaries, type TelegramDailySummary } from "../lib/today-content";
 import "./telegram-summary.css";
 
@@ -34,7 +35,7 @@ export function TelegramSummarySection({ summary }: { summary: TelegramDailySumm
   return (
     <section className="telegram-summary today-telegram" aria-labelledby="today-telegram-title">
       <header className="today-events-heading">
-        <h2 id="today-telegram-title">Telegram</h2>
+        <h2 id="today-telegram-title" tabIndex={-1}>{telegramSummaryTitle}</h2>
       </header>
       <TelegramDailyCard summary={summary} />
     </section>

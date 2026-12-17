@@ -6,6 +6,9 @@
     "node": "24.x"
   },
   "scripts": {
+    "editions": "node scripts/render-editions.mjs",
+    "predev": "npm run editions",
+    "prebuild": "npm run editions",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -19,11 +22,15 @@
     "react-dom": "19.2.6"
   },
   "devDependencies": {
+    "@sparticuz/chromium": "143.0.4",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "esbuild": "0.27.3",
     "eslint": "9.39.4",
     "eslint-config-next": "16.3.4",
+    "pdf-lib": "1.17.1",
+    "playwright-core": "1.61.1",
     "typescript": "5.9.3"
   }
 }

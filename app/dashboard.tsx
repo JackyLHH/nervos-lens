@@ -5,16 +5,19 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
 import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
+import { editionFiles } from "../lib/edition";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
-import { SourceStats, TelegramSourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
+import { PlatformIcon, SourceStats, TelegramSourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
+import { LensMark, ReadingTools } from "./press-tools";
 import { TelegramSummary } from "./telegram-summary";
 import { TodayOverview } from "./today";
 import { TopicList } from "./topic-list";
 import { XFeed } from "./x-feed";
+import "./discussions-preview.css";
 
 const platforms = ["x", "nervos-talk", "reddit", "telegram"] as const;
 const allFeedSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
@@ -49,7 +52,7 @@ type RedditResult = { snapshot: RedditSnapshot | null; failed: boolean; visitKey
 const feedTitles = {
   x: "X",
   reddit: "Reddit posts",
-  "nervos-talk": "Nervos Talk topics",
+  "nervos-talk": "Nervos Talk",
   telegram: "Telegram Discussion Summary",
 } as const;
 
@@ -232,6 +235,9 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     return publishedIssues.filter(({ windowEnd }) => isRetainedBriefingDate(windowEnd.slice(0, 10), now));
   }, [now, publishedIssues]);
   const publishedSummary = issues[0] ?? null;
+  const readingHome = view === "today";
+  const readingIssue = readingHome ? publishedSummary : isDigest && requestedDay
+    ? issues.find(issue => issue.windowEnd.slice(0, 10) === requestedDay) : null;
   const overviewTopics = useMemo(
     () => [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])],
     [snapshot, xSnapshot],
@@ -298,7 +304,8 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
   function renderFeedToolbar(displayOptions?: ReactNode) {
     const showsXPostCount = isXView && xConnected && now !== null;
-    const countLabel = showsXPostCount || (isRedditView && redditAvailable) ? "post" : showsTopicCount ? "topic" : null;
+    const countLabel = showsXPostCount || (isRedditView && redditAvailable) ? "post"
+      : showsTopicCount ? isAllFeed ? "discussion" : "topic" : null;
     const searchPlaceholder = isRedditView ? "Search titles or communities" : "Search topics or authors";
     return (
       <>
@@ -308,6 +315,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
             {countLabel && (
               <span className="topic-count">{topicCountFormat.format(topics.length)} {countLabel}{topics.length === 1 ? "" : "s"}</span>
             )}
+            {isAllFeed && topics.length > 0 && <span className="discussion-sort-order">Newest first</span>}
           </div>
           <div className="feed-controls">
             <FeedAgeFilter label="Filter by post age" range={feedAgeRange}
@@ -336,18 +344,15 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
         : redditState === "pending" ? "Waiting for the first Reddit collection."
           : normalizedQuery ? "No Reddit posts match your search in the selected time range."
             : "No Reddit posts in the selected time range.";
-    const fallback = topics.length > 0 ? (
+    const emptyMessage = isXView
+      ? xLoading ? "Loading X posts." : xFailed ? "Please try again later." : "The X source is pending setup."
+      : isRedditView ? emptyRedditMessage : !isForumView ? "This source is pending setup."
+        : feedLoading ? "Loading discussions."
+          : normalizedQuery ? "No topics match your search in the selected time range."
+            : "No discussions in the selected time range.";
+    const fallback = (
       <TopicList key={sourceId} topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : isRedditView ? "reddit" : "other"}
-        refresh={repeatVisit} />
-    ) : (
-      <p className="empty-state" role="status">{isXView ? (
-        xLoading ? "Loading X posts." :
-          xFailed ? "Please try again later." :
-            "The X source is pending setup."
-      ) : isRedditView ? emptyRedditMessage : !isForumView ? "This source is pending setup." :
-          feedLoading ? "Loading discussions." :
-          normalizedQuery ? "No topics match your search in the selected time range." :
-            "No discussions in the selected time range."}</p>
+        refresh={repeatVisit} emptyMessage={emptyMessage} />
     );
     if (isXView) {
       return (
@@ -360,7 +365,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
   function renderPlatforms() {
     return (
-      <div className="sources" aria-label="Sources">
+      <div className="sources" role="group" aria-label="Discussion sources">
         {platforms.map((source) => {
           const isTalk = source === "nervos-talk";
           const isX = source === "x";
@@ -379,7 +384,10 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
             <button key={source} type="button" className="source-card"
               aria-pressed={sourceId === source} onClick={() => openFeed(source)}>
               <span className="source-card-top">
-                <span className="source-name">{sourceLabels[source]}</span>
+                <span className="source-name">
+                  <PlatformIcon source={source} />
+                  <span className={isX ? "sr-only" : undefined}>{sourceLabels[source]}</span>
+                </span>
                 <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>
               </span>
               {isReddit && (
@@ -409,7 +417,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   }
 
   return (
-    <div className="shell">
+    <div className="shell" id="top">
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar">
         <div className="topbar-inner">
@@ -417,26 +425,26 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
             event.preventDefault();
             go("today");
           }}>
-            <span className="mark" aria-hidden="true">N</span>
+            <LensMark />
             <span>Nervos Lens</span>
           </Link>
+          <nav className="side-rail" aria-label="Main navigation">
+            <div className="section-navigation">
+              {navigation.map(([id, label]) => (
+                <button key={id} type="button" className="section-button"
+                  aria-pressed={view === id || (view === "event" && id === (isArchivedEvent ? "digest" : "today"))}
+                  onClick={() => id === "feed" ? openFeed() : go(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </nav>
+          <ReadingTools files={readingIssue ? editionFiles(readingIssue, readingHome) : null} />
         </div>
       </header>
 
       <div className="workspace">
-        <nav className="side-rail" aria-label="Main navigation">
-          <div className="section-navigation">
-            {navigation.map(([id, label]) => (
-              <button key={id} type="button" className="section-button"
-                aria-pressed={view === id || (view === "event" && id === (isArchivedEvent ? "digest" : "today"))}
-                onClick={() => id === "feed" ? openFeed() : go(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </nav>
-
-        <main id="main" tabIndex={-1} className="main-content">
+        <main id="main" tabIndex={-1} className="main-content newsprint" data-view={view} key={view}>
           {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
             <TodayOverview publishedSummary={publishedSummary} onOpenFeed={() => openFeed()} />
           )}
@@ -447,10 +455,13 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           )}
 
           {view === "feed" && (
-            <>
-              <div className="page-heading">
+            <div className="discussion-page">
+              <header className="page-heading discussion-heading">
                 <h1>Discussions</h1>
-              </div>
+                <button type="button" className="discussion-all" aria-pressed={isAllFeed} onClick={() => openFeed()}>
+                  All sources
+                </button>
+              </header>
               {renderPlatforms()}
               {failed && isForumView && (
                 <p className="notice" role="status">{snapshot?.items.length
@@ -488,7 +499,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                   {renderFeed()}
                 </section>
               )}
-            </>
+            </div>
           )}
 
           {(isDigest || (isArchivedEvent && !event)) && (

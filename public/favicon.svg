@@ -1,4 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <rect width="40" height="40" rx="9" fill="#382956"/>
-  <path d="M12.5 28.5V11.5h2.75l9.5 12.2V11.5h2.75v17h-2.68l-9.57-12.35V28.5z" fill="#f3eaff"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 36 36">
+  <defs><path id="blade" d="M2.2 11.74A17 17 0 0 1 14.1 1.45L20.04 11.74Z"/></defs>
+  <g fill="#1d1c18">
+    <use xlink:href="#blade"/><use xlink:href="#blade" transform="rotate(60 18 18)" fill="#b33220"/>
+    <use xlink:href="#blade" transform="rotate(120 18 18)"/><use xlink:href="#blade" transform="rotate(180 18 18)"/>
+    <use xlink:href="#blade" transform="rotate(240 18 18)"/><use xlink:href="#blade" transform="rotate(300 18 18)"/>
+  </g>
 </svg>

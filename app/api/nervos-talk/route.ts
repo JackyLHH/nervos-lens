@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidateTag, unstable_cache } from "next/cache";
 import type { Topic } from "../../../lib/briefing";
 import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "../../../lib/discussion-window";
+import { localPreviewFeed } from "../../../lib/local-preview-feed";
 
 const forumOrigin = "https://talk.nervos.org";
 const refreshSeconds = 1800;
@@ -267,6 +268,8 @@ async function participantsFor(topicParameter: string) {
 }
 
 export async function GET(request?: Request) {
+  const preview = localPreviewFeed(request, "nervos-talk");
+  if (preview) return preview;
   const params = request ? new URL(request.url).searchParams : null;
   const combined = params?.get("scope") === "combined";
   const refresh = combined && params?.get("refresh") === "1";

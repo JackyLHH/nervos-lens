@@ -1,6 +1,7 @@
 "use client";
 
 import { telegramDailySummaries, telegramSummaryUpdatedAt } from "../data/telegram-daily-summaries";
+import type { SourceId } from "../lib/briefing";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { useLocalTimeFormatter } from "./local-time";
 import "./source-stats.css";
@@ -18,9 +19,9 @@ type SourceStatsProps = {
 };
 
 const windows = [
-  { key: "last24Hours", label: "Past 24h" },
-  { key: "last7Days", label: "Past 7d" },
-  { key: "last30Days", label: "Past 30d" },
+  { key: "last24Hours", label: "24h" },
+  { key: "last7Days", label: "7d" },
+  { key: "last30Days", label: "30d" },
 ] as const;
 
 const hour = 60 * 60 * 1000;
@@ -52,6 +53,29 @@ function Unavailable() {
   return <><span aria-hidden="true">—</span><span className="sr-only">Unavailable</span></>;
 }
 
+export function PlatformIcon({ source }: { source: SourceId }) {
+  return (
+    <svg aria-hidden="true" className="platform-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+      {source === "x" && (
+        <path fillRule="evenodd" d="M2 2h6.4l5 6.8L19.3 2h2.2l-7.1 8.1L22.8 22h-6.4l-5.7-7.8L4 22H1.7l8-9.1zM5 3.6l12.2 16.8h2.5L7.5 3.6z" />
+      )}
+      {source === "nervos-talk" && (
+        <path fillRule="evenodd" d="M2 12a10 10 0 1 1 10 10H2zm3 0a7 7 0 1 0 3-5.75L4.4 5.4l1.1 3.96A7 7 0 0 0 5 12Z" />
+      )}
+      {source === "reddit" && (
+        <>
+          <path d="M12 8l1.3-5 4.4.94" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinejoin="round" />
+          <circle cx="19" cy="4.2" r="2.2" />
+          <path fillRule="evenodd" d="M4.8 9.6a12 12 0 0 1 14.4 0 2.8 2.8 0 1 1 2.4 5.05C21.5 18.64 17.26 22 12 22s-9.5-3.36-9.6-7.35a2.8 2.8 0 1 1 2.4-5.05Zm2 4a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 0 0-3.1 0Zm7.3 0a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 0 0-3.1 0ZM8 17.7c1.9 2.1 6.1 2.1 8 0l-.9-.9c-1.46 1.47-4.74 1.47-6.2 0Z" />
+        </>
+      )}
+      {source === "telegram" && (
+        <path fillRule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22ZM5.45 11.6l12.2-4.82c.73-.24 1 .12.9.8l-2.1 9.75c-.14.63-.58.83-1.13.48l-5.02-3.57c-.5-.37-.48-.77-.02-1.2l4.54-4.07c.36-.35.2-.56-.2-.3l-6.11 3.94a1.24 1.24 0 0 1-1.05.14l-2-.64c-.76-.23-.76-.35-.01-.51Z" />
+      )}
+    </svg>
+  );
+}
+
 function CollectionTime({ date, timeFormat }: { date: Date | null; timeFormat: Intl.DateTimeFormat }) {
   return date ? <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time> : <Unavailable />;
 }
@@ -72,7 +96,7 @@ export function SourceStats({
           const count = counts?.[key];
           return (
             <span className="source-stats-count" key={key}>
-              <span className="source-stats-label">{label}</span>
+              <span className="source-stats-label"><span className="source-stats-prefix">Past </span>{label}</span>
               <span className="source-stats-number">
                 {typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? (
                   <>

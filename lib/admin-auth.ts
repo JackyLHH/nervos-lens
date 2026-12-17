@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { siteOrigin, vercelOrigin } from "./site-origins";
 
 export const adminSessionCookie = process.env.NODE_ENV === "production"
   ? "__Host-nervos_lens_admin"
@@ -65,11 +66,12 @@ export function isSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return false;
 
-  const canonicalOrigin = process.env.NERVOS_LENS_ADMIN_ORIGIN
-    ?? (process.env.VERCEL_ENV === "production" ? "https://nervos-lens.vercel.app" : null);
+  const canonicalOrigin = process.env.NERVOS_LENS_ADMIN_ORIGIN;
   const url = new URL(request.url);
   const host = request.headers.get("host") ?? url.host;
-  return canonicalOrigin
-    ? origin === canonicalOrigin && host === new URL(canonicalOrigin).host
-    : origin === `${url.protocol}//${host}`;
+  if (canonicalOrigin) return origin === canonicalOrigin && host === new URL(canonicalOrigin).host;
+  if (process.env.VERCEL_ENV === "production") {
+    return (origin === siteOrigin || origin === vercelOrigin) && origin === `https://${host}`;
+  }
+  return origin === `${url.protocol}//${host}`;
 }

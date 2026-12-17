@@ -1,4 +1,6 @@
 /node_modules/
+/public/editions/
+/output/illustration-prompts.md
 /.next/
 /.vercel/
 .env*

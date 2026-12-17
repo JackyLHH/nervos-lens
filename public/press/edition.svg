@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="140" height="116" viewBox="0 0 140 116">
+  <defs>
+    <path id="top" d="M35 58a37 37 0 0 1 74 0"/>
+    <path id="bottom" d="M28 58a44 44 0 0 0 88 0"/>
+    <filter id="ink" x="-10%" y="-10%" height="120%" width="120%">
+      <feTurbulence type="fractalNoise" seed="18" baseFrequency=".65" numOctaves="3" result="wear"/>
+      <feDisplacementMap in="SourceGraphic" in2="wear" scale="1.65" xChannelSelector="R" yChannelSelector="G" result="print"/>
+      <feColorMatrix in="wear" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3 3 3 0 -3.1" result="gaps"/>
+      <feComposite in="print" in2="gaps" operator="in"/>
+    </filter>
+    <path id="star" d="M0-4.5 1.1-1.5 4.3-1.4 1.9.7 2.7 3.7 0 2 -2.7 3.7 -1.9.7 -4.3-1.4 -1.1-1.5Z"/>
+  </defs>
+  <g filter="url(#ink)" fill="#b72e1d">
+    <g transform="rotate(-13 72 58)">
+      <g fill="none" stroke="#b72e1d">
+        <circle cx="72" cy="58" r="51" stroke-width="2.6"/>
+        <circle cx="72" cy="58" r="47.8"/>
+        <circle cx="72" cy="58" r="32.5" stroke-width="1.5"/>
+        <path d="M39 43h66M39 73h66" stroke-width="1.5"/>
+      </g>
+      <g font-family="Helvetica Neue,Arial,sans-serif" font-weight="900" text-anchor="middle">
+        <text font-size="10.8" letter-spacing="1.4"><textPath xlink:href="#top" startOffset="50%">NERVOS LENS</textPath></text>
+        <text font-size="10.8" letter-spacing="1.2"><textPath xlink:href="#bottom" startOffset="50%">DAILY EDITION</textPath></text>
+        <text x="72" y="68" font-size="27" letter-spacing=".3">CKB</text>
+      </g>
+      <use xlink:href="#star" transform="translate(32 58)"/>
+      <use xlink:href="#star" transform="translate(112 58)"/>
+      <use xlink:href="#star" transform="translate(72 35) scale(.96)"/>
+      <use xlink:href="#star" transform="translate(72 81) scale(.96)"/>
+    </g>
+  </g>
+</svg>

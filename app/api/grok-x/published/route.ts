@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import type { Topic } from "../../../../lib/briefing";
 import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "../../../../lib/discussion-window";
+import { localPreviewFeed } from "../../../../lib/local-preview-feed";
 
 const snapshotPath = "x-approved/snapshot.json";
 const requestTimeoutMs = 8_000;
@@ -222,6 +223,8 @@ function blobConfigured() {
 }
 
 export async function GET(request: Request) {
+  const preview = localPreviewFeed(request, "x");
+  if (preview) return preview;
   if (request.headers.has("x-vercel-cron-schedule")) return pruneExpired(request);
   if (!blobConfigured()) {
     return snapshotResponse("pending", "The X feed has not been connected.");
