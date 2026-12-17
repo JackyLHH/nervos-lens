@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
 const trialDays = 7;
+const collectionIntervalMs = discussionDayMs / 2;
+const trialRuns = (trialDays * discussionDayMs) / collectionIntervalMs;
 const snapshotPath = "nervos-lens/reddit-trial-v1.json";
 const responseHeaders = { "Cache-Control": "no-store" };
 const storeTimeoutMs = 4000;
@@ -31,6 +33,14 @@ function dayStart(time: number) {
   return Math.floor(time / discussionDayMs) * discussionDayMs;
 }
 
+function collectionSlot(time: number) {
+  return Math.floor(time / collectionIntervalMs) * collectionIntervalMs;
+}
+
+function trialEnd(runs: Run[]) {
+  return runs.length > 0 ? collectionSlot(Date.parse(runs[0].startedAt)) + trialDays * discussionDayMs : Infinity;
+}
+
 function pruneTopics(items: RedditTopic[], now: number) {
   const cutoff = dayStart(now) - (discussionRetentionDays - 1) * discussionDayMs;
   return items.filter(({ publishedAt }) => {
@@ -50,7 +60,7 @@ function isRun(value: unknown): value is Run {
 function readSnapshot(value: unknown): Snapshot {
   if (!value || typeof value !== "object") throw new Error("Invalid Reddit snapshot.");
   const { runs, items } = value as Partial<Snapshot>;
-  if (!Array.isArray(runs) || runs.length < 1 || runs.length > trialDays || !runs.every(isRun) || !Array.isArray(items)) {
+  if (!Array.isArray(runs) || runs.length < 1 || runs.length > trialRuns || !runs.every(isRun) || !Array.isArray(items)) {
     throw new Error("Invalid Reddit snapshot.");
   }
   // The public read only returns the supported post metadata, even if the stored object has other fields.
@@ -101,15 +111,15 @@ function snapshotResponse(snapshot: Snapshot = emptySnapshot, {
   unavailable = false, preview = false, configured = false,
 }: { unavailable?: boolean; preview?: boolean; configured?: boolean } = {}) {
   const now = Date.now();
-  const today = dayStart(now);
   const { runs, items } = snapshot;
   const visibleItems = pruneTopics(items, now);
   const latestRun = runs.at(-1);
   const successes = runs.filter(({ status }) => status === "success");
-  const end = runs.length > 0 ? dayStart(Date.parse(runs[0].startedAt)) + trialDays * discussionDayMs : Infinity;
-  const next = today + discussionDayMs;
-  const latestRunDay = latestRun ? dayStart(Date.parse(latestRun.startedAt)) : null;
-  const ended = today >= end || (latestRunDay === end - discussionDayMs && latestRun?.status !== "running");
+  const end = trialEnd(runs);
+  const next = collectionSlot(now) + collectionIntervalMs;
+  const latestRunSlot = latestRun ? collectionSlot(Date.parse(latestRun.startedAt)) : null;
+  const ended = now >= end || (latestRunSlot === end - collectionIntervalMs && latestRun?.status !== "running");
+  const completedDays = new Set(successes.map(({ startedAt }) => dayStart(Date.parse(startedAt)))).size;
   const hasBackfill = visibleItems.some(({ publishedAtEstimated }) => publishedAtEstimated === false);
   const lastCollectedAt = successes.at(-1)?.finishedAt ?? (hasBackfill ? redditBackfillCollectedAt : null);
   const interrupted = latestRun?.status === "running" && now - Date.parse(latestRun.startedAt) > maxDuration * 1000;
@@ -120,7 +130,13 @@ function snapshotResponse(snapshot: Snapshot = emptySnapshot, {
     items: visibleItems,
     lastCollectedAt,
     nextCollectedAt: configured && next < end ? next : null,
-    trial: latestRun ? { completedDays: successes.length, totalDays: trialDays, ended } : null,
+    trial: latestRun ? {
+      completedDays: Math.min(completedDays, trialDays),
+      totalDays: trialDays,
+      completedRuns: successes.length,
+      totalRuns: trialRuns,
+      ended,
+    } : null,
     preview,
   }, { headers: responseHeaders });
 }
@@ -150,12 +166,12 @@ async function collect(request: Request) {
   }
 
   const now = Date.now();
-  const today = dayStart(now);
+  const slot = collectionSlot(now);
   try {
     const current = await readStored(true);
     const { runs, items } = current?.snapshot ?? initialSnapshot;
     const retained = pruneTopics(items, now);
-    if (runs.length && today >= dayStart(Date.parse(runs[0].startedAt)) + trialDays * discussionDayMs) {
+    if (now >= trialEnd(runs)) {
       if (retained.length !== items.length) await writeStored({ runs, items: retained }, current?.etag);
       return collectionResponse(200, { status: "trial-ended" });
     }
@@ -163,17 +179,21 @@ async function collect(request: Request) {
       if (current && retained.length !== items.length) await writeStored({ runs, items: retained }, current.etag);
       return collectionResponse(200, { status: "awaiting-configuration" });
     }
-    if (runs.some(({ startedAt }) => dayStart(Date.parse(startedAt)) === today)) {
+    if (runs.some(({ startedAt }) => collectionSlot(Date.parse(startedAt)) === slot)) {
       return collectionResponse(200, { status: "already-attempted" });
     }
 
     const run: Run = { startedAt: new Date(now).toISOString(), status: "running" };
-    // Claim today's slot before querying Tavily so repeated cron deliveries spend credits once.
+    // Claim the half-day slot before querying Tavily so repeated deliveries spend credits once.
     const claim = await writeStored({ runs: [...runs, run], items: retained }, current?.etag);
     let found: RedditTopic[];
     try {
       found = await searchRedditTopics(apiKey, now, runs.some(({ status }) => status === "success") ? 3 : 7);
-    } catch {
+    } catch (error) {
+      const httpStatus = error instanceof Error
+        ? /^Tavily Reddit search returned HTTP (\d{3})\.$/.exec(error.message)?.[1]
+        : undefined;
+      console.warn("Tavily Reddit search failed", httpStatus ? `HTTP ${httpStatus}` : "Invalid response or request failure");
       const failed: Run = { ...run, status: "failed", finishedAt: new Date().toISOString() };
       await writeStored({ runs: [...runs, failed], items: retained }, claim.etag);
       return collectionResponse(502, { error: "Tavily Reddit search failed." });

@@ -40,7 +40,7 @@ type RedditSnapshot = {
   items: (Topic & { source: "reddit"; subreddit: string })[];
   lastCollectedAt: string | null;
   nextCollectedAt: number | null;
-  trial: { completedDays: number; totalDays: number; ended?: boolean } | null;
+  trial: { completedDays: number; totalDays: number; completedRuns?: number; totalRuns?: number; ended?: boolean } | null;
   preview: boolean;
 };
 type RedditResult = { snapshot: RedditSnapshot | null; failed: boolean; visitKey: string };
@@ -464,12 +464,13 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                 <p className="notice" role="status">Local snapshot of public Reddit posts since Dec 1, 2026 (UTC). Scores and replies reflect the collection time.</p>
               )}
               {isRedditView && redditAvailable && !redditSnapshot?.preview && !redditSnapshot?.trial && (
-                <p className="notice" role="status">Showing posts from the initial Reddit collection. The daily trial has yet to start.</p>
+                <p className="notice" role="status">Showing posts from the initial Reddit collection. The Tavily trial has yet to start.</p>
               )}
               {isRedditView && redditSnapshot?.trial && (
                 <p className="notice" role="status">
                   {redditSnapshot.trial.ended ? "Reddit trial ended." : "Reddit trial in progress."}{" "}
-                  {redditSnapshot.trial.completedDays} of {redditSnapshot.trial.totalDays} daily collections completed.
+                  {redditSnapshot.trial.completedRuns ?? redditSnapshot.trial.completedDays} of{" "}
+                  {redditSnapshot.trial.totalRuns ?? redditSnapshot.trial.totalDays} collections completed.
                 </p>
               )}
               {redditState === "degraded" && (isAllFeed || (isRedditView && topics.length > 0)) && (
