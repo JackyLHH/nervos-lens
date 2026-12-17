@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory,
 } from "../lib/discussion-summary-categories.ts";
+import { readDiscussionSummarySources, redditDiscussionUrl } from "../lib/discussion-summary-sources.ts";
 
 const dayMs = 86_400_000;
 const retentionMs = discussionSummaryArchiveDays * dayMs;
@@ -39,6 +40,8 @@ function originalUrl(value) {
   requireValid(url.protocol === "https:" && !url.username && !url.password && !url.port, "Invalid source URL.");
   if (url.hostname === "talk.nervos.org") {
     requireValid(/^\/t\/(?:[^/]+\/)?[1-9]\d*(?:\/\d+)?\/?$/.test(url.pathname), "Expected a Nervos Talk topic link.");
+  } else if (url.hostname === "www.reddit.com") {
+    requireValid(redditDiscussionUrl.test(value), "Expected a canonical Reddit topic link.");
   } else {
     requireValid(["x.com", "twitter.com", "www.x.com", "www.twitter.com"].includes(url.hostname)
       && /^\/[a-z0-9_]{1,15}\/status\/[1-9]\d*\/?$/i.test(url.pathname), "Expected an X post link.");
@@ -47,7 +50,7 @@ function originalUrl(value) {
   return url.href;
 }
 
-function validateFeaturedDiscussions(discussions, start, end) {
+function validateFeaturedDiscussions(discussions, sources, start, end) {
   requireValid(Array.isArray(discussions) && discussions.length <= featuredLimit,
     `Expected up to ${featuredLimit} featured discussions.`);
   const ids = new Set();
@@ -56,16 +59,17 @@ function validateFeaturedDiscussions(discussions, start, end) {
     requireValid(hasFields(discussion, featuredFields, optionalFeaturedFields),
       "Each featured discussion needs the public topic fields and may include views and likes.");
     const { id, source, title, url, publishedAt, updatedAt } = discussion;
-    requireValid((source === "x" || source === "nervos-talk") && typeof url === "string" && url === url.trim()
+    requireValid(sources.includes(source) && typeof url === "string" && url === url.trim()
       && summaryText(title, source === "x" ? 500 : 350),
-      "Each featured discussion needs an X or Nervos Talk source, title, and original link.");
+      "Each featured discussion needs an included source, title, and original link.");
     const match = source === "x" ? /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/([1-9]\d{0,19})$/.exec(url)
-      : /^https:\/\/talk\.nervos\.org\/t\/([1-9]\d{0,15})$/.exec(url);
-    requireValid(match && id === `${source}:${match[1]}` && (source === "x" || Number.isSafeInteger(Number(match[1]))),
+      : source === "reddit" ? redditDiscussionUrl.exec(url) : /^https:\/\/talk\.nervos\.org\/t\/([1-9]\d{0,15})$/.exec(url);
+    requireValid(match && id === `${source}:${match.groups?.id ?? match[1]}`
+      && (source !== "nervos-talk" || Number.isSafeInteger(Number(match[1]))),
       "The featured discussion link must match its canonical source and ID.");
     const published = summaryTime(publishedAt);
     const updated = summaryTime(updatedAt);
-    requireValid(published <= updated && updated >= start && updated < end,
+    requireValid(published <= updated && updated >= start && updated < end && (source !== "reddit" || published === updated),
       "Each featured discussion needs valid UTC times and activity within the summary window.");
     for (const field of featuredMetricFields) {
       if (!Object.hasOwn(discussion, field)) continue;
@@ -95,6 +99,8 @@ function validateFeaturedEvidence(discussions, pool) {
     const verified = byId.get(discussion.id);
     requireValid(verified && Object.keys(discussion).every((field) => discussion[field] === verified[field]),
       "Each featured discussion must match a verified input topic exactly.");
+    requireValid(discussion.source !== "reddit" || verified.publishedAtPrecision === "time" && verified.publishedAtEstimated === false,
+      "Featured Reddit posts must have a verified publication time.");
   }
 }
 
@@ -104,9 +110,9 @@ function validateSummary(summary, evidence) {
   const end = summaryTime(summary.windowEnd);
   const generated = summaryTime(summary.generatedAt);
   requireValid(start % dayMs === 0 && end - start === dayMs && generated >= end && generated <= Date.now() + 60_000,
-    "The summary must cover one 08:00–08:00 Beijing window and have a valid generation time.");
-  requireValid(Array.isArray(summary.sources) && summary.sources.length === 2
-    && summary.sources.includes("x") && summary.sources.includes("nervos-talk"), "Expected X and Nervos Talk sources.");
+    "The summary must cover one complete UTC calendar day and have a valid generation time.");
+  const summarySources = readDiscussionSummarySources(summary.sources);
+  requireValid(summarySources, "Expected X and Nervos Talk sources, with Reddit when available.");
   if (Object.hasOwn(summary, "overview")) {
     requireValid(summaryText(summary.overview, 800), "A legacy overview must be between 1 and 800 characters.");
   }
@@ -118,16 +124,19 @@ function validateSummary(summary, evidence) {
       && highlight.urls.length >= 1 && highlight.urls.length <= 4,
       "Each highlight needs a category, detail, and one to four original links.");
     requireValid(isDiscussionSummaryCategory(highlight.category), "Expected an allowed discussion summary category.");
-    highlight.urls.forEach((value) => cited.add(originalUrl(value)));
+    for (const value of highlight.urls) {
+      const url = originalUrl(value);
+      requireValid(!redditDiscussionUrl.test(url) || summarySources.includes("reddit"), "A Reddit link requires Reddit as a source.");
+      cited.add(url);
+    }
   }
-  validateFeaturedDiscussions(summary.featuredDiscussions, start, end);
+  validateFeaturedDiscussions(summary.featuredDiscussions, summarySources, start, end);
   if (evidence !== undefined) {
     requireValid(summary.windowStart === evidence?.window?.startInclusive && summary.windowEnd === evidence?.window?.endExclusive,
       "The summary window does not match the verified input.");
-    requireValid(Array.isArray(evidence.sources) && evidence.sources.length === 2
-      && evidence.sources.some((source) => source.source === "x")
-      && evidence.sources.some((source) => source.source === "nervos-talk")
-      && evidence.sources.every((source) => Array.isArray(source.evidence)), "The evidence does not contain both topic lists.");
+    requireValid(Array.isArray(evidence.sources) && evidence.sources.every((source) => Array.isArray(source?.evidence))
+      && isDeepStrictEqual(summarySources, readDiscussionSummarySources(evidence.sources.map(({ source }) => source))),
+      "The published source list must match the verified topic lists.");
     const pool = evidence.sources.flatMap((source) => source.evidence);
     const sources = new Set(pool.map(({ url }) => originalUrl(url)));
     requireValid([...cited].every((url) => sources.has(url)), "A cited link is absent from the verified input.");

@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { redditDiscussionUrl } from '../lib/discussion-summary-sources.ts';
 
 const origin = 'https://nervos-lens.vercel.app';
 const hourMs = 3_600_000;
@@ -12,9 +13,15 @@ const maxReceiptRows = 32;
 const maxResponseBytes = 4 * 1024 * 1024;
 const maxXPosts = 2000;
 const maxTalkTopics = 1000;
+const maxRedditPosts = 5000;
 const requestTimeoutMs = 18_000;
 const engagementCandidatesPerGroup = 16;
 const recentCandidatesPerGroup = 8;
+const topicUrls = {
+  x: /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/(?<id>[1-9]\d{0,19})$/,
+  'nervos-talk': /^https:\/\/talk\.nervos\.org\/t\/(?<id>[1-9]\d{0,15})$/,
+  reddit: redditDiscussionUrl,
+};
 
 class InputNotReady extends Error {}
 
@@ -40,11 +47,10 @@ function parseTimestamp(value) {
 }
 
 function summaryWindow(date, now) {
-  // Beijing 08:00 is midnight UTC on the same calendar date.
   const end = dateStart(date);
-  if (!Number.isFinite(end)) throw new Error('--date must be a valid Beijing date in YYYY-MM-DD format.');
+  if (!Number.isFinite(end)) throw new Error('--date must be the UTC end date in YYYY-MM-DD format.');
   const start = end - dayMs;
-  if (end > now) throw new InputNotReady('The Beijing 08:00 cutoff has not passed.');
+  if (end > now) throw new InputNotReady('The midnight UTC cutoff has not passed.');
   if (start < now - retentionMs) throw new InputNotReady('The full window is no longer covered by the sources’ 30-day retention.');
   return { date, start, end, split: start + 12 * hourMs };
 }
@@ -114,27 +120,37 @@ function readReceipts(payload, window, now) {
 function readTopic(value, source, now) {
   const data = object(value);
   const x = source === 'x';
-  const match = typeof data?.url !== 'string' ? null : (x
-    ? /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/([1-9]\d{0,19})$/.exec(data.url)
-    : /^https:\/\/talk\.nervos\.org\/t\/([1-9]\d{0,15})$/.exec(data.url));
+  const reddit = source === 'reddit';
+  const link = typeof data?.url === 'string' ? topicUrls[source].exec(data.url)?.groups : null;
   const published = parseTimestamp(data?.publishedAt);
   const updated = parseTimestamp(data?.updatedAt);
   const title = typeof data?.title === 'string' ? data.title.trim() : '';
-  if (!match || data.source !== source || data.id !== `${source}:${match[1]}` || !title
+  if (!link || data.source !== source || data.id !== `${source}:${link.id}` || !title
     || title.length > (x ? 500 : 350) || !Number.isFinite(published) || !Number.isFinite(updated)
     || updated < published || updated > now + toleranceMs) {
     throw new InputNotReady(`Invalid record in the ${source} production snapshot.`);
   }
 
   const engagement = {};
-  for (const field of x ? ['replyCount', 'repostCount', 'likeCount', 'viewCount'] : ['replyCount', 'likeCount', 'viewCount']) {
+  const fields = x ? ['replyCount', 'repostCount', 'likeCount', 'viewCount']
+    : reddit ? ['replyCount', 'score'] : ['replyCount', 'likeCount', 'viewCount'];
+  for (const field of fields) {
     const count = data[field];
     if (count == null) continue;
-    if (!integer(count)) throw new InputNotReady(`Invalid engagement count in the ${source} production snapshot.`);
+    if (field === 'score' ? !Number.isSafeInteger(count) : !integer(count)) {
+      throw new InputNotReady(`Invalid engagement count in the ${source} production snapshot.`);
+    }
     engagement[field] = count;
   }
-  return { id: data.id, source, url: data.url, title, publishedAt: data.publishedAt,
-    published, updated, engagement };
+  const topic = { id: data.id, source, url: data.url, title, publishedAt: data.publishedAt, published, updated, engagement };
+  if (!reddit) return topic;
+  const { subreddit, publishedAtPrecision, publishedAtEstimated } = data;
+  if (subreddit !== link.subreddit || updated !== published || typeof publishedAtEstimated !== 'boolean'
+    || !['time', 'day'].includes(publishedAtPrecision)
+    || (publishedAtPrecision === 'time' ? publishedAtEstimated : published % dayMs !== 0)) {
+    throw new InputNotReady('Invalid Reddit post date or subreddit in the production snapshot.');
+  }
+  return { ...topic, subreddit, publishedAtPrecision, publishedAtEstimated };
 }
 
 function readTopics(snapshot, source, max, now) {
@@ -153,14 +169,17 @@ function chooseEvidence(items, kind) {
   const activity = (item) => kind === 'thread-activity' ? item.updated : item.published;
   const newestFirst = (a, b) => activity(b) - activity(a) || a.id.localeCompare(b.id, 'en');
   const engaged = [...items].sort((a, b) => (b.engagement.replyCount ?? -1) - (a.engagement.replyCount ?? -1)
+    || (b.engagement.score ?? Number.MIN_SAFE_INTEGER) - (a.engagement.score ?? Number.MIN_SAFE_INTEGER)
     || (b.engagement.repostCount ?? -1) - (a.engagement.repostCount ?? -1)
     || (b.engagement.likeCount ?? -1) - (a.engagement.likeCount ?? -1)
     || newestFirst(a, b)).slice(0, engagementCandidatesPerGroup);
   const included = new Set(engaged.map(({ id }) => id));
   const recent = items.filter(({ id }) => !included.has(id)).sort(newestFirst).slice(0, recentCandidatesPerGroup);
-  return [...engaged, ...recent].map(({ id, source, url, title, publishedAt, updated, engagement }) => ({
+  return [...engaged, ...recent].map(({ id, source, url, title, publishedAt, updated, engagement,
+    subreddit, publishedAtPrecision, publishedAtEstimated }) => ({
     id, source, kind, url, title, publishedAt,
     ...(kind === 'thread-activity' ? { latestActivityAt: iso(updated) } : {}),
+    ...(source === 'reddit' ? { subreddit, publishedAtPrecision, publishedAtEstimated } : {}),
     engagement,
   }));
 }
@@ -206,7 +225,7 @@ function collectTalk(snapshot, window, now) {
   if (snapshot.collection?.complete !== true || snapshot.sources[0].lastSuccessAt !== snapshot.asOf
     || !Number.isFinite(providerObservation) || !Number.isFinite(collected)
     || providerObservation < window.end || collected < providerObservation || collected > now + toleranceMs) {
-    throw new InputNotReady('Nervos Talk has no complete, source-dated collection after the Beijing 08:00 cutoff.');
+    throw new InputNotReady('Nervos Talk has no complete, source-dated collection after the midnight UTC cutoff.');
   }
   const newTopics = items.filter(({ published }) => published >= window.start && published < window.end);
   const activeThreads = items.filter(({ published, updated }) => published < window.start
@@ -224,19 +243,60 @@ function collectTalk(snapshot, window, now) {
   };
 }
 
+function collectReddit(snapshot, window, now) {
+  const collectionStatus = snapshot?.status;
+  const collected = parseTimestamp(snapshot?.lastCollectedAt);
+  if (snapshot?.preview !== false || !['active', 'degraded', 'paused'].includes(collectionStatus)
+    || !Number.isFinite(collected) || collected > now + toleranceMs
+    || !Array.isArray(snapshot.items) || snapshot.items.length > maxRedditPosts) {
+    throw new InputNotReady('Reddit production data is unavailable or invalid.');
+  }
+  const items = snapshot.items.map((row) => readTopic(row, 'reddit', now));
+  if (new Set(items.map(({ id }) => id)).size !== items.length) {
+    throw new InputNotReady('Duplicate records in the Reddit production snapshot.');
+  }
+
+  const inWindow = items.filter(({ published }) => published >= window.start && published < window.end);
+  const partialCoverage = collectionStatus !== 'active' || collected < window.end || !snapshot.collectionStarted;
+  const status = { collectionStatus, lastCollectedAt: snapshot.lastCollectedAt };
+  if (partialCoverage && !inWindow.length) {
+    return { status: { ...status, status: 'unavailable', reason: 'Reddit has no retained posts for the window and current collection coverage is unconfirmed.' } };
+  }
+
+  const evidence = chooseEvidence(inWindow, 'new-post');
+  return {
+    status: { ...status, status: partialCoverage ? 'partial' : 'included' },
+    source: {
+      source: 'reddit', lastCollectedAt: snapshot.lastCollectedAt, publishedInWindow: inWindow.length,
+      evidenceCount: evidence.length, evidence,
+      scope: 'Public Reddit topic titles and metadata found by the website collector. Search coverage is limited, Tavily-only dates are estimated UTC calendar days, score is not a like count, and body or comment text is unavailable in this snapshot.',
+    },
+  };
+}
+
+async function optionalReddit(window, now, loadSnapshot) {
+  try {
+    return collectReddit(await loadSnapshot(), window, now);
+  } catch (error) {
+    if (!(error instanceof InputNotReady)) throw error;
+    return { status: { status: 'unavailable', reason: error.message } };
+  }
+}
+
 export async function prepareDiscussionSummary({ date, xReceipts, snapshots, now = Date.now(), fetcher = fetch } = {}) {
-  const requestedDate = date ?? iso(now + 8 * hourMs).slice(0, 10);
+  const requestedDate = date ?? iso(now).slice(0, 10);
   const window = summaryWindow(requestedDate, now);
   const receipts = readReceipts(xReceipts, window, now);
-  const [x, talk] = snapshots ?? await Promise.all([
-    fetchSnapshot(fetcher, '/api/grok-x/published', 'X'),
-    fetchSnapshot(fetcher, '/api/nervos-talk?scope=combined', 'Nervos Talk'),
+  const [x, talk, reddit] = await Promise.all([
+    snapshots?.[0] ?? fetchSnapshot(fetcher, '/api/grok-x/published', 'X'),
+    snapshots?.[1] ?? fetchSnapshot(fetcher, '/api/nervos-talk?scope=combined', 'Nervos Talk'),
+    optionalReddit(window, now, () => snapshots && snapshots.length >= 3
+      ? snapshots[2] : fetchSnapshot(fetcher, '/api/reddit', 'Reddit')),
   ]);
-  return {
-    date: requestedDate,
-    window: { timeZone: 'Asia/Shanghai', startInclusive: iso(window.start), endExclusive: iso(window.end) },
-    sources: [collectX(x, receipts, window, now), collectTalk(talk, window, now)],
-  };
+  const sources = [collectX(x, receipts, window, now), collectTalk(talk, window, now)];
+  if (reddit.source) sources.push(reddit.source);
+  return { date: requestedDate, window: { timeZone: 'UTC', startInclusive: iso(window.start), endExclusive: iso(window.end) },
+    sources, reddit: reddit.status };
 }
 
 async function main() {
@@ -245,11 +305,13 @@ async function main() {
     'x-receipts': { type: 'string' },
     'x-snapshot': { type: 'string' },
     'forum-snapshot': { type: 'string' },
+    'reddit-snapshot': { type: 'string' },
     help: { type: 'boolean' },
   } });
   if (values.help) {
     process.stdout.write('Usage: node scripts/prepare-discussion-summary.mjs --x-receipts <path> [--date YYYY-MM-DD]\n'
       + 'For connector-fetched snapshots, also supply --x-snapshot <path> --forum-snapshot <path>.\n'
+      + 'Optionally supply --reddit-snapshot <path>. Without it, try the public Reddit endpoint.\n'
       + 'Receipts must be a JSON array of rows projected from the authorized Sites grok_x_reviews table.\n'
       + 'Fields: day, published_slot, reviewer_id, reviewed_at, received_count, approved_count.\n');
     return;
@@ -266,7 +328,13 @@ async function main() {
   const supplied = snapshotPaths.filter(Boolean);
   if (supplied.length === 1) throw new Error('Supply both snapshot files together.');
   const snapshots = supplied.length ? await Promise.all(supplied.map((file) => boundedJson(createReadStream(file), maxResponseBytes))) : undefined;
-  const input = await prepareDiscussionSummary({ date: values.date, xReceipts, snapshots });
+  const redditPath = values['reddit-snapshot'];
+  let provided = snapshots;
+  if (redditPath) {
+    const reddit = await boundedJson(createReadStream(redditPath), maxResponseBytes).catch(() => null);
+    provided = [snapshots?.[0], snapshots?.[1], reddit];
+  }
+  const input = await prepareDiscussionSummary({ date: values.date, xReceipts, snapshots: provided });
   process.stdout.write(`${JSON.stringify(input, null, 2)}\n`);
 }
 

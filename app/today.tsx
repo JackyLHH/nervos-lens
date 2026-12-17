@@ -35,7 +35,8 @@ function SummaryItems({ highlights, grouped = false }: { highlights: PublishedDi
           <p>
             {detail}
             {urls.map((url, linkIndex) => {
-              const label = new URL(url).hostname === "talk.nervos.org" ? "Nervos Talk" : "X";
+              const { hostname } = new URL(url);
+              const label = hostname === "talk.nervos.org" ? "Nervos Talk" : hostname === "www.reddit.com" ? "Reddit" : "X";
               const sourceLabel = `${label} source${urls.length > 1 ? ` ${linkIndex + 1}` : ""}`;
               return (
                 <Fragment key={url}>

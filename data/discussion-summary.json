@@ -3,10 +3,11 @@
     {
       "windowStart": "2026-12-16T00:00:00.000Z",
       "windowEnd": "2026-12-17T00:00:00.000Z",
-      "generatedAt": "2026-12-17T00:31:00.170Z",
+      "generatedAt": "2026-12-17T03:57:54.000Z",
       "sources": [
         "x",
-        "nervos-talk"
+        "nervos-talk",
+        "reddit"
       ],
       "overview": "CKB Mines appeared on testnet and Fibup introduced a pay-on-delivery service built on Fiber, with the Fiber product hackathon nearing its submission deadline. The DAO’s KeyMe proposal passed verification with its first payment on hold, while Nervos Network asked two market-data sites to reflect CKB’s opt-in post-quantum signature support.",
       "highlights": [
@@ -64,9 +65,9 @@
         },
         {
           "category": "Protocol & Infrastructure",
-          "detail": "A new Nervos Talk thread asked what would make a regression test worth paying for, opening a discussion about how to value that testing work.",
+          "detail": "CKBA shared a Builder Story interview with Arthur Zhang on Reddit. He explained how CellScript makes before-and-after cell states explicit and described an experimental Layer 2 for testing shared state and parallel execution.",
           "urls": [
-            "https://talk.nervos.org/t/11478"
+            "https://www.reddit.com/r/NervosNetwork/comments/1ym8t70/"
           ]
         }
       ],
@@ -116,15 +117,13 @@
           "likeCount": 24
         },
         {
-          "id": "x:2133192925290877228",
-          "source": "x",
-          "title": "CKBA details how Ethereum uses nonces and chain IDs for transaction replay protection, compared to Bitcoin Cash's Fork ID.",
-          "url": "https://x.com/ckba_build/status/2133192925290877228",
-          "publishedAt": "2026-12-16T13:30:00.000Z",
-          "updatedAt": "2026-12-16T13:30:00.000Z",
-          "replyCount": 2,
-          "viewCount": 508,
-          "likeCount": 19
+          "id": "reddit:1ym8t70",
+          "source": "reddit",
+          "title": "Builders Story",
+          "url": "https://www.reddit.com/r/NervosNetwork/comments/1ym8t70/",
+          "publishedAt": "2026-12-16T12:48:27.872Z",
+          "updatedAt": "2026-12-16T12:48:27.872Z",
+          "replyCount": 1
         },
         {
           "id": "x:2133171447086604538",

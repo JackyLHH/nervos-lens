@@ -3,16 +3,17 @@ import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory,
 } from "./discussion-summary-categories";
 import { discussionDayMs } from "./discussion-window";
+import { readDiscussionSummarySources, redditDiscussionUrl } from "./discussion-summary-sources";
 
 export { discussionSummaryArchiveDays };
 
-const summarySources = ["x", "nervos-talk"] as const;
 const sourceHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com", "talk.nervos.org"]);
 const featuredLimit = 10;
 const featuredFields = new Set(["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount", "viewCount", "likeCount"]);
 const featuredUrls = {
   x: /^https:\/\/x\.com\/(?<author>[A-Za-z0-9_]{1,15})\/status\/(?<id>[1-9]\d{0,19})$/,
   "nervos-talk": /^https:\/\/talk\.nervos\.org\/t\/(?<id>[1-9]\d{0,15})$/,
+  reddit: redditDiscussionUrl,
 };
 
 type SummaryHighlight = { category?: DiscussionSummaryCategory; title?: string; detail: string; urls: string[] };
@@ -21,7 +22,7 @@ export type PublishedDiscussionSummary = {
   windowStart: string;
   windowEnd: string;
   generatedAt: string;
-  sources: typeof summarySources;
+  sources: NonNullable<ReturnType<typeof readDiscussionSummarySources>>;
   highlights: SummaryHighlight[];
   featuredDiscussions: Topic[];
 };
@@ -42,7 +43,7 @@ function isCount(value: unknown): value is number | null {
   return value === null || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
 }
 
-function summaryHighlight(value: unknown): SummaryHighlight | null {
+function summaryHighlight(value: unknown, includeReddit: boolean): SummaryHighlight | null {
   const row = record(value);
   if (!row) return null;
   const title = typeof row.title === "string" ? row.title.trim() : undefined;
@@ -60,7 +61,7 @@ function summaryHighlight(value: unknown): SummaryHighlight | null {
     const url = typeof value === "string" ? getExternalUrl(value) : null;
     if (!url) return null;
     const { hostname, port } = new URL(url);
-    if (port || !sourceHosts.has(hostname)) return null;
+    if (port || !(sourceHosts.has(hostname) || includeReddit && redditDiscussionUrl.test(url))) return null;
     urls.add(url);
   }
   return { ...(category && { category }), ...(title && { title }), detail, urls: [...urls] };
@@ -68,7 +69,7 @@ function summaryHighlight(value: unknown): SummaryHighlight | null {
 
 function featuredDiscussion(value: unknown, start: number, end: number): Topic | null {
   const row = record(value);
-  if (!row || (row.source !== "x" && row.source !== "nervos-talk") || typeof row.url !== "string"
+  if (!row || (row.source !== "x" && row.source !== "nervos-talk" && row.source !== "reddit") || typeof row.url !== "string"
     || typeof row.title !== "string" || row.title.length > (row.source === "x" ? 500 : 350)
     || Object.keys(row).some((field) => !featuredFields.has(field))) return null;
 
@@ -84,19 +85,19 @@ function featuredDiscussion(value: unknown, start: number, end: number): Topic |
   const updated = summaryTime(row.updatedAt);
   if (id !== row.id || !title
     || !Number.isFinite(published) || !Number.isFinite(updated) || published > updated || updated < start || updated >= end
+    || (source === "reddit" && published !== updated)
     || !isCount(replyCount) || !isCount(viewCount) || !isCount(likeCount)) return null;
 
   return {
     id, source, title, url, publishedAt: new Date(published).toISOString(), updatedAt: new Date(updated).toISOString(),
-    replyCount, viewCount, likeCount, ...(match.author && { author: match.author }),
+    replyCount, viewCount, likeCount, ...(match.author && { author: match.author }), ...(match.subreddit && { subreddit: match.subreddit }),
   };
 }
 
 export function readDiscussionSummary(value: unknown): PublishedDiscussionSummary | null {
   const summary = record(value);
-  const sources = summary?.sources;
-  if (!summary || !Array.isArray(sources) || sources.length !== summarySources.length
-    || !summarySources.every((source) => sources.includes(source))) return null;
+  const sources = readDiscussionSummarySources(summary?.sources);
+  if (!summary || !sources) return null;
 
   if (!Array.isArray(summary.highlights) || summary.highlights.length > discussionSummaryHighlightLimit) return null;
 
@@ -111,7 +112,7 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
   const featuredIds = new Set<string>();
   for (const value of featured) {
     const discussion = featuredDiscussion(value, start, end);
-    if (!discussion || featuredIds.has(discussion.id)) return null;
+    if (!discussion || discussion.source === "telegram" || !sources.includes(discussion.source) || featuredIds.has(discussion.id)) return null;
     featuredIds.add(discussion.id);
     featuredDiscussions.push(discussion);
   }
@@ -119,7 +120,7 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
   const highlights: SummaryHighlight[] = [];
   let categorized: boolean | undefined;
   for (const value of summary.highlights) {
-    const highlight = summaryHighlight(value);
+    const highlight = summaryHighlight(value, sources.includes("reddit"));
     if (!highlight) return null;
     const hasCategory = highlight.category !== undefined;
     if (categorized !== undefined && hasCategory !== categorized) return null;
@@ -131,7 +132,7 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
     windowStart: new Date(start).toISOString(),
     windowEnd: new Date(end).toISOString(),
     generatedAt: new Date(generated).toISOString(),
-    sources: summarySources,
+    sources,
     highlights,
     featuredDiscussions,
   };
