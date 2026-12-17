@@ -34,7 +34,7 @@
   font-size: 1rem;
 }
 
-.today-masthead + .sources { margin-top: clamp(1rem, 2.6vw, 1.5rem); }
+.today-content { display: flow-root; }
 
 .today-brief {
   display: grid;
@@ -107,89 +107,8 @@
 .today-feed-button:hover { background: var(--accent-dark, #39256c); border-color: var(--accent-dark, #39256c); }
 .today-overview button:focus-visible { outline-color: var(--today-accent); }
 
-.today-event-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  padding-top: 1rem;
-}
-
-.today-event-grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
-
-.today-event {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 1.1rem 1.3rem;
-  border: 1px solid var(--today-rule);
-  border-radius: 0.5rem;
-  background: var(--today-paper);
-}
-
-.today-event:hover, .today-event:focus-within { border-color: #a899cb; }
-.today-event:has(.today-event-title:hover) .today-event-title { color: var(--today-accent); }
-
-.today-event-kicker {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.75rem;
-  margin-bottom: 0.64rem;
-  font-size: 0.875rem;
-}
-
-.today-event-category { color: var(--today-accent); font-weight: 700; }
-.today-event-status { color: var(--today-muted); }
-.today-event h3 { margin: 0; padding-bottom: 0.88rem; line-height: 1.3; }
-
-.today-event-title {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-weight: 740;
-  font-size: 1.17rem;
-  line-height: 1.35;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.today-event-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.65rem;
-  margin-top: auto;
-  padding-top: 0.45rem;
-  border-top: 1px solid var(--today-rule);
-  color: var(--today-muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.today-discussion-details { display: flex; flex-wrap: wrap; gap: 0.18rem 0.75rem; }
-.today-original-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  min-height: 1.85rem;
-  color: var(--today-accent);
-  font-weight: 660;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
-}
-.today-original-link:hover { color: var(--accent-dark, #39256c); }
-
-@media (max-width: 48rem) {
-  .today-event-grid { grid-template-columns: minmax(0, 1fr); }
-}
-
 @media (max-width: 36rem) {
   .today-masthead { flex-wrap: wrap; gap: 0.8rem; padding-bottom: 0.95rem; }
   .today-masthead-description { margin-top: 0.48rem; }
   .today-brief { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; margin-block: 1rem 1.15rem; padding-block: 0.82rem; }
-  .today-event { padding: 1rem; }
 }

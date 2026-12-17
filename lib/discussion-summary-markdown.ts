@@ -1,7 +1,8 @@
+import { sourceLabels, topicCountFormat } from "./briefing";
 import { briefingReportingDay, formatBriefingDate } from "./daily-briefing-date";
-import { discussionSummaryCategories } from "./discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
 import { redditDiscussionUrl } from "./discussion-summary-sources";
+import { briefingHighlightGroups, formatSummaryGeneratedTime, getTodayContent } from "./today-content";
 
 const xHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"]);
 
@@ -14,7 +15,7 @@ function text(value: string): string {
     .replace(/\bwww\./gi, (prefix) => `${prefix.slice(0, -1)}\\.`);
 }
 
-function sourceLink(value: string, title?: string): string | null {
+function sourceLink(value: string): string | null {
   const url = URL.parse(value);
   if (!url || url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash) return null;
   const originalTopic = /^\/t\/(?:[^/]+\/)?[1-9]\d{0,15}(?:\/[1-9]\d*)?\/?$/;
@@ -23,36 +24,41 @@ function sourceLink(value: string, title?: string): string | null {
     : redditDiscussionUrl.test(url.href) ? "Reddit" : xHosts.has(url.hostname) && originalPost.test(url.pathname) ? "X" : null;
   if (!label) return null;
 
-  return `[${text(title ?? label)}](<${url.href}>)`;
+  return `[${label}](<${url.href}>)`;
 }
 
 function highlightLine(highlight: PublishedDiscussionSummary["highlights"][number]): string {
-  const links = highlight.urls.map((url) => sourceLink(url)).filter(Boolean);
-  return `- ${text(highlight.detail)}${links.length ? ` (${links.join(" · ")})` : ""}`;
+  const links = highlight.urls.map(sourceLink).filter(Boolean);
+  return `- ${text(highlight.detail)}${links.length ? ` ${links.join(" · ")}` : ""}`;
 }
 
-export function discussionSummaryMarkdown(issue: PublishedDiscussionSummary): string {
-  const date = formatBriefingDate(briefingReportingDay(issue));
+export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary): string {
+  const reportingDay = briefingReportingDay(issue);
+  const date = formatBriefingDate(reportingDay);
+  const { telegram } = getTodayContent(issue, reportingDay);
   const lines = [
     `# ${date} Daily Briefing`, "", "## Discussion summary", "",
-    `Reporting window (UTC): ${date}`,
+    `Reporting window (UTC): ${date}`, "",
+    `Generated (UTC): ${formatSummaryGeneratedTime(issue.generatedAt)}`, "",
+    `Sources: ${issue.sources.map((source) => sourceLabels[source]).join(" · ")}`,
   ];
 
-  for (const category of discussionSummaryCategories) {
-    const items = issue.highlights.filter((highlight) => highlight.category === category);
-    if (items.length) lines.push("", `### ${text(category)}`, "", ...items.map(highlightLine));
-  }
-  const uncategorized = issue.highlights.filter(({ category }) => !category);
-  if (uncategorized.length) lines.push("", ...uncategorized.map(highlightLine));
-  if (!issue.highlights.length) lines.push("", "No highlights for this reporting window.");
-
-  lines.push("", "## Worth Reading", "");
-  if (issue.featuredDiscussions.length) {
-    for (const topic of issue.featuredDiscussions) {
-      lines.push(`- ${sourceLink(topic.url, topic.title) ?? text(topic.title)}`);
+  const groups = briefingHighlightGroups(issue);
+  if (groups.length > 0) {
+    for (const { category, highlights } of groups) {
+      lines.push("", `### ${text(category)}`, "", ...highlights.map(highlightLine));
     }
+  } else if (issue.highlights.length > 0) {
+    lines.push("", ...issue.highlights.map(highlightLine));
   } else {
-    lines.push("No discussions were selected for this issue.");
+    lines.push("", "No highlights for this reporting window.");
+  }
+
+  if (telegram) {
+    lines.push("", "## Telegram", "", `### ${formatBriefingDate(telegram.date)}`, "",
+      `- Messages: ${topicCountFormat.format(telegram.messageCount)}`,
+      `- Distinct users: ${topicCountFormat.format(telegram.participantCount)}`);
+    for (const paragraph of telegram.paragraphs) lines.push("", text(paragraph));
   }
   return `${lines.join("\n")}\n`;
 }
