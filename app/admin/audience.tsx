@@ -7,7 +7,7 @@ import "./audience.css";
 const sectionLabels: Record<string, string> = {
   today: "Nervos Today", feed: "All sources", x: "X", "nervos-talk": "Nervos Talk",
   reddit: "Reddit", telegram: "Telegram", digest: "Daily Briefing archive", issue: "Individual briefings",
-  event: "Event details",
+  event: "Event details", methodology: "Methodology",
 };
 const date = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
 const number = new Intl.NumberFormat("en-US");

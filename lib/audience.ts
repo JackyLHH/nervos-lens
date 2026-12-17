@@ -1,4 +1,4 @@
-const sections = ["today", "feed", "x", "nervos-talk", "reddit", "telegram", "digest", "issue", "event"] as const;
+const sections = ["today", "feed", "x", "nervos-talk", "reddit", "telegram", "digest", "issue", "event", "methodology"] as const;
 export type Section = typeof sections[number];
 export type Action = "pdf" | "jpg" | "markdown" | "shareX" | "originals";
 const kinds = ["view", "time", "pdf", "jpg", "markdown", "shareX", "originals"] as const;
@@ -19,6 +19,7 @@ export function audiencePath(section: Section, reportingDay?: string) {
   if (section === "today") return "/";
   if (section === "feed") return "/discussions";
   if (section === "digest") return "/daily-briefing";
+  if (section === "methodology") return "/methodology";
   if (section === "event") return "/event";
   if (section === "issue") return reportingDay && /^\d{4}-\d{2}-\d{2}$/.test(reportingDay)
     ? "/daily-briefing/" + reportingDay : "/daily-briefing/issue";

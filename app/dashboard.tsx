@@ -8,6 +8,7 @@ import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
 import { editionFiles, telegramSummaryTitle } from "../lib/edition";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { isInDiscussionWindow } from "../lib/discussion-window";
+import { Methodology } from "./methodology";
 import { DailyDigest } from "./daily-digest";
 import { AudienceTracker } from "./audience-tracker";
 import { EventDetail } from "./event-detail";
@@ -22,7 +23,7 @@ import "./discussions-preview.css";
 
 const platforms = ["x", "nervos-talk", "reddit", "telegram"] as const;
 const allFeedSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
-type View = "today" | "feed" | "digest" | "event";
+type View = "today" | "feed" | "digest" | "event" | "methodology";
 type FeedSource = SourceId | "all";
 type Snapshot = {
   sources: { id: SourceId; status: "active" | "degraded" }[];
@@ -61,6 +62,7 @@ const navigation = [
   ["today", "Nervos Today"],
   ["feed", "Discussions"],
   ["digest", "Daily Briefing"],
+  ["methodology", "Methodology"],
 ] as const;
 
 const hourMs = 60 * 60 * 1000;
@@ -125,7 +127,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   useEffect(() => {
     if (previousVisit.current === visitKey) return;
     previousVisit.current = visitKey;
-    if (view === "today" || view === "digest" || view === "event") router.refresh();
+    if (view !== "feed") router.refresh();
   }, [router, view, visitKey]);
 
   useEffect(() => {
@@ -292,6 +294,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     if (path !== window.location.pathname + window.location.search) {
       window.history.pushState(null, "", path);
     } else {
+      if (window.location.hash) window.history.replaceState(null, "", path);
       setRepeatVisit((count) => count + 1);
     }
     if (next !== view) window.scrollTo({ top: 0, behavior: "instant" });
@@ -454,6 +457,8 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
             <TodayOverview publishedSummary={publishedSummary} onOpenFeed={() => openFeed()} />
           )}
+
+          {view === "methodology" && <Methodology latest={publishedSummary} />}
 
           {view === "event" && event && (
             <EventDetail event={event} backLabel={eventIssue ? "Back to Daily Briefing" : undefined}

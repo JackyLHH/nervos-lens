@@ -1,0 +1,171 @@
+import Link from "next/link";
+import { useEffect, type ReactNode } from "react";
+import { coverageLabels } from "../lib/community-sentiment";
+import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-date";
+import { discussionSummaryArchiveDays, discussionSummaryHighlightLimit } from "../lib/discussion-summary-categories";
+import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
+import { editionFigures, editionFiles } from "../lib/edition";
+import { PlatformIcon } from "./source-stats";
+import "./methodology.css";
+
+const chapters = [
+  ["edition", "The daily edition"],
+  ["collection", "Sources & collection"],
+  ["metrics", "Discussion metrics"],
+  ["topics", "Hot Topics"],
+  ["mood", "Community Mood"],
+  ["network", "Market & network data"],
+] as const;
+const ranking = [
+  ["Contributors", 30, "How many distinct authors brought up the topic."],
+  ["Mentions", 25, "How often the topic appeared after grouping repeated comments."],
+  ["Growth", 20, "How much the topic gained as a share of discussion."],
+  ["Platforms", 15, "How broadly the discussion spread across sources."],
+  ["Engagement", 10, "How much interaction the posts attracted, with less weight on unusually large counts."],
+] as const;
+const chapterNumber = (n: number) => String(n + 1).padStart(2, "0");
+
+function SectionLink({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
+  const hash = "#" + id;
+  return (
+    <Link href={hash} prefetch={false} className={className} onNavigate={(event) => {
+      const target = document.getElementById(id);
+      if (!target) return;
+      event.preventDefault();
+      // Keep the dashboard's history state when moving inside this article.
+      if (location.hash !== hash) window.history.pushState(null, "", hash);
+      target.focus({ preventScroll: true });
+      target.scrollIntoView();
+    }}>{children}</Link>
+  );
+}
+
+function Chapter({ index, children }: { index: number; children: ReactNode }) {
+  const [id, title] = chapters[index];
+  return (
+    <section id={id} tabIndex={-1} aria-labelledby={id + "-title"} className="method-chapter">
+      <h2 id={id + "-title"}><span aria-hidden="true">{chapterNumber(index)}</span>{title}</h2>
+      {children}
+      <SectionLink id="contents" className="method-back">Back to contents ↑</SectionLink>
+    </section>
+  );
+}
+
+const platforms = [
+  ["x", "X", "00:00 & 12:00 UTC",
+    "Grok searches tracked accounts and public discussions in English and Chinese. Each run covers the preceding 12 hours. It keeps price calls, criticism and complaints, removes duplicate post IDs and excludes unrelated uses of the same name.",
+    "List view gives an English summary. Cards show the original post in its own language. New posts take priority over rechecking older engagement counts."],
+  ["nervos-talk", "Nervos Talk", "Hourly",
+    "The feed lists forum topics by their original publication date. Each refresh also updates engagement on recent topics.",
+    "The sentiment analysis can include new replies to older threads. A reply can influence today’s mood even when the thread falls outside the feed filter."],
+  ["reddit", "Reddit", "00:00 & 12:00 UTC",
+    "Tavily searches r/NervosNetwork and Reddit more broadly for Nervos and CKB. Searches for “Fiber Network” also require Nervos or CKB context. Each search overlaps the previous three days to catch late arrivals. We count each thread ID once.",
+    "Some posts have only a headline or an estimated date. We exclude uncertain dates from sentiment analysis. Searches pause when the monthly free allowance runs out and resume when credits return."],
+  ["telegram", "Telegram", "Manual imports",
+    "We combine authorized group exports into a summary for each completed UTC day. We exclude identified bots, group verification prompts and service messages.",
+    "Only messages approved for analysis can contribute to sentiment. Readers see summaries and aggregate counts. Chat transcripts and individual mood labels stay private."],
+] as const;
+
+export function Methodology({ latest }: { latest: PublishedDiscussionSummary | null }) {
+  const data = latest?.sentiment;
+  const day = latest && briefingReportingDay(latest);
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (hash !== "contents" && !chapters.some(([id]) => id === hash)) return;
+    // The newspaper fonts can change the height of every preceding chapter.
+    const target = document.getElementById(hash);
+    void document.fonts.ready.then(() => {
+      if (target?.isConnected && window.location.hash === "#" + hash) target.scrollIntoView();
+    });
+  }, []);
+  return (
+    <article className="methodology" aria-labelledby="method-title">
+      <header className="method-heading">
+        <h1 id="method-title">Methodology</h1>
+        <p>How Nervos Lens collects discussions, selects stories and measures community sentiment.</p>
+      </header>
+      <div className="method-layout">
+        <nav aria-label="On this page" id="contents" tabIndex={-1} className="method-index">
+          <h2>On this page</h2>
+          <ol>
+            {chapters.map(([id, title], index) => <li key={id}>
+              <SectionLink id={id}><span aria-hidden="true">{chapterNumber(index)}</span>{title}</SectionLink>
+            </li>)}
+          </ol>
+        </nav>
+        <div className="method-body">
+          <Chapter index={0}>
+            <p>Each issue of <Link href="/">Nervos Today</Link> covers one complete UTC day. Codex starts preparing the issue at 00:30 UTC the following day. <strong>Reporting window (UTC)</strong> gives the date covered. <strong>Generated (UTC)</strong> tells you when the issue was prepared.</p>
+            <dl className="method-definitions">
+              <div><dt>Top Story</dt><dd>The lead covers a concrete development, such as a release, a proposal decision or a security update. The accompanying artwork is an AI-generated illustration.</dd></div>
+              <div><dt>Ecosystem Digest</dt><dd>Codex selects up to {discussionSummaryHighlightLimit} stories from X, Nervos Talk and Reddit, including the lead. It combines reports about the same event and groups stories by what changed. A grant decision belongs under DAOs &amp; Funding. A product release from the same team goes under Apps &amp; Ecosystem Projects. Each story links to its sources.</dd></div>
+              <div><dt>Telegram Summary</dt><dd>The homepage shows the latest available summary, which can be older or newer than the issue. Archived editions include only a summary matching the reporting date.</dd></div>
+            </dl>
+            <p><Link href="/?view=digest">Daily Briefing</Link> keeps {discussionSummaryArchiveDays} days of issues. Open a cover to read the edition or download a PDF, JPG or Markdown copy.</p>
+          </Chapter>
+          <Chapter index={1}>
+            <p>The <Link href="/?view=feed">Discussions</Link> feed combines X, Nervos Talk and Reddit in reverse chronological order. Telegram has its own summary view. Each source covers only what the collector could retrieve.</p>
+            <div className="method-sources">
+              {platforms.map(([id, title, cadence, summary, caveat]) => (
+                <section key={id}>
+                  <h3><Link href={"/?view=feed&source=" + id} prefetch={false}><PlatformIcon source={id} />{title}<span aria-hidden="true">↗</span></Link></h3>
+                  <div className="method-frequency">{cadence}</div>
+                  <p>{summary}</p><p>{caveat}</p>
+                </section>
+              ))}
+            </div>
+            <p><strong>Last collection</strong> shows the latest recorded update. <strong>Next collection</strong> is the planned run. The feed displays these times in your browser’s local time zone. A dash means a value is unavailable or no run is scheduled.</p>
+          </Chapter>
+          <Chapter index={2}>
+            <p>The feed opens on the past seven days. Switching to 24 hours or 30 days filters posts by when they first appeared. The engagement numbers are totals at the last observation. A filter change leaves those totals intact.</p>
+            <dl className="method-definitions">
+              <div><dt>Post counts</dt><dd>Source cards count collected posts or topics in each window. Search narrows the list below the cards. The X feed holds up to 2,000 posts. A “+” marks a lower bound and “Counted as of” gives the time of a saved count.</dd></div>
+              <div><dt>Views &amp; likes</dt><dd>Views measure exposure and can include multiple views by one person. Likes reflect platform reactions. On Nervos Talk we use the topic’s like count. X and Nervos Talk sort by views by default.</dd></div>
+              <div><dt>Replies &amp; reposts</dt><dd>Replies count responses or comments. Reposts count shares reported by X. These numbers can lag behind the original platform.</dd></div>
+              <div><dt>Participants</dt><dd>Nervos Talk counts the author and each distinct person who replies. If one author starts a topic and two other people each reply three times, that makes six replies and three participants.</dd></div>
+              <div><dt>Reddit score</dt><dd>Reddit’s displayed net vote score determines the default order. A missing score or reply count means the value was unavailable when collected.</dd></div>
+              <div><dt>Telegram counts</dt><dd>The card counts messages across completed UTC days ending on the most recent summary date. Each daily summary counts a sender once across all included groups, even if they wrote many messages.</dd></div>
+            </dl>
+          </Chapter>
+          <Chapter index={3}>
+            <p>Hot Topics ranks up to five subjects from the wider discussion sample. A topic can rank highly without becoming a news story. For example, price predictions count toward discussion even when the digest has no price story.</p>
+            <p>AI groups different names for the same topic across languages and merges repeated claims. For each topic, an author contributes at most one mention per UTC day. Each factor is scaled against the strongest topic for that factor.</p>
+            <dl className="method-weights">
+              {ranking.map(([name, weight, description]) => <div key={name}>
+                <dt>{name}</dt><dd><span className="method-weight"><i style={{ width: weight / 30 * 100 + "%" }} />{weight}%</span>{description}</dd>
+              </div>)}
+            </dl>
+            <p>Arrows compare a topic’s share of mentions with the preceding seven days. An increase of at least 25% earns ↑ and a decrease of at least 20% earns ↓. Smaller changes, including any shift under two percentage points, get →. We omit arrows when coverage is incomplete or there is too little evidence for comparison.</p>
+          </Chapter>
+          <Chapter index={4}>
+            <p><strong>Today</strong> refers to the issue’s UTC date. <strong>Past 7 days</strong> includes that day and the six preceding dates. We calculate the weekly result from the underlying discussions, so a quiet day and a busy day can have different weights.</p>
+            {latest && day && data?.today.mood && (
+              <aside className="method-example">
+                <Link href={editionFiles(latest, false).permalink}>Read the {formatBriefingDate(day)} issue ↗</Link>
+                <p>Positive opinions accounted for <strong>{data.today.mood.positive}%</strong> of the weighted sample. Neutral opinions made up {data.today.mood.neutral}% and negative opinions {data.today.mood.negative}%. These shares describe the discussion we could observe. They cannot tell us how many CKB holders felt positive.</p>
+                {data.gaps.length > 0 && <p>{data.gaps.map(gap => coverageLabels[gap]).join(" ")}</p>}
+              </aside>
+            )}
+            <p>Grok can classify X posts as it reads them. Codex reviews those labels alongside available forum posts and replies, Reddit content and approved Telegram messages. An endorsement of a release can count as positive, a factual announcement as neutral and a complaint about a bug as negative. A headline alone can identify a topic without providing a reliable opinion.</p>
+            <p>Each account gets one vote per stance, subject area and UTC day. We weight votes by confidence and give promotional posts a quarter of their usual weight. As a platform contributes more votes, each carries less weight. Accounts on different platforms count separately.</p>
+            <p>We require at least five reliable opinions from three distinct voices to publish percentages. We omit unclear statements and ratings below 0.55 on a confidence scale from 0 to 1. Missing posts never count as neutral. Positive, neutral and negative shares add up to 100% after rounding.</p>
+            <p>Search gaps, missing replies, sarcasm and translation can affect the result. People who never post are outside the sample. See the <a href="https://github.com/JackyLHH/nervos-lens/blob/main/scripts/community-sentiment.mjs">ranking and weighting code ↗</a> for the calculations.</p>
+          </Chapter>
+          <Chapter index={5}>
+            <p>The figures beneath the masthead refer to the issue date. They stay tied to that date as market conditions change.</p>
+            <dl className="method-definitions">
+              <div><dt>Price</dt><dd>CKB’s closing price in US dollars, taken from <a href="https://www.coingecko.com/en/coins/nervos-network/historical_data">CoinGecko</a> at 00:00 UTC the following day. We display five decimal places.</dd></div>
+              <div><dt>Market cap</dt><dd>The value of circulating CKB at 00:00 UTC on the reporting day, in millions of US dollars to one decimal place. CoinGecko’s opening market cap and closing price refer to different moments.</dd></div>
+              <div><dt>Hash rate</dt><dd>The average computing power used to mine CKB, in quadrillions of hashes per second (PH/s) to two decimal places. <a href="https://explorer.nervos.org/charts/hash-rate">CKB Explorer</a> uses a UTC+8 day for this average.</dd></div>
+            </dl>
+            {day && <div className="method-figures">
+              <span>{formatBriefingDate(day)}</span>
+              {editionFigures(day).map(({ label, value, source }) => <a key={label} href={source}>{label} <b>{value}</b></a>)}
+            </div>}
+            <p>If a provider has no matching observation, we use a saved value for that same date when available. Otherwise we show a dash.</p>
+          </Chapter>
+        </div>
+      </div>
+    </article>
+  );
+}

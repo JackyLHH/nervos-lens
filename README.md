@@ -2,7 +2,7 @@
 
 # Nervos Lens
 
-[**nervoslens.top**](https://nervoslens.top) · [Discussions](https://nervoslens.top/?view=feed) · [Daily Briefing](https://nervoslens.top/?view=digest)
+[**nervoslens.top**](https://nervoslens.top) · [Discussions](https://nervoslens.top/?view=feed) · [Daily Briefing](https://nervoslens.top/?view=digest) · [Methodology](https://nervoslens.top/?view=methodology)
 
 Nervos Lens is an independent English-language publication about the Nervos CKB ecosystem. Read the day's lead story, follow a proposal back to the forum, or see what developers and community members are discussing.
 
