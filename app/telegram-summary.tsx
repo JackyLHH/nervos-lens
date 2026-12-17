@@ -46,7 +46,7 @@ export function TelegramSummary() {
   return (
     <section className="telegram-summary" aria-labelledby="telegram-summary-title">
       <header className="telegram-summary-header">
-        <h2 id="telegram-summary-title">Telegram Discussion Summary</h2>
+        <h2 id="telegram-summary-title">{telegramSummaryTitle}</h2>
       </header>
 
       <ol className="telegram-summary-days" role="list">

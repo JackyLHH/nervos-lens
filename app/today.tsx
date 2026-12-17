@@ -157,7 +157,7 @@ function PublishedSummary({ summary, hasTelegram, onOpenFeed }: {
             <h2 id="lead-headline">{lead.headline}</h2>
             <div className="lead-plate">
               <Image src={lead.plate.src} alt={lead.plate.alt}
-                width={1536} height={1024} sizes="(max-width: 700px) 90vw, (min-width: 1600px) 600px, 40vw" preload />
+                width={1536} height={1024} sizes="(max-width: 44rem) min(80vw, 21rem), min(29vw, 31rem)" preload />
             </div>
             <Story item={lead.item} />
           </article>

@@ -8,7 +8,7 @@ const hashRate = "https://explorer.nervos.org/charts/hash-rate";
 const markets: Record<string, { closeUsd: number | null; marketCapUsd: number | null; hashRatePhs: number | null }> = marketData;
 
 export const digestTitle = "Ecosystem Digest";
-export const telegramSummaryTitle = "Telegram Discussion Summary";
+export const telegramSummaryTitle = "Telegram Summary";
 
 export function editionFigures(day: string) {
   const row = markets[day];

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
 import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
-import { editionFiles } from "../lib/edition";
+import { editionFiles, telegramSummaryTitle } from "../lib/edition";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
@@ -53,7 +53,7 @@ const feedTitles = {
   x: "X",
   reddit: "Reddit posts",
   "nervos-talk": "Nervos Talk",
-  telegram: "Telegram Discussion Summary",
+  telegram: telegramSummaryTitle,
 } as const;
 
 const navigation = [
