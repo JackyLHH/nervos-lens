@@ -1,4 +1,4 @@
-import { coverageLabels, platformNames, type CommunitySentiment, type SentimentWindow } from "../lib/community-sentiment";
+import type { CommunitySentiment, SentimentWindow } from "../lib/community-sentiment";
 
 const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const trendMark = { up: "↑", down: "↓", steady: "→" };
@@ -32,8 +32,6 @@ function Period({ period, label, partial }: { period: SentimentWindow; label: st
         <div><dt>Market</dt><dd>{period.market}</dd></div>
         <div><dt>Ecosystem</dt><dd>{period.ecosystem}</dd></div>
       </dl>
-      {period.note && <p>{period.note}</p>}
-      <div className="sentiment-sources">{sources.map(s => platformNames[s]).join(" · ")}</div>
     </section>
   );
 }
@@ -50,17 +48,6 @@ export function SentimentColumn({ data }: { data: CommunitySentiment }) {
         <Period label="Today" period={data.today} partial={data.partial} />
         <Period label="Past 7 days" period={data.week} partial={data.partial} />
       </div>
-      <details>
-        <summary>Sources &amp; method</summary>
-        <p>Today follows the issue’s UTC date. The week ends on that date. Counts include posts,
-          replies and grouped chat messages after deduplication.</p>
-        <p>AI estimates tone from the available text. Repeated opinions, promotions and high-volume
-          sources have less influence. Unclear text can inform topics without a mood vote.
-          Percentages describe the weighted sample. Individual users may hold several views.</p>
-        <p>Topics reflect contributors, mentions, growth, platform reach and engagement.
-          Arrows compare discussion share with the preceding week when coverage allows.</p>
-        {data.gaps.length > 0 && <p>{data.gaps.map(g => coverageLabels[g]).join(" ")}</p>}
-      </details>
     </aside>
   );
 }

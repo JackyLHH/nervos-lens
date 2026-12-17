@@ -379,7 +379,7 @@
 .sentiment-switch input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; margin: 0; }
 .sentiment-switch label:has(:checked) { background: var(--ink); color: var(--surface); }
 .sentiment-switch label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.sentiment-period header, .sentiment-meta, .sentiment-sources, .sentiment-column details {
+.sentiment-period header, .sentiment-meta {
   font: 500 .78rem/1.45 var(--font); color: var(--subtle);
 }
 .sentiment-period header { display: flex; justify-content: space-between; flex-wrap: wrap; color: var(--ink); }
@@ -408,8 +408,6 @@
 }
 .sentiment-tones dd { font-weight: 680; }
 .sentiment-period p { font: italic 450 1rem/1.32 var(--serif); margin-block: .5rem; }
-.sentiment-column details summary { cursor: pointer; font-weight: 650; padding-block: .45rem; color: var(--ink); }
-.sentiment-column details p { margin-bottom: .5em; }
 @media screen {
   .with-sentiment { grid-template-columns: minmax(0, 1fr) max(30%, 19rem); }
   .front-story:has(.today-feed-button) .lead-plate { grid-row: 1 / 5; }
@@ -429,11 +427,11 @@
 @media print {
   .sentiment-column { border: 0; border-top: 1px solid; margin-top: 2mm; padding: 1.4mm 0 0; }
   .sentiment-column h2 { font-size: 12pt; margin-bottom: 1mm; }
-  .sentiment-switch, .sentiment-column details { display: none; }
+  .sentiment-switch { display: none; }
   .sentiment-periods { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
   .sentiment-period { position: relative; }
   .sentiment-period + .sentiment-period::before { content: ""; position: absolute; inset: 0 auto 0 -3mm; border-left: 1px solid #aaa; }
-  .sentiment-period :is(header,header strong,h3,.sentiment-meta,.sentiment-sources) { font-size: 6.9pt; line-height: 1.1; }
+  .sentiment-period :is(header,header strong,h3,.sentiment-meta) { font-size: 6.9pt; line-height: 1.1; }
   .sentiment-period h3 { border: 0; margin: .9mm 0 .4mm; padding: 0; }
   .sentiment-period ol { display: block; font-size: 8pt; line-height: 1.1; }
   .sentiment-period li { display: inline; font-size: 8pt; line-height: 1.1; padding: 0; }
