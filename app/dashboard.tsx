@@ -35,6 +35,15 @@ type XSnapshot = {
   countsAsOf: string | null;
   countsArePartial: boolean;
 };
+type RedditSnapshot = {
+  status: "active" | "pending" | "degraded";
+  items: (Topic & { source: "reddit"; subreddit: string })[];
+  lastCollectedAt: string | null;
+  nextCollectedAt: number | null;
+  trial: { completedDays: number; totalDays: number; ended?: boolean } | null;
+  preview: boolean;
+};
+type RedditResult = { snapshot: RedditSnapshot | null; failed: boolean; visitKey: string };
 
 const feedTitles = {
   x: "X",
@@ -55,12 +64,24 @@ function isSource(value: string | null): value is SourceId {
   return platforms.some((source) => source === value);
 }
 
+function countSourceTopics(items: readonly Topic[], source: SourceId, now: number): CollectionCounts {
+  const counts: CollectionCounts = { last24Hours: 0, last7Days: 0, last30Days: 0 };
+  for (const topic of items) {
+    if (topic.source !== source || !isInDiscussionWindow(topic.publishedAt, now)) continue;
+    counts.last30Days++;
+    if (isInDiscussionWindow(topic.publishedAt, now, 7)) counts.last7Days++;
+    if (isInDiscussionWindow(topic.publishedAt, now, 1)) counts.last24Hours++;
+  }
+  return counts;
+}
+
 export default function Dashboard({ publishedIssues }: { publishedIssues: readonly PublishedDiscussionSummary[] }) {
   const router = useRouter();
   const params = useSearchParams();
   const [forumResult, setForumResult] = useState<ForumResult | null>(null);
   const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
   const [xFailed, setXFailed] = useState(false);
+  const [redditResult, setRedditResult] = useState<RedditResult | null>(null);
   const [feedAgeSelection, setFeedAgeSelection] = useState<{ source: FeedSource; range: FeedAgeRange } | null>(null);
   const [query, setQuery] = useState("");
   const [repeatVisit, setRepeatVisit] = useState(0);
@@ -79,12 +100,17 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   const isAllFeed = view === "feed" && sourceId === "all";
   const isTalkFeed = view === "feed" && sourceId === "nervos-talk";
   const isXView = view === "feed" && sourceId === "x";
+  const isRedditView = view === "feed" && sourceId === "reddit";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
   const snapshot = forumResult?.snapshot ?? null;
   const failed = forumResult?.failed ?? false;
   const loading = forumResult?.visitKey !== visitKey;
   const xLoading = xSnapshot === null && !xFailed;
   const xConnected = xSnapshot?.status === "active";
+  const redditSnapshot = redditResult?.snapshot ?? null;
+  const redditLoading = redditSnapshot === null && redditResult?.visitKey !== visitKey;
+  const redditState = redditResult?.failed ? "degraded" : redditSnapshot?.status ?? "pending";
+  const redditAvailable = redditSnapshot?.status === "active" || Boolean(redditSnapshot?.lastCollectedAt);
 
   useEffect(() => {
     if (isRemovedCoverage) window.history.replaceState(null, "", "/");
@@ -113,6 +139,34 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
         }
       } finally {
         if (!controller.signal.aborted) setNow(Date.now());
+      }
+    }
+    void refresh();
+    return () => controller.abort();
+  }, [needsLiveSources, visitKey]);
+
+  useEffect(() => {
+    if (!needsLiveSources) return;
+    const controller = new AbortController();
+    async function refresh() {
+      try {
+        const response = await fetch("/api/reddit", { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("Reddit feed unavailable");
+        const data: RedditSnapshot = await response.json();
+        if (!Array.isArray(data.items) || !["active", "pending", "degraded"].includes(data.status)) {
+          throw new Error("Invalid Reddit feed");
+        }
+        if (!controller.signal.aborted) {
+          setRedditResult((current) => ({
+            snapshot: data.status === "degraded" && !data.trial ? current?.snapshot ?? data : data,
+            failed: data.status === "degraded",
+            visitKey,
+          }));
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setRedditResult((current) => ({ snapshot: current?.snapshot ?? null, failed: true, visitKey }));
+        }
       }
     }
     void refresh();
@@ -195,29 +249,26 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   const feedAgeRange = feedAgeSelection?.source === sourceId ? feedAgeSelection.range : defaultFeedAgeRange;
   const rangeDays = feedAgeRange.days;
   const topics = useMemo(() => {
-    const matching = [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])].filter((topic) => {
+    const matching = [...overviewTopics, ...(redditSnapshot?.items ?? [])].filter((topic) => {
       const matchesSource = isAllFeed ? allFeedSources.has(topic.source) : sourceId === "all" || topic.source === sourceId;
+      const attribution = topic.subreddit ? `r/${topic.subreddit}` : topic.author ? `@${topic.author}` : "";
       return matchesSource &&
         (now === null || isInDiscussionWindow(topic.publishedAt, now, rangeDays)) &&
-        `${topic.title} ${topic.author ? `@${topic.author}` : ""}`.toLowerCase().includes(normalizedQuery);
+        `${topic.title} ${attribution}`.toLowerCase().includes(normalizedQuery);
     });
-    return isAllFeed
+    return isAllFeed || isRedditView
       ? matching.sort((first, second) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt) || first.id.localeCompare(second.id))
       : matching.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
-  }, [snapshot, xSnapshot, isAllFeed, sourceId, normalizedQuery, now, rangeDays]);
-  const showsTopicCount = isForumView && (snapshot !== null || (isAllFeed && xSnapshot !== null));
-  const feedLoading = (isForumView && loading) || ((isAllFeed || isXView) && xLoading);
-  const talkCounts = useMemo(() => {
-    if (!snapshot || now === null) return null;
-    const counts: CollectionCounts = { last24Hours: 0, last7Days: 0, last30Days: 0 };
-    for (const topic of snapshot.items) {
-      if (topic.source !== "nervos-talk" || !isInDiscussionWindow(topic.publishedAt, now)) continue;
-      counts.last30Days++;
-      if (isInDiscussionWindow(topic.publishedAt, now, 7)) counts.last7Days++;
-      if (isInDiscussionWindow(topic.publishedAt, now, 1)) counts.last24Hours++;
-    }
-    return counts;
-  }, [snapshot, now]);
+  }, [overviewTopics, redditSnapshot, isAllFeed, isRedditView, sourceId, normalizedQuery, now, rangeDays]);
+  const showsTopicCount = isForumView && (snapshot !== null || (isAllFeed && (xSnapshot !== null || redditAvailable)));
+  const feedLoading = (isForumView && loading) || ((isAllFeed || isXView) && xLoading)
+    || ((isAllFeed || isRedditView) && redditLoading);
+  const talkCounts = useMemo(() =>
+    snapshot && now !== null ? countSourceTopics(snapshot.items, "nervos-talk", now) : null,
+  [snapshot, now]);
+  const redditCounts = useMemo(() =>
+    redditSnapshot && redditAvailable && now !== null ? countSourceTopics(redditSnapshot.items, "reddit", now) : null,
+  [redditSnapshot, redditAvailable, now]);
   // The forum schedule in vercel.json matches the start of each Beijing hour.
   const nextTalkCollectionAt = now === null ? null : (Math.floor(now / hourMs) + 1) * hourMs;
 
@@ -244,7 +295,8 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
   function renderFeedToolbar(displayOptions?: ReactNode) {
     const showsXPostCount = isXView && xConnected && now !== null;
-    const countLabel = showsXPostCount ? "post" : showsTopicCount ? "topic" : null;
+    const countLabel = showsXPostCount || (isRedditView && redditAvailable) ? "post" : showsTopicCount ? "topic" : null;
+    const searchPlaceholder = isRedditView ? "Search titles or communities" : "Search topics or authors";
     return (
       <>
         <div className="feed-toolbar">
@@ -257,17 +309,12 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           <div className="feed-controls">
             <FeedAgeFilter label="Filter by post age" range={feedAgeRange}
               onChange={(range) => setFeedAgeSelection({ source: sourceId, range })} />
-            {sourceId !== "all" && !isXView && (
-              <button type="button" className="all-sources" aria-label="View all sources" onClick={() => openFeed()}>
-                View all
-              </button>
-            )}
             {displayOptions}
-            {(isForumView || isXView) && (
+            {(isForumView || isXView || isRedditView) && (
               <label className="search">
-                <span className="sr-only">Search by topic or author</span>
+                <span className="sr-only">{isRedditView ? searchPlaceholder : "Search by topic or author"}</span>
                 <span className="search-mark" aria-hidden="true" />
-                <input type="search" placeholder="Search topics or authors"
+                <input type="search" placeholder={searchPlaceholder}
                   value={query} onChange={(change) => setQuery(change.target.value)} />
               </label>
             )}
@@ -281,14 +328,20 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   }
 
   function renderFeed() {
+    const emptyRedditMessage = redditLoading ? "Loading Reddit posts."
+      : redditState === "degraded" ? "Reddit collection is temporarily unavailable."
+        : redditState === "pending" ? "Waiting for the first Reddit collection."
+          : normalizedQuery ? "No Reddit posts match your search in the selected time range."
+            : "No Reddit posts in the selected time range.";
     const fallback = topics.length > 0 ? (
-      <TopicList topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : "other"} refresh={repeatVisit} />
+      <TopicList key={sourceId} topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : isRedditView ? "reddit" : "other"}
+        refresh={repeatVisit} />
     ) : (
       <p className="empty-state" role="status">{isXView ? (
         xLoading ? "Loading X posts." :
           xFailed ? "Please try again later." :
             "The X source is pending setup."
-      ) : !isForumView ? "This source is pending setup." :
+      ) : isRedditView ? emptyRedditMessage : !isForumView ? "This source is pending setup." :
           feedLoading ? "Loading discussions." :
           normalizedQuery ? "No topics match your search in the selected time range." :
             "No discussions in the selected time range."}</p>
@@ -309,12 +362,15 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           const isTalk = source === "nervos-talk";
           const isX = source === "x";
           const isTelegram = source === "telegram";
-          const state = (isTalk && failed) || (isX && xFailed) ? "degraded" :
+          const isReddit = source === "reddit";
+          const state = isReddit ? redditState : (isTalk && failed) || (isX && xFailed) ? "degraded" :
             isTelegram || (isTalk && snapshot !== null) || (isX && xConnected) ? "active" : "pending";
+          const redditLabel = redditSnapshot?.preview ? "Preview" :
+            !redditSnapshot?.trial ? "Snapshot" : redditSnapshot.trial.ended ? "Trial ended" : "Connected";
           const status = {
             degraded: "Unavailable",
-            active: isTelegram ? "Imported" : "Connected",
-            pending: (isTalk && loading) || (isX && xLoading) ? "Loading" : "Pending",
+            active: isTelegram ? "Imported" : isReddit ? redditLabel : "Connected",
+            pending: (isTalk && loading) || (isX && xLoading) || (isReddit && redditLoading) ? "Loading" : "Pending",
           }[state];
           return (
             <button key={source} type="button" className="source-card"
@@ -323,7 +379,10 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                 <span className="source-name">{sourceLabels[source]}</span>
                 <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>
               </span>
-              {source === "reddit" && <span className="source-detail">Reddit collection is pending.</span>}
+              {isReddit && (
+                <SourceStats counts={redditCounts} lastCollectedAt={redditSnapshot?.lastCollectedAt ?? null}
+                  nextCollectedAt={redditSnapshot?.nextCollectedAt ?? undefined} />
+              )}
               {isTelegram && <TelegramSourceStats />}
               {isTalk && (
                 <SourceStats counts={talkCounts}
@@ -401,7 +460,24 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                   ? "X could not refresh. Showing the last loaded posts."
                   : "X posts are temporarily unavailable."}</p>
               )}
-              {sourceId === "telegram" ? <TelegramSummary onViewAll={() => openFeed()} /> : (
+              {(isAllFeed || isRedditView) && redditSnapshot?.preview && (
+                <p className="notice" role="status">Local snapshot of public Reddit posts since Dec 1, 2026 (UTC). Scores and replies reflect the collection time.</p>
+              )}
+              {isRedditView && redditAvailable && !redditSnapshot?.preview && !redditSnapshot?.trial && (
+                <p className="notice" role="status">Showing posts from the initial Reddit collection. The daily trial has yet to start.</p>
+              )}
+              {isRedditView && redditSnapshot?.trial && (
+                <p className="notice" role="status">
+                  {redditSnapshot.trial.ended ? "Reddit trial ended." : "Reddit trial in progress."}{" "}
+                  {redditSnapshot.trial.completedDays} of {redditSnapshot.trial.totalDays} daily collections completed.
+                </p>
+              )}
+              {redditState === "degraded" && (isAllFeed || (isRedditView && topics.length > 0)) && (
+                <p className="notice" role="status">{redditSnapshot?.items.length
+                  ? "Reddit could not refresh. Showing the latest available posts."
+                  : "Reddit collection is temporarily unavailable."}</p>
+              )}
+              {sourceId === "telegram" ? <TelegramSummary /> : (
                 <section className="feed-panel" aria-label="Topic list" aria-busy={feedLoading}>
                   {renderFeed()}
                 </section>

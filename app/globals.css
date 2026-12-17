@@ -136,7 +136,7 @@ h1, h2, p { margin: 0; }
 .feed-scope { display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem; min-width: 0; }
 .feed-scope h2 { font-size: 1.1rem; font-weight: 730; overflow-wrap: anywhere; }
 .topic-count { color: var(--subtle); font-size: 0.875rem; white-space: nowrap; }
-.all-sources {
+.x-load-more {
   min-height: 2.55rem;
   padding: 0.38rem 0.61rem;
   border: 1px solid var(--border);
@@ -146,7 +146,7 @@ h1, h2, p { margin: 0; }
   font-size: 0.83rem;
   font-weight: 650;
 }
-.all-sources:hover { background: var(--accent-light); }
+.x-load-more:hover { background: var(--accent-light); }
 .search { display: flex; max-width: 100%; position: relative; width: 16rem; }
 .search input {
   width: 100%;
@@ -375,6 +375,7 @@ h1, h2, p { margin: 0; }
 .topic { min-height: 5.1rem; padding-block: 0.9rem; }
 .topic-list-combined .topic { grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 0.3fr) minmax(11rem, 0.48fr); }
 .topic-list-forum .topic, .topic-forum-columns { grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 0.3fr) minmax(17rem, 0.55fr); }
+.topic-list-reddit .topic, .topic-reddit-columns { grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 0.3fr) minmax(9rem, 0.36fr); }
 .topic + .topic { border-top: 1px solid var(--border); }
 .topic:hover { background: #fbf9fe; }
 .topic-source { display: block; margin-bottom: 0.18rem; color: var(--accent); font-size: 0.81rem; font-weight: 640; }
@@ -393,6 +394,7 @@ a.topic-title:hover { color: var(--accent); text-decoration: underline; text-und
 .topic-metrics dt { margin-bottom: 0.15rem; color: var(--subtle); font-size: 0.8rem; }
 .topic-metrics dd { margin: 0; font-size: 0.94rem; font-weight: 650; overflow-wrap: anywhere; }
 .topic-list-forum .topic-metrics, .topic-forum-sort { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.topic-list-reddit .topic-metrics, .topic-reddit-columns .topic-forum-sort { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .topic-replies { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; font-size: 0.94rem; font-weight: 650; white-space: nowrap; }
 .reply-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .empty-state, .feature-state { color: var(--subtle); font-size: 0.94rem; }
@@ -466,11 +468,11 @@ a.topic-title:hover { color: var(--accent); text-decoration: underline; text-und
   .topic-forum-columns { display: block; padding-inline: 0.85rem; }
   .topic-forum-columns > span { display: none; }
   .topic { align-items: start; grid-template-columns: minmax(0, 1fr) auto; gap: 0.55rem 0.75rem; padding: 0.9rem 0.85rem; }
-  .topic-list-combined .topic, .topic-list-forum .topic { grid-template-columns: minmax(0, 1fr); }
+  .topic-list-combined .topic, .topic-list-forum .topic, .topic-list-reddit .topic { grid-template-columns: minmax(0, 1fr); }
   .topic-metrics { max-width: 18rem; text-align: left; }
   .topic-list { border-top: 1px solid var(--border); }
   .topic-forum-sort { display: flex; flex-wrap: wrap; max-width: none; gap: 0.3rem 0.75rem; }
-  .topic-forum-columns + .topic-list-forum { border-top: 0; }
+  .topic-forum-columns + :is(.topic-list-forum, .topic-list-reddit) { border-top: 0; }
   .topic-main { grid-column: 1 / -1; }
   .topic-times { grid-template-columns: repeat(2, minmax(0, max-content)); column-gap: 0.7rem; font-size: 0.79rem; }
   .topic-times > span { white-space: normal; }

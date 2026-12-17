@@ -15,11 +15,19 @@ Open `/` for the English site. Old `/zh` and `/en` links redirect to `/` with th
 
 ## Data and deployment
 
-Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing lists published issues for 100 days, newest first. Each issue opens in a new tab and can be downloaded as Markdown. The X feed receives published posts from the scheduled Grok collector. Reddit, a public Telegram feed, and alert delivery are pending connection.
+Nervos Lens reads public topic metadata from Nervos Talk. Daily Briefing lists published issues for 100 days, newest first. Each issue opens in a new tab and can be downloaded as Markdown. The X feed receives published posts from the scheduled Grok collector. The Reddit feed uses a seven-day Tavily pilot.
 
 The Grok collection windows use Beijing time and exclude the ending timestamp. The 08:00 run covers the previous day at 20:00 through 08:00. The 20:00 run covers 08:00 through 20:00 on the same day.
 
-All sources shows available posts from X, Nervos Talk, and Reddit by original publication time and defaults to the past 24 hours. Vercel Schedules collects the Nervos Talk combined snapshot once per hour. Each collection reads the current views, likes, and replies for topics created within the past 30 days. The source card shows rolling creation counts and the nominal time of the next scheduled run in the browser's time zone.
+All sources shows posts from X, Nervos Talk, and Reddit, newest first, and defaults to the past seven days. Vercel Schedules collects the Nervos Talk combined snapshot once per hour. Each collection reads the current views, likes, and replies for topics created within the past 30 days. The source card shows rolling creation counts and the nominal time of the next scheduled run in the browser's time zone.
+
+### Reddit pilot
+
+Run `REDDIT_PILOT_PREVIEW=1 npm run dev` and open `/?view=feed&source=reddit` for the verified public Reddit posts collected since December 1, 2026 UTC. The production feed starts with this collection. Titles, post dates, scores, and reply counts were checked against Reddit's public listing and search results.
+
+Set `TAVILY_API_KEY` as a Secret for Production in the Vercel project and redeploy. The collector uses the project's existing private Vercel Blob connection and `CRON_SECRET`. The cron is scheduled daily at 00:00 UTC. The first configured run begins seven consecutive UTC calendar days of collection, with at most one batch of four basic searches per day. The first successful batch looks back seven days and subsequent batches overlap three days to pick up late indexing. Compare the sources found against `r/NervosNetwork` when evaluating the pilot.
+
+The search covers `r/NervosNetwork` and ecosystem-related posts across Reddit. Broad Fiber searches require the full phrase `Fiber Network` and CKB or Nervos context. Results are deduplicated by Reddit post ID and display the original link. Tavily-only rows use estimated UTC calendar dates and show unavailable engagement fields. Daily runs record successful and failed batches and the latest saved results remain available if a search fails. Search stops after the seventh day. The daily job then only expires post metadata older than 30 calendar days.
 
 ### Homepage discussion summary
 

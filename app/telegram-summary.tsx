@@ -46,14 +46,11 @@ export function LatestTelegramSummary() {
   );
 }
 
-export function TelegramSummary({ onViewAll }: { onViewAll: () => void }) {
+export function TelegramSummary() {
   return (
     <section className="telegram-summary" aria-labelledby="telegram-summary-title">
       <header className="telegram-summary-header">
         <h2 id="telegram-summary-title">Telegram Discussion Summary</h2>
-        <button className="all-sources" type="button" aria-label="View all sources" onClick={onViewAll}>
-          View all
-        </button>
       </header>
 
       <ol className="telegram-summary-days" role="list">

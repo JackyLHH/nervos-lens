@@ -7,21 +7,25 @@ export type Topic = {
   source: SourceId;
   title: string;
   author?: string;
+  subreddit?: string;
   url: string;
   publishedAt: string;
+  publishedAtPrecision?: "day" | "time";
+  publishedAtEstimated?: boolean;
   updatedAt: string;
   replyCount: number | null;
   viewCount?: number | null;
   likeCount?: number | null;
   repostCount?: number | null;
+  score?: number | null;
 };
 
-export type TopicMetric = "viewCount" | "likeCount" | "replyCount" | "repostCount";
+export type TopicMetric = "viewCount" | "likeCount" | "replyCount" | "repostCount" | "score";
 export const topicCountFormat = new Intl.NumberFormat("en-US");
 
 export function topicMetricValue(topic: Topic, metric: TopicMetric): number | null {
   const value = topic[metric];
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+  return typeof value === "number" && Number.isSafeInteger(value) && (metric === "score" || value >= 0) ? value : null;
 }
 
 type Evidence = { text: string; sourceUrl?: string };
