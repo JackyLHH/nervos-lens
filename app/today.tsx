@@ -1,13 +1,12 @@
 import { Fragment, type ReactNode } from "react";
-import { getExternalUrl, sourceLabels, topicCountFormat, type BriefingEvent, type Topic } from "../lib/briefing";
+import { getExternalUrl, sourceLabels, topicCountFormat, type BriefingEvent } from "../lib/briefing";
 import { discussionSummaryCategories } from "../lib/discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { useLocalTimeFormatter } from "./local-time";
-import { TopicList } from "./topic-list";
+import { LatestTelegramSummary } from "./telegram-summary";
 import "./today.css";
 
 type TodayOverviewProps = {
-  featuredTopics: readonly Topic[];
   platforms: ReactNode;
   publishedSummary?: PublishedDiscussionSummary | null;
   onOpenFeed: () => void;
@@ -83,17 +82,18 @@ export function PublishedSummary({ summary }: { summary: PublishedDiscussionSumm
         </dl>
       </div>
       <div className="today-brief-copy">
-        <p className="today-brief-summary">{summary.overview}</p>
         {groups.length > 0 ? (
-          <div className="today-summary-groups">
+          <>
             {groups.map(({ category, highlights }, index) => (
               <section className="today-summary-group" aria-labelledby={`today-summary-topic-${index}`} key={category}>
                 <h3 id={`today-summary-topic-${index}`}>{category}</h3>
                 <SummaryItems highlights={highlights} grouped />
               </section>
             ))}
-          </div>
-        ) : summary.highlights.length > 0 && <SummaryItems highlights={summary.highlights} />}
+          </>
+        ) : summary.highlights.length > 0 ? (
+          <SummaryItems highlights={summary.highlights} />
+        ) : <p>No highlights for this reporting window.</p>}
       </div>
     </section>
   );
@@ -155,7 +155,7 @@ export function DiscussionHighlights({ highlights, onOpenEvent, showEmpty = fals
   );
 }
 
-export function TodayOverview({ featuredTopics, platforms, publishedSummary, onOpenFeed }: TodayOverviewProps) {
+export function TodayOverview({ platforms, publishedSummary, onOpenFeed }: TodayOverviewProps) {
   return (
     <div className="today-overview">
       <header className="today-masthead">
@@ -168,16 +168,7 @@ export function TodayOverview({ featuredTopics, platforms, publishedSummary, onO
 
       {platforms}
       {publishedSummary && <PublishedSummary summary={publishedSummary} />}
-      {featuredTopics.length > 0 && (
-        <section className="today-events today-worth-reading" aria-labelledby="today-worth-reading-title">
-          <header className="today-events-heading">
-            <h2 id="today-worth-reading-title">Worth Reading Today</h2>
-          </header>
-          <div className="feed-panel">
-            <TopicList topics={featuredTopics} variant="featured" label="Selected discussions" />
-          </div>
-        </section>
-      )}
+      <LatestTelegramSummary />
     </div>
   );
 }

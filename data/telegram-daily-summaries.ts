@@ -1,0 +1,141 @@
+type TelegramDailySummary = {
+  date: string;
+  messageCount: number;
+  participantCount: number;
+  paragraphs: readonly string[];
+};
+
+export const telegramSummaryUpdatedAt = "2026-12-17T02:10:58Z";
+
+export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    date: "2026-12-16",
+    messageCount: 146,
+    participantCount: 34,
+    paragraphs: [
+      "Fiber hackathon teams tested one another’s demos for task payouts, payment links, and cash pickup. The feedback identified concrete problems to fix before judging, including mobile passkey compatibility, restarting a test session, and making the payment network clear to testers.",
+      "A Community Fund DAO update said the first grant payment would be held pending a correction to the team and authorship record.",
+    ],
+  },
+  {
+    date: "2026-12-15",
+    messageCount: 54,
+    participantCount: 26,
+    paragraphs: [
+      "QuotaCell’s voting update prompted questions about who would fund an independent audit before mainnet and whether applications planned to integrate its SDK. Fiber hackathon builders discussed testnet token support and asked how judging would treat products that might face licensing requirements after launch.",
+    ],
+  },
+  {
+    date: "2026-12-14",
+    messageCount: 42,
+    participantCount: 19,
+    paragraphs: [
+      "QuotaCell cleared the community endorsement threshold for voting. Discussion of CKAutomata raised questions about sustaining independent executors and whether withdrawal automation solves a problem depositors care about.",
+      "Fiber hackathon teams shared swap and conditional-payment demos. Builders compared options for hosting their nodes and presenting demos to judges.",
+    ],
+  },
+  {
+    date: "2026-12-13",
+    messageCount: 66,
+    participantCount: 21,
+    paragraphs: [
+      "Fiber builders discussed using hold invoices for escrow, including who could verify work and control settlement. Another demo explored paying for AI responses as they stream. Nervos DAO discussion covered how inflation compensation and withdrawal timing affect depositors.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    messageCount: 87,
+    participantCount: 28,
+    paragraphs: [
+      "Builders shared Fiber payment-link demos for merchant checkout and paying freelancers after approval. Participants also asked about hackathon registration and whether projects needed a verified domain for judging.",
+    ],
+  },
+  {
+    date: "2026-12-11",
+    messageCount: 120,
+    participantCount: 36,
+    paragraphs: [
+      "Hackathon discussion focused on submissions and how to test on the intended network. A separate wallet discussion asked which products already support post-quantum signing.",
+    ],
+  },
+  {
+    date: "2026-12-10",
+    messageCount: 77,
+    participantCount: 26,
+    paragraphs: [
+      "Community Fund DAO updates covered verification of the KeyMe vote and progress on QuotaCell and CKAutomata endorsements. Developers also discussed access to testnet funds for Fiber experiments.",
+    ],
+  },
+  {
+    date: "2026-12-09",
+    messageCount: 53,
+    participantCount: 29,
+    paragraphs: [
+      "Fiber builders compared public testnet nodes with self-hosted options that could stay online through judging. QuotaCell’s proposer shared a testnet demonstration and asked for feedback on the next phase of the shared-budget tool.",
+    ],
+  },
+  {
+    date: "2026-12-08",
+    messageCount: 76,
+    participantCount: 24,
+    paragraphs: [
+      "Developers explored how an AI agent could initiate payments through Fiber and connect to a node or wallet. A separate discussion covered the role of a CKB node in wallet workflows.",
+    ],
+  },
+  {
+    date: "2026-12-07",
+    messageCount: 152,
+    participantCount: 34,
+    paragraphs: [
+      "Quantum Purse and Trezor hardware prompted questions about testing post-quantum signing and how a hardware device would work with the desktop wallet. Fiber builders compared notes on node APIs, payment channels, and invoices.",
+    ],
+  },
+  {
+    date: "2026-12-06",
+    messageCount: 132,
+    participantCount: 42,
+    paragraphs: [
+      "Fiber testing discussions covered how payments behave across nodes and what happens when a hold invoice expires. Participants also revisited Quantum Purse and what newer signature options could mean for wallet security.",
+    ],
+  },
+  {
+    date: "2026-12-05",
+    messageCount: 370,
+    participantCount: 58,
+    paragraphs: [
+      "Participants debated when quantum computing could pose practical risks and how CKB might prepare. Bitcoin came up as a point of comparison, while Pocket Node drew attention in a separate wallet discussion.",
+    ],
+  },
+  {
+    date: "2026-12-04",
+    messageCount: 119,
+    participantCount: 35,
+    paragraphs: [
+      "Fiber hackathon participants discussed building on testnet and preparing submissions. Quantum Purse came up in a separate discussion about trying post-quantum signing in a real wallet.",
+    ],
+  },
+  {
+    date: "2026-12-03",
+    messageCount: 177,
+    participantCount: 48,
+    paragraphs: [
+      "A Quantum Purse test brought offline signing and broadcasting through a CKB node into the post-quantum discussion. Clasp also shared an update about moving its Fiber nodes to v2 channels.",
+    ],
+  },
+  {
+    date: "2026-12-02",
+    messageCount: 57,
+    participantCount: 19,
+    paragraphs: [
+      "Fiber discussion covered running nodes and testing the network. Wallet users asked about transfers following CKBull’s transition to Bitcoin Light.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    messageCount: 27,
+    participantCount: 10,
+    paragraphs: [
+      "The Community Fund DAO announced that its voting site was back online. Hackathon registration discussion centered on browser compatibility and completing a wallet signature.",
+    ],
+  },
+];

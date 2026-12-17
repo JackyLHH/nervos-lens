@@ -10,7 +10,8 @@ import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
 import { EventDetail } from "./event-detail";
 import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
-import { SourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
+import { SourceStats, TelegramSourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
+import { TelegramSummary } from "./telegram-summary";
 import { TodayOverview } from "./today";
 import { TopicList } from "./topic-list";
 import { XFeed } from "./x-feed";
@@ -35,16 +36,11 @@ type XSnapshot = {
   countsArePartial: boolean;
 };
 
-const sourceDetails = {
-  reddit: "Reddit collection is pending.",
-  telegram: "Collection from authorized channels is pending.",
-} as const;
-
 const feedTitles = {
   x: "X",
   reddit: "Reddit posts",
   "nervos-talk": "Nervos Talk topics",
-  telegram: "Telegram messages",
+  telegram: "Telegram Discussion Summary",
 } as const;
 
 const navigation = [
@@ -187,19 +183,6 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
     () => publishedSummary ? publishedDiscussionEvents(publishedSummary.featuredDiscussions, publishedSummary.windowEnd) : [],
     [publishedSummary],
   );
-  const featuredTopics = useMemo(() => {
-    const liveById = new Map(overviewTopics.map((topic) => [topic.id, topic]));
-    return (publishedSummary?.featuredDiscussions ?? []).map((topic) => {
-      const live = liveById.get(topic.id);
-      return live ? {
-        ...topic,
-        author: live.author ?? topic.author,
-        viewCount: live.viewCount,
-        likeCount: live.likeCount,
-        replyCount: live.replyCount,
-      } : topic;
-    });
-  }, [overviewTopics, publishedSummary]);
   const eventId = params.get("id");
   const eventIssue = isArchivedEvent
     ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === requestedDay)
@@ -325,11 +308,12 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
         {platforms.map((source) => {
           const isTalk = source === "nervos-talk";
           const isX = source === "x";
+          const isTelegram = source === "telegram";
           const state = (isTalk && failed) || (isX && xFailed) ? "degraded" :
-            (isTalk && snapshot !== null) || (isX && xConnected) ? "active" : "pending";
+            isTelegram || (isTalk && snapshot !== null) || (isX && xConnected) ? "active" : "pending";
           const status = {
             degraded: "Unavailable",
-            active: "Connected",
+            active: isTelegram ? "Imported" : "Connected",
             pending: (isTalk && loading) || (isX && xLoading) ? "Loading" : "Pending",
           }[state];
           return (
@@ -339,7 +323,8 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                 <span className="source-name">{sourceLabels[source]}</span>
                 <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>
               </span>
-              {!isX && !isTalk && <span className="source-detail">{sourceDetails[source]}</span>}
+              {source === "reddit" && <span className="source-detail">Reddit collection is pending.</span>}
+              {isTelegram && <TelegramSourceStats />}
               {isTalk && (
                 <SourceStats counts={talkCounts}
                   countsArePartial={snapshot?.collection?.complete === false}
@@ -390,8 +375,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
         <main id="main" tabIndex={-1} className="main-content">
           {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
-            <TodayOverview featuredTopics={featuredTopics}
-              publishedSummary={publishedSummary}
+            <TodayOverview publishedSummary={publishedSummary}
               platforms={renderPlatforms()}
               onOpenFeed={() => openFeed()} />
           )}
@@ -417,9 +401,11 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
                   ? "X could not refresh. Showing the last loaded posts."
                   : "X posts are temporarily unavailable."}</p>
               )}
-              <section className="feed-panel" aria-label="Topic list" aria-busy={feedLoading}>
-                {renderFeed()}
-              </section>
+              {sourceId === "telegram" ? <TelegramSummary onViewAll={() => openFeed()} /> : (
+                <section className="feed-panel" aria-label="Topic list" aria-busy={feedLoading}>
+                  {renderFeed()}
+                </section>
+              )}
             </>
           )}
 

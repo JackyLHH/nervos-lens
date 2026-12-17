@@ -22,7 +22,6 @@ export type PublishedDiscussionSummary = {
   windowEnd: string;
   generatedAt: string;
   sources: typeof summarySources;
-  overview: string;
   highlights: SummaryHighlight[];
   featuredDiscussions: Topic[];
 };
@@ -99,8 +98,7 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
   if (!summary || !Array.isArray(sources) || sources.length !== summarySources.length
     || !summarySources.every((source) => sources.includes(source))) return null;
 
-  const overview = typeof summary.overview === "string" ? summary.overview.trim() : "";
-  if (!overview || !Array.isArray(summary.highlights) || summary.highlights.length > discussionSummaryHighlightLimit) return null;
+  if (!Array.isArray(summary.highlights) || summary.highlights.length > discussionSummaryHighlightLimit) return null;
 
   const start = summaryTime(summary.windowStart);
   const end = summaryTime(summary.windowEnd);
@@ -134,7 +132,6 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
     windowEnd: new Date(end).toISOString(),
     generatedAt: new Date(generated).toISOString(),
     sources: summarySources,
-    overview,
     highlights,
     featuredDiscussions,
   };
