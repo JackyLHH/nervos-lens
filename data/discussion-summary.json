@@ -1,6 +1,189 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-16T00:00:00.000Z",
+      "windowEnd": "2026-12-17T00:00:00.000Z",
+      "generatedAt": "2026-12-17T00:31:00.170Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "overview": "CKB Mines appeared on testnet and Fibup introduced a pay-on-delivery service built on Fiber, with the Fiber product hackathon nearing its submission deadline. The DAO’s KeyMe proposal passed verification with its first payment on hold, while Nervos Network asked two market-data sites to reflect CKB’s opt-in post-quantum signature support.",
+      "highlights": [
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Nervos Network asked CoinGecko and CoinMarketCap to update CKB’s project description to reflect its support for multiple signature schemes and the availability of opt-in SPHINCS+ signatures on mainnet.",
+          "urls": [
+            "https://x.com/nervosnetwork/status/2133053592546459897"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Nervos Network shared CKBA’s map of more than 650 online CKB full nodes across at least 20 countries and regions. CKBA explained that the map estimates node locations from IP addresses.",
+          "urls": [
+            "https://x.com/nervosnetwork/status/2133171447086604538",
+            "https://x.com/ckba_build/status/2133226982435377387"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "A builder introduced CKB Mines on testnet, describing a game designed to prevent the operator from rigging the board or withholding winnings.",
+          "urls": [
+            "https://talk.nervos.org/t/11484"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "The Fibup developer introduced a non-custodial service for utility and gift-card purchases that uses Fiber hold invoices to link payment settlement to delivery.",
+          "urls": [
+            "https://x.com/ebubedev/status/2133154197151387657"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "CKB Community Fund DAO Updates reported that KeyMe, a proposal for an open air-gapped CKB signer, passed verification with 55.18% approval. The first payment is on hold pending an authorship correction by December 30.",
+          "urls": [
+            "https://x.com/ckbdaoupdates/status/2133170420182634669",
+            "https://talk.nervos.org/t/11258"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "A Nervos Talk participant asked whether the DAO should pause funding to review how it operates, raising the question for community discussion.",
+          "urls": [
+            "https://talk.nervos.org/t/11476"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "The Fiber Network Product Hackathon was promoted ahead of its December 18 UTC submission deadline, with $20,000 in prizes for user-facing payment products.",
+          "urls": [
+            "https://x.com/buildsoon/status/2133159452312285245",
+            "https://x.com/w3b_ai_sr/status/2133238976224051662"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "A new Nervos Talk thread asked what would make a regression test worth paying for, opening a discussion about how to value that testing work.",
+          "urls": [
+            "https://talk.nervos.org/t/11478"
+          ]
+        }
+      ],
+      "featuredDiscussions": [
+        {
+          "id": "nervos-talk:11484",
+          "source": "nervos-talk",
+          "title": "CKB Mines: a mines game on testnet where the operator can't rig the board or keep your winnings",
+          "url": "https://talk.nervos.org/t/11484",
+          "publishedAt": "2026-12-16T17:23:48.168Z",
+          "updatedAt": "2026-12-16T17:23:48.168Z",
+          "replyCount": 0,
+          "viewCount": 16,
+          "likeCount": 3
+        },
+        {
+          "id": "x:2133154197151387657",
+          "source": "x",
+          "title": "Developer introduces Fibup, a non-custodial pay-on-delivery utility and gift card service powered by Nervos Fiber hold invoices on CKB.",
+          "url": "https://x.com/ebubedev/status/2133154197151387657",
+          "publishedAt": "2026-12-16T10:56:07.000Z",
+          "updatedAt": "2026-12-16T10:56:07.000Z",
+          "replyCount": 0,
+          "viewCount": 257,
+          "likeCount": 8
+        },
+        {
+          "id": "nervos-talk:11478",
+          "source": "nervos-talk",
+          "title": "What would make a regression test worth paying for?",
+          "url": "https://talk.nervos.org/t/11478",
+          "publishedAt": "2026-12-16T05:36:07.907Z",
+          "updatedAt": "2026-12-16T05:36:07.907Z",
+          "replyCount": 1,
+          "viewCount": 29,
+          "likeCount": 1
+        },
+        {
+          "id": "x:2133170420182634669",
+          "source": "x",
+          "title": "CKB Community Fund DAO Updates reports that the KeyMe proposal passed verification with 55.18% approval and first payment is held pending authorship correction by December 30.",
+          "url": "https://x.com/ckbdaoupdates/status/2133170420182634669",
+          "publishedAt": "2026-12-16T12:00:35.000Z",
+          "updatedAt": "2026-12-16T12:00:35.000Z",
+          "replyCount": 0,
+          "viewCount": 405,
+          "likeCount": 24
+        },
+        {
+          "id": "x:2133192925290877228",
+          "source": "x",
+          "title": "CKBA details how Ethereum uses nonces and chain IDs for transaction replay protection, compared to Bitcoin Cash's Fork ID.",
+          "url": "https://x.com/ckba_build/status/2133192925290877228",
+          "publishedAt": "2026-12-16T13:30:00.000Z",
+          "updatedAt": "2026-12-16T13:30:00.000Z",
+          "replyCount": 2,
+          "viewCount": 508,
+          "likeCount": 19
+        },
+        {
+          "id": "x:2133171447086604538",
+          "source": "x",
+          "title": "Nervos Network shares CKBA's map showing more than 650 CKB full nodes online in at least 20 countries and regions.",
+          "url": "https://x.com/nervosnetwork/status/2133171447086604538",
+          "publishedAt": "2026-12-16T12:04:40.000Z",
+          "updatedAt": "2026-12-16T12:04:40.000Z",
+          "replyCount": 1,
+          "viewCount": 2578,
+          "likeCount": 59
+        },
+        {
+          "id": "x:2133159452312285245",
+          "source": "x",
+          "title": "Announcement of Fiber Network Product Hackathon by NervosCatalyst with $20,000 in prizes for payment apps built on CKB, closing December 18 UTC.",
+          "url": "https://x.com/buildsoon/status/2133159452312285245",
+          "publishedAt": "2026-12-16T11:17:00.000Z",
+          "updatedAt": "2026-12-16T11:17:00.000Z",
+          "replyCount": 1,
+          "viewCount": 500,
+          "likeCount": 22
+        },
+        {
+          "id": "x:2133170083832668301",
+          "source": "x",
+          "title": "Builder shares progress on the Walk fitness app on CKB with FiberDevs payments, focusing on user feedback and growth after hackathon participation.",
+          "url": "https://x.com/uledjend/status/2133170083832668301",
+          "publishedAt": "2026-12-16T11:59:15.000Z",
+          "updatedAt": "2026-12-16T11:59:15.000Z",
+          "replyCount": 0,
+          "viewCount": 204,
+          "likeCount": 12
+        },
+        {
+          "id": "x:2133053592546459897",
+          "source": "x",
+          "title": "Nervos Network requests CoinGecko and CoinMarketCap to update the CKB project description, highlighting it as a Proof-of-Work Layer 1 blockchain with crypto-agility and live SPHINCS+ post-quantum signatures on mainnet.",
+          "url": "https://x.com/nervosnetwork/status/2133053592546459897",
+          "publishedAt": "2026-12-16T04:16:21.000Z",
+          "updatedAt": "2026-12-16T04:16:21.000Z",
+          "replyCount": 11,
+          "viewCount": 6376,
+          "likeCount": 157
+        },
+        {
+          "id": "nervos-talk:11476",
+          "source": "nervos-talk",
+          "title": "DAO资助是否需暂停复盘下？",
+          "url": "https://talk.nervos.org/t/11476",
+          "publishedAt": "2026-12-15T14:05:14.236Z",
+          "updatedAt": "2026-12-16T15:58:54.937Z",
+          "replyCount": 13,
+          "viewCount": 127,
+          "likeCount": 43
+        }
+      ]
+    },
+    {
       "windowStart": "2026-12-15T00:00:00.000Z",
       "windowEnd": "2026-12-16T00:00:00.000Z",
       "generatedAt": "2026-12-16T00:31:47.859Z",
