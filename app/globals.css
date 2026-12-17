@@ -562,16 +562,22 @@ a.topic-title:hover { color: var(--accent); text-decoration: underline; text-und
 @media (max-width: 58rem) {
   :root { --page-gutter: 2.4vw; }
   .topbar-inner { display: flex; justify-content: space-between; column-gap: 1rem; }
-  .section-navigation { gap: 1.25rem; }
+  .section-navigation { gap: clamp(.8rem, 1.8vw, 1.2rem); }
   .brand { font-size: 1.12rem; }
   .section-button { font-size: .89rem; }
 }
+@media (max-width: 50rem) {
+  .topbar-inner { display: grid; grid-template-columns: 1fr auto; padding: .3rem .35rem .42rem; }
+  .side-rail { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  .section-navigation { justify-content: space-between; gap: .25rem; }
+  .section-button { font-size: clamp(.78rem, 3.26vw, .95rem); min-height: 2.75rem; }
+}
+@media (max-width: 23rem) {
+  .section-navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
+  .section-button { font-size: .85rem; }
+}
 @media (max-width: 42rem) {
   :root { --page-gutter: .55rem; --sheet-padding: clamp(.9rem, 4.4vw, 1.25rem); }
-  .topbar-inner { display: grid; grid-template-columns: 1fr auto; padding: .3rem .35rem .42rem; }
-  .side-rail { grid-column: 1 / -1; grid-row: 2; }
-  .section-navigation { justify-content: space-between; gap: .25rem; }
-  .section-button { font-size: clamp(.78rem, 3.6vw, .95rem); min-height: 2.6rem; }
   .site-footer .workspace { padding-inline: .55rem; }
   .newsprint { background: var(--grain), var(--surface); }
 }
