@@ -70,6 +70,27 @@ Tavily-only dates are estimates in UTC. A missing score or reply count is unknow
 
 ### Telegram
 
+#### Collect new messages
+
+The optional bot receives new group messages, channel posts and edits at `/api/telegram/webhook`. Manual imports and the public site work without any bot configuration.
+
+1. Add the bot to each approved group with [privacy mode disabled](https://core.telegram.org/bots/features#privacy-mode), or as an admin. Add it to each approved channel and separately to any linked discussion group you want to cover.
+2. On the deployment, configure private Blob storage and set `TELEGRAM_CHAT_IDS` to comma-separated negative Bot API chat IDs (including the full `-100` prefix where applicable). Set `TELEGRAM_WEBHOOK_SECRET` to a random secret such as the output of `openssl rand -hex 32`. Keep it stable because it also keys the sender pseudonyms.
+3. After deploying, set the same `TELEGRAM_WEBHOOK_SECRET` in the registration environment along with `TELEGRAM_BOT_USERNAME` (with or without @) and `TELEGRAM_BOT_TOKEN` from BotFather. Run `node scripts/register-telegram.mjs` once. This verifies the username and replaces that bot's [webhook](https://core.telegram.org/bots/api#setwebhook) with the production site URL in `lib/site-origins.ts`. The receiver does not need the bot token. Keep all values in server-side environment variables.
+4. Check delivery with a normal message from each chat. The private store uses one object per original UTC day, chat and message under `telegram-messages/v1/`. A retry or edit updates the same record. The bot cannot retrieve earlier history or track ordinary message deletions.
+
+#### Prepare a private day for Codex
+
+In the desktop job, set `BLOB_READ_WRITE_TOKEN` for the private store and `TELEGRAM_CHAT_IDS` for the subset approved for this use. Set `REPORT_DAY` to the completed UTC date (YYYY-MM-DD) and `WORK` to a private folder outside the checkout. Run the following before preparing the issue.
+
+```sh
+node scripts/prepare-telegram.mjs --end "$REPORT_DAY" --out "$WORK/telegram-$REPORT_DAY.json"
+```
+
+Review the private file for coverage and use its `messageCount`, `participantCount` and messages to prepare the daily summary. The count includes media without downloading attachments. Only identifiable user accounts contribute to the distinct count. Bot senders, service events, automatic channel mirrors and common verification prompts are excluded. Check missing chats before interpreting a quiet day. For sentiment, pass approved days to [the existing workflow](community-sentiment.md). Remove temporary files after review. Publication remains a separate editorial step.
+
+#### Backfill from Telegram Desktop
+
 Sign in at `/admin` and upload one Telegram Desktop single-chat `result.json` at a time, up to 4 MiB. Check the import receipt against the expected message count and date range. Some exports contain only the exporting account's messages. See the [Telegram export schema](https://core.telegram.org/import-export#chat).
 
 Imports stay in private storage. Uploading a file does not publish a summary. The public site reads [daily summaries](../data/telegram-daily-summaries.ts) prepared separately from authorized material. Exclude bots and service messages. Count each sender once per completed UTC day across all included groups. The private import format omits sender IDs, so the receipt alone cannot establish distinct users.
@@ -94,7 +115,7 @@ If direct requests are unavailable, supply `--x-snapshot` and `--forum-snapshot`
 
 ### Include Community Sentiment
 
-Follow [the sentiment workflow](community-sentiment.md) before appending the issue. Use the full set of available discussions, including X price calls and complaints. Keep the analysis separate from editorial selection. Grok may attach private stance labels at collection time. The X feed only exposes the original public fields. The activated desktop job reads expressly approved local Telegram exports separately from private admin storage.
+Follow [the sentiment workflow](community-sentiment.md) before appending the issue. Use the full set of available discussions, including X price calls and complaints. Keep the analysis separate from editorial selection. Grok may attach private stance labels at collection time. The X feed only exposes the original public fields. The desktop job reads approved Telegram files separately from private admin imports.
 
 ### Write the issue
 

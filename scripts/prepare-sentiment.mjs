@@ -31,7 +31,7 @@ function plain(value) {
   return value.map((v) => typeof v === 'string' ? v : typeof v?.text === 'string' ? v.text : '').join('').trim();
 }
 
-function automated(message, text) {
+export function automated(message, text) {
   return Boolean(message.from_is_bot || message.via_bot || message.is_bot || message.bot_id)
     || /(?:bot\b|机器人|群验证|Shieldy|Group Help|Miss Rose|Combot|Safeguard|Captcha|Join.?Guard)/i.test(clean(message.from))
     || /kindly move price\/trading discussion|if you receive a DM it is scam|to know more about the supply & issuance of \$CKB/i.test(text)
@@ -65,7 +65,7 @@ export function telegramItems(chats, window, key = randomBytes(32)) {
 
 async function readChat(path) {
   const file = await stat(path);
-  if (!file.isFile() || file.size > maxBytes) throw new Error('Expected one Telegram Desktop JSON file up to 8 MiB.');
+  if (!file.isFile() || file.size > maxBytes) throw new Error('Expected one private Telegram JSON file up to 8 MiB.');
   try {
     return JSON.parse(await readFile(path, 'utf8'));
   } catch {
@@ -288,7 +288,8 @@ async function main() {
   for (const [source, path] of Object.entries(paths)) {
     if (path) snapshots[source] = await readSnapshot(path, source);
   }
-  const chats = await Promise.all(values.telegram.map(readChat));
+  const files = await Promise.all(values.telegram.map(readChat));
+  const chats = files.flatMap(file => Array.isArray(file?.chats) ? file.chats : [file]);
   const xRows = values['x-rows'] ? JSON.parse(await readFile(values['x-rows'], 'utf8')) : [];
   const data = values['telegram-only']
     ? { end: values.end, items: telegramItems(chats, window), partial: true, gaps: ['telegram-only'] }
