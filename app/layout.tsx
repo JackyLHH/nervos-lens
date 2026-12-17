@@ -20,7 +20,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         {children}
         <footer className="site-footer">
           <div className="workspace">
-            <a href="https://github.com/JackyLHH/nervos-lens">Source code</a>
+            <a href="https://github.com/JackyLHH/nervos-lens">Source code ↗</a>
+            <a className="back-to-top" href="#top">Back to top ↑</a>
           </div>
         </footer>
       </body>

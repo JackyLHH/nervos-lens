@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getExternalUrl, topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
+import { DiscussionSort, type DiscussionSortKey } from "./discussion-sort";
 import type { FeedAgeRange } from "./feed-age-filter";
 import { useLocalTimeFormatter } from "./local-time";
 import { preloadXWidgets, xMetrics, XPostEmbed, xTimeOptions } from "./x-post-embed";
@@ -13,7 +14,6 @@ const displayModes = [
   { key: "list", label: "List" },
 ] as const;
 
-type Metric = typeof xListMetrics[number]["key"];
 type DisplayMode = typeof displayModes[number]["key"];
 const cardsPerBatch = 6;
 
@@ -32,25 +32,23 @@ function XPostRow({ post, publishedAt, timeFormat }: {
   return (
     <li className="x-post-row">
       <div>
-        <span className="topic-source x-post-row-author">
-          {author ? `@${author}` : "Unknown author"}
-        </span>
         {url ? (
           <a className="topic-title" href={url} target="_blank" rel="noopener noreferrer">{post.title}</a>
         ) : (
           <span className="topic-title">{post.title}</span>
         )}
+        <div className="discussion-row-meta">
+          <span className="discussion-row-source">X</span>
+          <span>{author ? `@${author}` : "Unknown author"}</span>
+          <span>Posted <time dateTime={post.publishedAt}>{timeFormat.format(publishedAt)}</time></span>
+        </div>
       </div>
-      <div className="x-post-row-time">
-        <span className="x-post-row-label">Posted</span>
-        <time dateTime={post.publishedAt}>{timeFormat.format(publishedAt)}</time>
-      </div>
-      <dl className="x-post-row-metrics">
+      <dl className="discussion-row-metrics">
         {xListMetrics.map(({ key, label }) => {
           const value = topicMetricValue(post, key);
           return (
             <div key={key}>
-              <dt className="x-post-row-label">{label}</dt>
+              <dt>{label}</dt>
               <dd>{value === null ? (
                 <>
                   <span aria-hidden="true">—</span>
@@ -187,16 +185,16 @@ export function XFeed({ posts, now, ageRangeKey, searchQuery, connected, renderT
   renderToolbar: (displayOptions?: ReactNode) => ReactNode;
   fallback: ReactNode;
 }) {
-  const [sort, setSort] = useState<Metric>("viewCount");
+  const [sort, setSort] = useState<DiscussionSortKey>("viewCount");
   const [display, setDisplay] = useState<DisplayMode>("list");
   const timeFormat = useLocalTimeFormatter(xTimeOptions);
   const orderedPosts = useMemo(() => {
     if (now === null || !Number.isFinite(now)) return [];
-    return posts.map((post) => ({
-      post,
-      publishedAt: Date.parse(post.publishedAt),
-      score: topicMetricValue(post, sort),
-    })).sort((first, second) =>
+    return posts.map((post) => {
+      const publishedAt = Date.parse(post.publishedAt);
+      const score = sort === "publishedAt" ? publishedAt : topicMetricValue(post, sort);
+      return { post, publishedAt, score };
+    }).sort((first, second) =>
       (second.score ?? -1) - (first.score ?? -1) ||
       second.publishedAt - first.publishedAt ||
       second.post.id.localeCompare(first.post.id),
@@ -210,6 +208,13 @@ export function XFeed({ posts, now, ageRangeKey, searchQuery, connected, renderT
           if (mode.key === "cards") preloadXWidgets();
           setDisplay(mode.key);
         }}>
+          <svg viewBox="0 0 16 16" aria-hidden="true" width="15" height="15" fill="currentColor">
+            {mode.key === "cards" ? (
+              <path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z" />
+            ) : (
+              <path d="M1 2h2v2H1zM5 2h10v2H5zM1 7h2v2H1zM5 7h10v2H5zM1 12h2v2H1zM5 12h10v2H5z" />
+            )}
+          </svg>
           {mode.label}
         </button>
       ))}
@@ -226,22 +231,7 @@ export function XFeed({ posts, now, ageRangeKey, searchQuery, connected, renderT
         </p>
       )}
       {orderedPosts.length > 0 && (
-        <div className={display === "list" ? "x-post-row x-post-row-heading" : "x-post-row x-post-row-heading x-card-heading"}>
-          {display === "list" && (
-            <>
-              <span className="x-post-column">Summary</span>
-              <span className="x-post-column">Posted</span>
-            </>
-          )}
-          <div className="x-post-row-metrics" role="group" aria-label="Sort X posts">
-            {xListMetrics.map(({ key, label }) => (
-              <button key={key} type="button" className="metric-sort-button"
-                title={`Sort by ${label.toLowerCase()}, highest first`} aria-pressed={sort === key} onClick={() => setSort(key)}>
-                {label}{sort === key && <span aria-hidden="true"> ↓</span>}
-              </button>
-            ))}
-          </div>
-        </div>
+        <DiscussionSort label="Sort X posts" metrics={xListMetrics} value={sort} onChange={setSort} />
       )}
       {orderedPosts.length > 0 && display === "cards" && (
         <XCardFeed posts={orderedPosts.map(({ post }) => post)} selection={`${ageRangeKey}\u0000${sort}\u0000${searchQuery}`}

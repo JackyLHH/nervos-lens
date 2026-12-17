@@ -1,4 +1,5 @@
-import { sourceLabels, topicCountFormat } from "./briefing";
+import { topicCountFormat } from "./briefing";
+import { digestTitle, editionFigures, telegramSummaryTitle } from "./edition";
 import { briefingReportingDay, formatBriefingDate } from "./daily-briefing-date";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
 import { redditDiscussionUrl } from "./discussion-summary-sources";
@@ -37,10 +38,11 @@ export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary): string
   const date = formatBriefingDate(reportingDay);
   const { telegram } = getTodayContent(issue, reportingDay);
   const lines = [
-    `# ${date} Daily Briefing`, "", "## Discussion summary", "",
+    `# ${date} Daily Briefing`, "",
     `Reporting window (UTC): ${date}`, "",
     `Generated (UTC): ${formatSummaryGeneratedTime(issue.generatedAt)}`, "",
-    `Sources: ${issue.sources.map((source) => sourceLabels[source]).join(" · ")}`,
+    editionFigures(reportingDay).map(({ label, value, source }) => `[${label} ${value}](${source})`).join(" ✦ "),
+    "", `## ${digestTitle}`,
   ];
 
   const groups = briefingHighlightGroups(issue);
@@ -55,7 +57,7 @@ export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary): string
   }
 
   if (telegram) {
-    lines.push("", "## Telegram", "", `### ${formatBriefingDate(telegram.date)}`, "",
+    lines.push("", `## ${telegramSummaryTitle}`, "", `### ${formatBriefingDate(telegram.date)}`, "",
       `- Messages: ${topicCountFormat.format(telegram.messageCount)}`,
       `- Distinct users: ${topicCountFormat.format(telegram.participantCount)}`);
     for (const paragraph of telegram.paragraphs) lines.push("", text(paragraph));

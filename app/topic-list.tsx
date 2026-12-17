@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
-import { getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type Topic, type TopicMetric } from "../lib/briefing";
+import { getExternalUrl, sourceLabels, topicCountFormat, topicMetricValue, type Topic } from "../lib/briefing";
+import { DiscussionSort, type DiscussionSortKey, type MetricColumn } from "./discussion-sort";
 import { ForumParticipantCount } from "./forum-participant-count";
 import { useLocalTimeFormatter } from "./local-time";
 
 type TopicListProps = {
   topics: readonly Topic[];
+  emptyMessage: string;
   variant?: "all" | "forum" | "other" | "reddit";
   refresh?: number;
 };
-
-type MetricColumn = { key: TopicMetric; label: string; title?: string };
 
 const repliesMetric: MetricColumn = { key: "replyCount", label: "Replies" };
 const forumMetrics: readonly MetricColumn[] = [
@@ -54,41 +54,34 @@ function TopicMetricCell({ topic, column }: { topic: Topic; column: MetricColumn
   );
 }
 
-export function TopicList({ topics, variant = "all", refresh = 0 }: TopicListProps) {
+export function TopicList({ topics, emptyMessage, variant = "all", refresh = 0 }: TopicListProps) {
   const timeFormat = useLocalTimeFormatter(timeOptions);
   const all = variant === "all";
   const forum = variant === "forum";
   const reddit = variant === "reddit";
   const metricColumns = reddit ? redditMetrics : forumMetrics;
-  const [metricSort, setMetricSort] = useState<TopicMetric | null>(reddit ? "score" : null);
+  const [sort, setSort] = useState<DiscussionSortKey>(reddit ? "score" : "viewCount");
   const orderedTopics = useMemo(() => {
-    if ((!forum && !reddit) || metricSort === null) return topics;
+    if (!forum && !reddit) return topics;
     return [...topics].sort((first, second) => {
-      const firstValue = topicMetricValue(first, metricSort);
-      const secondValue = topicMetricValue(second, metricSort);
+      if (sort === "publishedAt") return Date.parse(second.publishedAt) - Date.parse(first.publishedAt);
+      const firstValue = topicMetricValue(first, sort);
+      const secondValue = topicMetricValue(second, sort);
       if (firstValue === null) return secondValue === null ? 0 : 1;
       if (secondValue === null) return -1;
       return secondValue - firstValue;
     });
-  }, [topics, forum, reddit, metricSort]);
+  }, [topics, forum, reddit, sort]);
+  if (!topics.length) return <p className="empty-state" role="status">{emptyMessage}</p>;
+
   const layout = all ? "combined" : variant;
   const listClass = variant === "other" ? "topic-list" : `topic-list topic-list-${layout}`;
 
   return (
     <>
       {(forum || reddit) && (
-        <div className={reddit ? "topic-columns topic-forum-columns topic-reddit-columns" : "topic-columns topic-forum-columns"}>
-          <span>Topic</span>
-          <span>{reddit ? "Date" : "Activity"}</span>
-          <div className="topic-metrics topic-forum-sort" role="group" aria-label={reddit ? "Sort Reddit posts" : "Sort Nervos Talk topics"}>
-            {metricColumns.map(({ key, label, title }) => (
-              <button type="button" className="metric-sort-button" aria-pressed={metricSort === key}
-                key={key} title={title} onClick={() => setMetricSort(key)}>
-                {label}{metricSort === key && <span aria-hidden="true"> ↓</span>}
-              </button>
-            ))}
-          </div>
-        </div>
+        <DiscussionSort label={reddit ? "Sort Reddit posts" : "Sort Nervos Talk"}
+          metrics={metricColumns} value={sort} onChange={setSort} />
       )}
       <ol className={listClass} role="list">
         {orderedTopics.map((topic) => {
@@ -105,19 +98,20 @@ export function TopicList({ topics, variant = "all", refresh = 0 }: TopicListPro
           return (
             <li key={topic.id} className="topic">
               <div className="topic-main">
-                <span className="topic-source">{platform}{attribution && ` · ${attribution}`}</span>
                 {href ? (
                   <a href={href} target="_blank" rel="noopener noreferrer" className="topic-title">{topic.title}</a>
                 ) : <span className="topic-title">{topic.title}</span>}
-              </div>
-              <div className="topic-times">
-                <span>{estimated ? "Estimated date" : "Posted"}{" "}
-                  <TopicTime value={topic.publishedAt} formatter={dateOnly ? redditDateFormat : timeFormat} dateOnly={dateOnly} />
-                </span>
-                {!isReddit && !all && <span>Updated <TopicTime value={topic.updatedAt} formatter={timeFormat} /></span>}
+                <div className="discussion-row-meta">
+                  <span className="discussion-row-source">{platform}</span>
+                  {attribution && <span>{attribution}</span>}
+                  <span>{estimated ? "Estimated date" : "Posted"}{" "}
+                    <TopicTime value={topic.publishedAt} formatter={dateOnly ? redditDateFormat : timeFormat} dateOnly={dateOnly} />
+                  </span>
+                  {!isReddit && !all && <span>Updated <TopicTime value={topic.updatedAt} formatter={timeFormat} /></span>}
+                </div>
               </div>
               {showMetrics ? (
-                <dl className={combinedReddit ? "topic-metrics topic-metrics-replies-only" : "topic-metrics"}>
+                <dl className="discussion-row-metrics">
                   {combinedReddit
                     ? <TopicMetricCell topic={topic} column={repliesMetric} />
                     : metricColumns.map((column) => <TopicMetricCell key={column.key} topic={topic} column={column} />)}
@@ -129,9 +123,7 @@ export function TopicList({ topics, variant = "all", refresh = 0 }: TopicListPro
                   )}
                 </dl>
               ) : !isReddit && (
-                <div className="topic-replies">
-                  <span className="reply-label">Replies </span>{topic.replyCount ?? "—"}
-                </div>
+                <dl className="discussion-row-metrics"><TopicMetricCell topic={topic} column={repliesMetric} /></dl>
               )}
             </li>
           );
