@@ -1,5 +1,5 @@
 import { publishedDiscussionEvents } from "../lib/briefing";
-import { formatBriefingDate, isDailyBriefingDate } from "../lib/daily-briefing-date";
+import { briefingReportingDay, formatBriefingDate, isDailyBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { DiscussionHighlights, PublishedSummary } from "./today";
 import "./daily-digest.css";
@@ -14,7 +14,10 @@ const archiveHref = "/?view=digest";
 
 export function DailyDigest({ issues, day, onOpenEvent }: DailyDigestProps) {
   if (day === null) {
-    const availableDays = issues.map((issue) => issue.windowEnd.slice(0, 10)).sort().reverse();
+    const availableDays = issues.map((issue) => ({
+      routeDay: issue.windowEnd.slice(0, 10),
+      reportingDay: briefingReportingDay(issue),
+    })).sort((first, second) => second.reportingDay.localeCompare(first.reportingDay));
 
     return (
       <div className="digest-page digest-archive today-overview">
@@ -23,10 +26,10 @@ export function DailyDigest({ issues, day, onOpenEvent }: DailyDigestProps) {
         </header>
         {availableDays.length > 0 ? (
           <ul className="digest-issues" aria-label="Published briefings" role="list">
-            {availableDays.map((date) => (
-              <li key={date}>
-                <a href={`${archiveHref}&day=${date}`} target="_blank" rel="noopener noreferrer">
-                  <span><time dateTime={date}>{formatBriefingDate(date)}</time> Daily Briefing</span>
+            {availableDays.map(({ routeDay, reportingDay }) => (
+              <li key={routeDay}>
+                <a href={`${archiveHref}&day=${routeDay}`} target="_blank" rel="noopener noreferrer">
+                  <span><time dateTime={reportingDay}>{formatBriefingDate(reportingDay)}</time> Daily Briefing</span>
                   <span aria-hidden="true">↗</span>
                 </a>
               </li>
@@ -41,14 +44,15 @@ export function DailyDigest({ issues, day, onOpenEvent }: DailyDigestProps) {
 
   const selectedDay = isDailyBriefingDate(day) ? day : null;
   const issue = selectedDay ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === selectedDay) : undefined;
+  const reportingDay = issue ? briefingReportingDay(issue) : null;
 
   return (
     <div className="digest-page today-overview">
       <header className="digest-header">
         <a className="digest-back" href={archiveHref}><span aria-hidden="true">←</span> Back to Daily Briefing</a>
-        <h1>{selectedDay ? <><time dateTime={selectedDay}>{formatBriefingDate(selectedDay)}</time> Daily Briefing</> : "Daily Briefing"}</h1>
-        {issue && selectedDay && (
-          <a className="digest-download" href={`/api/briefings?day=${selectedDay}`} download={`daily-briefing-${selectedDay}.md`}>
+        <h1>{reportingDay ? <><time dateTime={reportingDay}>{formatBriefingDate(reportingDay)}</time> Daily Briefing</> : "Daily Briefing"}</h1>
+        {reportingDay && selectedDay && (
+          <a className="digest-download" href={`/api/briefings?day=${selectedDay}`} download={`daily-briefing-${reportingDay}.md`}>
             Download Markdown
           </a>
         )}

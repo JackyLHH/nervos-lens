@@ -15,6 +15,10 @@ export function formatBriefingDate(day: string) {
   return utcDate.format(Date.parse(day));
 }
 
+export function briefingReportingDay(issue: { windowStart: string }) {
+  return issue.windowStart.slice(0, 10);
+}
+
 export function isRetainedBriefingDate(day: string, now: number) {
   if (!isDailyBriefingDate(day)) return false;
   const today = Math.floor(now / discussionDayMs) * discussionDayMs;

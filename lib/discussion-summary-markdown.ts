@@ -1,4 +1,4 @@
-import { formatBriefingDate } from "./daily-briefing-date";
+import { briefingReportingDay, formatBriefingDate } from "./daily-briefing-date";
 import { discussionSummaryCategories } from "./discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
 import { redditDiscussionUrl } from "./discussion-summary-sources";
@@ -32,11 +32,10 @@ function highlightLine(highlight: PublishedDiscussionSummary["highlights"][numbe
 }
 
 export function discussionSummaryMarkdown(issue: PublishedDiscussionSummary): string {
-  const day = issue.windowEnd.slice(0, 10);
-  const startDate = formatBriefingDate(issue.windowStart.slice(0, 10));
+  const date = formatBriefingDate(briefingReportingDay(issue));
   const lines = [
-    `# ${formatBriefingDate(day)} Daily Briefing`, "", "## Discussion summary", "",
-    `Reporting window (UTC): ${startDate}`,
+    `# ${date} Daily Briefing`, "", "## Discussion summary", "",
+    `Reporting window (UTC): ${date}`,
   ];
 
   for (const category of discussionSummaryCategories) {
