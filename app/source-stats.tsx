@@ -153,6 +153,5 @@ const telegramCounts = telegramLatestDay ? {
 } : null;
 
 export function TelegramSourceStats() {
-  return <SourceStats counts={telegramCounts} lastCollectedAt={telegramSummaryUpdatedAt}
-    lastCollectedLabel="Last updated" />;
+  return <SourceStats counts={telegramCounts} lastCollectedAt={telegramSummaryUpdatedAt} />;
 }
