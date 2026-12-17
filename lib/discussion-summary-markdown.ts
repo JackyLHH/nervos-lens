@@ -1,6 +1,7 @@
 import { formatBriefingDate } from "./daily-briefing-date";
 import { discussionSummaryCategories } from "./discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
+import { redditDiscussionUrl } from "./discussion-summary-sources";
 
 const xHosts = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"]);
 
@@ -16,12 +17,13 @@ function text(value: string): string {
 function sourceLink(value: string, title?: string): string | null {
   const url = URL.parse(value);
   if (!url || url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash) return null;
-  const forum = url.hostname === "talk.nervos.org";
   const originalTopic = /^\/t\/(?:[^/]+\/)?[1-9]\d{0,15}(?:\/[1-9]\d*)?\/?$/;
   const originalPost = /^\/[a-z0-9_]{1,15}\/status\/[1-9]\d{0,19}\/?$/i;
-  if (forum ? !originalTopic.test(url.pathname) : !xHosts.has(url.hostname) || !originalPost.test(url.pathname)) return null;
+  const label = url.hostname === "talk.nervos.org" && originalTopic.test(url.pathname) ? "Nervos Talk"
+    : redditDiscussionUrl.test(url.href) ? "Reddit" : xHosts.has(url.hostname) && originalPost.test(url.pathname) ? "X" : null;
+  if (!label) return null;
 
-  return `[${text(title ?? (forum ? "Nervos Talk" : "X"))}](<${url.href}>)`;
+  return `[${text(title ?? label)}](<${url.href}>)`;
 }
 
 function highlightLine(highlight: PublishedDiscussionSummary["highlights"][number]): string {
