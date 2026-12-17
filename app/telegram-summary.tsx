@@ -1,12 +1,10 @@
 import { useId } from "react";
-import { telegramDailySummaries } from "../data/telegram-daily-summaries";
 import { topicCountFormat } from "../lib/briefing";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
+import { telegramSummaries, type TelegramDailySummary } from "../lib/today-content";
 import "./telegram-summary.css";
 
-const summaries = [...telegramDailySummaries].sort((first, second) => second.date.localeCompare(first.date));
-
-function TelegramDailyCard({ summary }: { summary: (typeof telegramDailySummaries)[number] }) {
+function TelegramDailyCard({ summary }: { summary: TelegramDailySummary }) {
   const headingId = useId();
   const { date, messageCount, participantCount, paragraphs } = summary;
 
@@ -32,16 +30,13 @@ function TelegramDailyCard({ summary }: { summary: (typeof telegramDailySummarie
   );
 }
 
-export function LatestTelegramSummary() {
-  const latest = summaries[0];
-  if (!latest) return null;
-
+export function TelegramSummarySection({ summary }: { summary: TelegramDailySummary }) {
   return (
     <section className="telegram-summary today-telegram" aria-labelledby="today-telegram-title">
       <header className="today-events-heading">
         <h2 id="today-telegram-title">Telegram</h2>
       </header>
-      <TelegramDailyCard summary={latest} />
+      <TelegramDailyCard summary={summary} />
     </section>
   );
 }
@@ -54,7 +49,7 @@ export function TelegramSummary() {
       </header>
 
       <ol className="telegram-summary-days" role="list">
-        {summaries.map((summary) => (
+        {telegramSummaries.map((summary) => (
           <li key={summary.date}>
             <TelegramDailyCard summary={summary} />
           </li>

@@ -1,18 +1,16 @@
-import { publishedDiscussionEvents } from "../lib/briefing";
 import { briefingReportingDay, formatBriefingDate, isDailyBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
-import { DiscussionHighlights, PublishedSummary } from "./today";
+import { TodayContent } from "./today";
 import "./daily-digest.css";
 
 type DailyDigestProps = {
   issues: readonly PublishedDiscussionSummary[];
   day: string | null;
-  onOpenEvent: (id: string, day: string) => void;
 };
 
 const archiveHref = "/?view=digest";
 
-export function DailyDigest({ issues, day, onOpenEvent }: DailyDigestProps) {
+export function DailyDigest({ issues, day }: DailyDigestProps) {
   if (day === null) {
     const availableDays = issues.map((issue) => ({
       routeDay: issue.windowEnd.slice(0, 10),
@@ -58,15 +56,8 @@ export function DailyDigest({ issues, day, onOpenEvent }: DailyDigestProps) {
         )}
       </header>
 
-      {issue && selectedDay ? (
-        <>
-          <PublishedSummary summary={issue} />
-          <DiscussionHighlights
-            highlights={publishedDiscussionEvents(issue.featuredDiscussions, issue.windowEnd)}
-            onOpenEvent={(id) => onOpenEvent(id, selectedDay)}
-            showEmpty
-          />
-        </>
+      {issue && reportingDay ? (
+        <TodayContent publishedSummary={issue} reportingDay={reportingDay} />
       ) : (
         <p className="digest-unavailable" role="status">
           {selectedDay ? <>No briefing is available for <time dateTime={selectedDay}>{formatBriefingDate(selectedDay)}</time>.</>

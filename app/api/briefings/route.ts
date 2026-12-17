@@ -1,6 +1,6 @@
 import archivedBriefings from "../../../data/discussion-summary.json";
 import { briefingReportingDay, isDailyBriefingDate, isRetainedBriefingDate } from "../../../lib/daily-briefing-date";
-import { discussionSummaryMarkdown } from "../../../lib/discussion-summary-markdown";
+import { dailyBriefingMarkdown } from "../../../lib/discussion-summary-markdown";
 import { readDiscussionSummaryArchive } from "../../../lib/discussion-summary";
 
 const cacheHeaders = { "Cache-Control": "no-store" };
@@ -22,7 +22,7 @@ export function GET(request: Request) {
   const issue = issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === day);
   if (!issue) return downloadError("This briefing is unavailable.", 404);
 
-  return new Response(discussionSummaryMarkdown(issue), {
+  return new Response(dailyBriefingMarkdown(issue), {
     headers: {
       ...cacheHeaders,
       "Content-Type": "text/markdown; charset=utf-8",

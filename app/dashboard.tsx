@@ -16,7 +16,7 @@ import { TodayOverview } from "./today";
 import { TopicList } from "./topic-list";
 import { XFeed } from "./x-feed";
 
-const platforms = ["x", "nervos-talk", "telegram", "reddit"] as const;
+const platforms = ["x", "nervos-talk", "reddit", "telegram"] as const;
 const allFeedSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
 type View = "today" | "feed" | "digest" | "event";
 type FeedSource = SourceId | "all";
@@ -95,7 +95,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   const requestedDay = params.get("day");
   const isDigest = view === "digest";
   const isArchivedEvent = view === "event" && requestedDay !== null;
-  const needsLiveSources = !isDigest && !isArchivedEvent;
+  const needsLiveSources = view === "feed" || (view === "event" && !isArchivedEvent);
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
   const isAllFeed = view === "feed" && sourceId === "all";
@@ -377,7 +377,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           }[state];
           return (
             <button key={source} type="button" className="source-card"
-              aria-pressed={view === "feed" ? sourceId === source : undefined} onClick={() => openFeed(source)}>
+              aria-pressed={sourceId === source} onClick={() => openFeed(source)}>
               <span className="source-card-top">
                 <span className="source-name">{sourceLabels[source]}</span>
                 <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>
@@ -438,9 +438,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
         <main id="main" tabIndex={-1} className="main-content">
           {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
-            <TodayOverview publishedSummary={publishedSummary}
-              platforms={renderPlatforms()}
-              onOpenFeed={() => openFeed()} />
+            <TodayOverview publishedSummary={publishedSummary} onOpenFeed={() => openFeed()} />
           )}
 
           {view === "event" && event && (
@@ -494,8 +492,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           )}
 
           {(isDigest || (isArchivedEvent && !event)) && (
-            <DailyDigest issues={issues} day={requestedDay}
-              onOpenEvent={(id, day) => go("event", { id, day })} />
+            <DailyDigest issues={issues} day={requestedDay} />
           )}
 
         </main>

@@ -1,29 +1,16 @@
-import { Fragment, type ReactNode } from "react";
-import { getExternalUrl, sourceLabels, topicCountFormat, type BriefingEvent } from "../lib/briefing";
+import { Fragment } from "react";
+import { sourceLabels } from "../lib/briefing";
 import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-date";
-import { discussionSummaryCategories } from "../lib/discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
-import { useLocalTimeFormatter } from "./local-time";
-import { LatestTelegramSummary } from "./telegram-summary";
+import { briefingHighlightGroups, formatSummaryGeneratedTime, getTodayContent } from "../lib/today-content";
+import { TelegramSummarySection } from "./telegram-summary";
 import "./today.css";
 
 type TodayOverviewProps = {
-  platforms: ReactNode;
   publishedSummary?: PublishedDiscussionSummary | null;
   onOpenFeed: () => void;
 };
 
-const updateOptions: Intl.DateTimeFormatOptions = {
-  month: "long",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-};
-
-const summaryTimeFormat = new Intl.DateTimeFormat("en-US", {
-  ...updateOptions, timeZone: "UTC", month: "short", year: "numeric", second: "2-digit",
-});
 function SummaryItems({ highlights, grouped = false }: { highlights: PublishedDiscussionSummary["highlights"]; grouped?: boolean }) {
   return (
     <ul className="today-summary-items" aria-label={grouped ? undefined : "Summary highlights"} role="list">
@@ -50,12 +37,9 @@ function SummaryItems({ highlights, grouped = false }: { highlights: PublishedDi
   );
 }
 
-export function PublishedSummary({ summary }: { summary: PublishedDiscussionSummary }) {
+function PublishedSummary({ summary }: { summary: PublishedDiscussionSummary }) {
   const reportingDay = briefingReportingDay(summary);
-  const groups = discussionSummaryCategories.map((category) => ({
-    category,
-    highlights: summary.highlights.filter((item) => item.category === category),
-  })).filter(({ highlights }) => highlights.length > 0);
+  const groups = briefingHighlightGroups(summary);
 
   return (
     <section className="today-brief today-published-summary" aria-labelledby="today-published-summary-title">
@@ -72,7 +56,7 @@ export function PublishedSummary({ summary }: { summary: PublishedDiscussionSumm
           </div>
           <div>
             <dt>Generated (UTC)</dt>
-            <dd><time dateTime={summary.generatedAt}>{summaryTimeFormat.format(Date.parse(summary.generatedAt))}</time></dd>
+            <dd><time dateTime={summary.generatedAt}>{formatSummaryGeneratedTime(summary.generatedAt)}</time></dd>
           </div>
           <div>
             <dt>Sources</dt>
@@ -98,63 +82,20 @@ export function PublishedSummary({ summary }: { summary: PublishedDiscussionSumm
   );
 }
 
-function DiscussionCard({ event, onOpen, timeFormat }: { event: BriefingEvent; onOpen: (id: string) => void; timeFormat: Intl.DateTimeFormat }) {
-  const newPost = event.category === "New post";
-  const at = newPost ? event.timeline[0]?.at ?? event.updatedAt : event.updatedAt;
-  const instant = Date.parse(at);
-  const source = event.sources[0];
-  const original = source && getExternalUrl(source.url);
-  const replies = event.replyCount;
-
-  return (
-    <article className="today-event today-discussion">
-      <div className="today-event-kicker">
-        {source && <span className="today-event-category">{sourceLabels[source.platform]}</span>}
-        <span className="today-event-status">{event.category}</span>
-      </div>
-      <h3>
-        <button type="button" className="today-event-title" onClick={() => onOpen(event.id)}>{event.title}</button>
-      </h3>
-      <div className="today-event-meta">
-        <div className="today-discussion-details">
-          {Number.isFinite(instant) && (
-            <span>{newPost ? "Posted" : "Updated"} <time dateTime={at}>{timeFormat.format(instant)}</time></span>
-          )}
-          {replies != null && <span>{topicCountFormat.format(replies)} {replies === 1 ? "reply" : "replies"}</span>}
-        </div>
-        {original && (
-          <a className="today-original-link" href={original} target="_blank" rel="noopener noreferrer" aria-label={`Open original for ${event.title}`}>
-            Original <span aria-hidden="true">↗</span>
-          </a>
-        )}
-      </div>
-    </article>
-  );
-}
-
-export function DiscussionHighlights({ highlights, onOpenEvent, showEmpty = false }: {
-  highlights: readonly BriefingEvent[];
-  onOpenEvent: (id: string) => void;
-  showEmpty?: boolean;
+export function TodayContent({ publishedSummary, reportingDay }: {
+  publishedSummary: PublishedDiscussionSummary | null;
+  reportingDay?: string;
 }) {
-  const timeFormat = useLocalTimeFormatter(updateOptions);
-  if (!highlights.length && !showEmpty) return null;
-
+  const { summary, telegram } = getTodayContent(publishedSummary, reportingDay);
   return (
-    <section className="today-events" aria-labelledby="today-events-title">
-      <header className="today-events-heading">
-        <h2 id="today-events-title">Worth Reading</h2>
-      </header>
-      {highlights.length > 0 ? (
-        <div className="today-event-grid" data-count={highlights.length}>
-          {highlights.map((event) => <DiscussionCard key={event.id} event={event} onOpen={onOpenEvent} timeFormat={timeFormat} />)}
-        </div>
-      ) : <p className="today-events-empty">No discussions were selected for this issue.</p>}
-    </section>
+    <div className="today-content">
+      {summary && <PublishedSummary summary={summary} />}
+      {telegram && <TelegramSummarySection summary={telegram} />}
+    </div>
   );
 }
 
-export function TodayOverview({ platforms, publishedSummary, onOpenFeed }: TodayOverviewProps) {
+export function TodayOverview({ publishedSummary = null, onOpenFeed }: TodayOverviewProps) {
   return (
     <div className="today-overview">
       <header className="today-masthead">
@@ -165,9 +106,7 @@ export function TodayOverview({ platforms, publishedSummary, onOpenFeed }: Today
         <button type="button" className="today-feed-button" onClick={onOpenFeed}>Browse discussions</button>
       </header>
 
-      {platforms}
-      {publishedSummary && <PublishedSummary summary={publishedSummary} />}
-      <LatestTelegramSummary />
+      <TodayContent publishedSummary={publishedSummary} />
     </div>
   );
 }

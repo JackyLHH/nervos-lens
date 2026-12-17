@@ -11,16 +11,17 @@ type TopicListProps = {
 
 type MetricColumn = { key: TopicMetric; label: string; title?: string };
 
+const repliesMetric: MetricColumn = { key: "replyCount", label: "Replies" };
 const forumMetrics: readonly MetricColumn[] = [
   { key: "viewCount", label: "Views" },
   { key: "likeCount", label: "Likes" },
-  { key: "replyCount", label: "Replies" },
+  repliesMetric,
 ];
 
 const participantsDescription = "Unique users who posted or replied, including the topic author";
 const redditMetrics: readonly MetricColumn[] = [
   { key: "score", label: "Score", title: "Net score shown on Reddit" },
-  { key: "replyCount", label: "Replies" },
+  repliesMetric,
 ];
 
 const timeOptions: Intl.DateTimeFormatOptions = {
@@ -98,7 +99,8 @@ export function TopicList({ topics, variant = "all", refresh = 0 }: TopicListPro
           const attribution = isReddit && topic.subreddit ? `r/${topic.subreddit}` : author;
           const dateOnly = isReddit && topic.publishedAtPrecision !== "time";
           const estimated = isReddit && topic.publishedAtEstimated !== false;
-          const showMetrics = reddit || (!isReddit && (all || forum));
+          const combinedReddit = all && isReddit;
+          const showMetrics = all || reddit || (forum && !isReddit);
 
           return (
             <li key={topic.id} className="topic">
@@ -115,8 +117,10 @@ export function TopicList({ topics, variant = "all", refresh = 0 }: TopicListPro
                 {!isReddit && !all && <span>Updated <TopicTime value={topic.updatedAt} formatter={timeFormat} /></span>}
               </div>
               {showMetrics ? (
-                <dl className="topic-metrics">
-                  {metricColumns.map((column) => <TopicMetricCell key={column.key} topic={topic} column={column} />)}
+                <dl className={combinedReddit ? "topic-metrics topic-metrics-replies-only" : "topic-metrics"}>
+                  {combinedReddit
+                    ? <TopicMetricCell topic={topic} column={repliesMetric} />
+                    : metricColumns.map((column) => <TopicMetricCell key={column.key} topic={topic} column={column} />)}
                   {forum && (
                     <div>
                       <dt title={participantsDescription}>Unique participants</dt>
