@@ -61,8 +61,8 @@ const platforms = [
   ["reddit", "Reddit", "00:00 & 12:00 UTC",
     "Tavily searches r/NervosNetwork and Reddit more broadly for Nervos and CKB. Searches for “Fiber Network” also require Nervos or CKB context. Each search overlaps the previous three days to catch late arrivals. We count each thread ID once.",
     "Some posts have only a headline or an estimated date. We exclude uncertain dates from sentiment analysis. Searches pause when the monthly free allowance runs out and resume when credits return."],
-  ["telegram", "Telegram", "Manual imports",
-    "We combine authorized group exports into a summary for each completed UTC day. We exclude identified bots, group verification prompts and service messages.",
+  ["telegram", "Telegram", "Daily summaries",
+    "We summarize authorized messages from the Telegram bot or chat exports for each completed UTC day. We exclude identified bots, group verification prompts and service messages.",
     "Only messages approved for analysis can contribute to sentiment. Readers see summaries and aggregate counts. Chat transcripts and individual mood labels stay private."],
 ] as const;
 
