@@ -14,6 +14,7 @@ type SourceStatsProps = {
   lastCollectedAt: string | null;
   lastCollectedLabel?: string;
   nextCollectedAt?: number | null;
+  nextCollectedLabel?: string;
 };
 
 const windows = [
@@ -57,7 +58,7 @@ function CollectionTime({ date, timeFormat }: { date: Date | null; timeFormat: I
 
 export function SourceStats({
   counts, countsArePartial, countsAsOf, lastCollectedAt,
-  lastCollectedLabel = "Last collection", nextCollectedAt,
+  lastCollectedLabel = "Last collection", nextCollectedAt, nextCollectedLabel = "Next collection",
 }: SourceStatsProps) {
   const timeFormat = useLocalTimeFormatter(timeOptions);
   const counted = dateAt(countsAsOf);
@@ -97,7 +98,7 @@ export function SourceStats({
         </span>
         {nextCollectedAt !== undefined && (
           <span className="source-stats-time-row">
-            <span>Next collection</span>
+            <span>{nextCollectedLabel}</span>
             <span className="source-stats-time-value"><CollectionTime date={next} timeFormat={timeFormat} /></span>
           </span>
         )}

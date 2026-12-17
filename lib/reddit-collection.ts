@@ -99,6 +99,40 @@ function redditMetric(value: unknown, mayBeNegative = false): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && (mayBeNegative || value >= 0) ? value : null;
 }
 
+function isTavilyQuotaStatus(status: number): boolean {
+  return status === 432 || status === 433;
+}
+
+export async function readTavilySearchBudget(apiKey: string): Promise<number> {
+  const response = await fetch("https://api.tavily.com/usage", {
+    headers: { Authorization: `Bearer ${apiKey}` },
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(6_000),
+  }).catch(() => { throw new Error("The Tavily usage request failed."); });
+  if (isTavilyQuotaStatus(response.status)) return 0;
+  if (!response.ok) throw new Error(`Tavily usage returned HTTP ${response.status}.`);
+
+  const payload = record(await response.json().catch(() => null));
+  const account = record(payload?.account);
+  const key = record(payload?.key);
+  const plan = account?.current_plan;
+  const planLimit = redditMetric(account?.plan_limit);
+  const planUsage = redditMetric(account?.plan_usage);
+  const keyLimit = key?.limit === null ? Infinity : redditMetric(key?.limit);
+  const keyUsage = redditMetric(key?.usage);
+  const paygoUsage = redditMetric(account?.paygo_usage ?? 0);
+  const paygoLimit = redditMetric(account?.paygo_limit ?? 0);
+  if (typeof plan !== "string" || !plan.trim() || planLimit === null || planUsage === null
+    || keyLimit === null || keyUsage === null || paygoUsage === null || paygoLimit === null) {
+    throw new Error("Tavily returned invalid credit usage.");
+  }
+  if (plan.trim().toLowerCase() !== "researcher" || paygoUsage > 0 || paygoLimit > 0) {
+    throw new Error("Tavily free plan could not be verified.");
+  }
+  return Math.max(0, Math.min(planLimit - planUsage, keyLimit - keyUsage));
+}
+
 async function requestResults(apiKey: string, search: typeof searches[number], startDate: string) {
   const response = await fetch("https://api.tavily.com/search", {
     method: "POST",
@@ -114,22 +148,31 @@ async function requestResults(apiKey: string, search: typeof searches[number], s
     redirect: "error",
     signal: AbortSignal.timeout(12_000),
   }).catch(() => { throw new Error("The Tavily Reddit search request failed."); });
+  if (isTavilyQuotaStatus(response.status)) return null;
   if (!response.ok) throw new Error(`Tavily Reddit search returned HTTP ${response.status}.`);
   const payload = record(await response.json().catch(() => null));
   if (!payload || !Array.isArray(payload.results)) throw new Error("Tavily returned an invalid search response.");
   return payload.results as unknown[];
 }
 
-export async function searchRedditTopics(apiKey: string, collectedAt: number, searchDays: number): Promise<RedditTopic[]> {
+export async function searchRedditTopics(
+  apiKey: string,
+  collectedAt: number,
+  searchDays: number,
+  maxSearches: number,
+): Promise<{ items: RedditTopic[]; exhausted: boolean; completedSearches: number }> {
   if (!Number.isFinite(new Date(collectedAt).getTime()) || !Number.isInteger(searchDays)
     || searchDays < 1 || searchDays > discussionRetentionDays) throw new Error("Invalid Reddit search window.");
+  if (!Number.isSafeInteger(maxSearches) || maxSearches < 0) throw new Error("Invalid Tavily search budget.");
+  if (maxSearches === 0) return { items: [], exhausted: true, completedSearches: 0 };
   const start = Math.floor(collectedAt / discussionDayMs) * discussionDayMs - searchDays * discussionDayMs;
   const startDate = new Date(start).toISOString().slice(0, 10);
-  const batches = await Promise.all(searches.map(async (search) => ({
+  const batches = await Promise.all(searches.slice(0, maxSearches).map(async (search) => ({
     scope: search.scope, results: await requestResults(apiKey, search, startDate),
   })));
   const topics = new Map<string, RedditTopic>();
   for (const { scope, results } of batches) {
+    if (results === null) continue;
     for (const value of results) {
       const item = record(value);
       if (!item || typeof item.url !== "string" || typeof item.title !== "string") {
@@ -158,6 +201,8 @@ export async function searchRedditTopics(apiKey: string, collectedAt: number, se
       }
     }
   }
-  return [...topics.values()].sort((left, right) =>
+  const items = [...topics.values()].sort((left, right) =>
     right.publishedAt.localeCompare(left.publishedAt) || left.id.localeCompare(right.id));
+  const completedSearches = batches.filter(({ results }) => results !== null).length;
+  return { items, exhausted: completedSearches < batches.length, completedSearches };
 }

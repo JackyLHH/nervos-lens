@@ -36,10 +36,11 @@ type XSnapshot = {
   countsArePartial: boolean;
 };
 type RedditSnapshot = {
-  status: "active" | "pending" | "degraded";
+  status: "active" | "pending" | "degraded" | "paused";
   items: (Topic & { source: "reddit"; subreddit: string })[];
   lastCollectedAt: string | null;
   nextCollectedAt: number | null;
+  collectionStarted?: boolean;
   trial: { completedDays: number; totalDays: number; completedRuns?: number; totalRuns?: number; ended?: boolean } | null;
   preview: boolean;
 };
@@ -110,7 +111,8 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
   const redditSnapshot = redditResult?.snapshot ?? null;
   const redditLoading = redditSnapshot === null && redditResult?.visitKey !== visitKey;
   const redditState = redditResult?.failed ? "degraded" : redditSnapshot?.status ?? "pending";
-  const redditAvailable = redditSnapshot?.status === "active" || Boolean(redditSnapshot?.lastCollectedAt);
+  const redditCollectionStarted = redditSnapshot?.collectionStarted ?? Boolean(redditSnapshot?.trial);
+  const redditAvailable = redditSnapshot?.status === "active" || redditSnapshot?.status === "paused" || Boolean(redditSnapshot?.lastCollectedAt);
 
   useEffect(() => {
     if (isRemovedCoverage) window.history.replaceState(null, "", "/");
@@ -153,12 +155,13 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
         const response = await fetch("/api/reddit", { signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error("Reddit feed unavailable");
         const data: RedditSnapshot = await response.json();
-        if (!Array.isArray(data.items) || !["active", "pending", "degraded"].includes(data.status)) {
+        if (!Array.isArray(data.items) || !["active", "pending", "degraded", "paused"].includes(data.status)) {
           throw new Error("Invalid Reddit feed");
         }
         if (!controller.signal.aborted) {
           setRedditResult((current) => ({
-            snapshot: data.status === "degraded" && !data.trial ? current?.snapshot ?? data : data,
+            snapshot: data.status === "degraded" && !data.collectionStarted && !data.trial
+              ? current?.snapshot ?? data : data,
             failed: data.status === "degraded",
             visitKey,
           }));
@@ -365,10 +368,10 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
           const isReddit = source === "reddit";
           const state = isReddit ? redditState : (isTalk && failed) || (isX && xFailed) ? "degraded" :
             isTelegram || (isTalk && snapshot !== null) || (isX && xConnected) ? "active" : "pending";
-          const redditLabel = redditSnapshot?.preview ? "Preview" :
-            !redditSnapshot?.trial ? "Snapshot" : redditSnapshot.trial.ended ? "Trial ended" : "Connected";
+          const redditLabel = redditSnapshot?.preview ? "Preview" : redditCollectionStarted ? "Connected" : "Snapshot";
           const status = {
             degraded: "Unavailable",
+            paused: "Quota paused",
             active: isTelegram ? "Imported" : isReddit ? redditLabel : "Connected",
             pending: (isTalk && loading) || (isX && xLoading) || (isReddit && redditLoading) ? "Loading" : "Pending",
           }[state];
@@ -381,7 +384,8 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
               </span>
               {isReddit && (
                 <SourceStats counts={redditCounts} lastCollectedAt={redditSnapshot?.lastCollectedAt ?? null}
-                  nextCollectedAt={redditSnapshot?.nextCollectedAt ?? undefined} />
+                  nextCollectedAt={redditSnapshot?.nextCollectedAt ?? undefined}
+                  nextCollectedLabel={redditState === "paused" ? "Next check" : "Next collection"} />
               )}
               {isTelegram && <TelegramSourceStats />}
               {isTalk && (
@@ -463,12 +467,15 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
               {(isAllFeed || isRedditView) && redditSnapshot?.preview && (
                 <p className="notice" role="status">Local snapshot of public Reddit posts since Dec 1, 2026 (UTC). Scores and replies reflect the collection time.</p>
               )}
-              {isRedditView && redditAvailable && !redditSnapshot?.preview && !redditSnapshot?.trial && (
+              {isRedditView && redditState === "paused" && (
+                <p className="notice" role="status">Reddit searches will resume automatically when Tavily’s free credits are available.</p>
+              )}
+              {isRedditView && redditAvailable && redditState !== "paused" && !redditSnapshot?.preview && !redditCollectionStarted && (
                 <p className="notice" role="status">Showing posts from the initial Reddit collection. The Tavily trial has yet to start.</p>
               )}
-              {isRedditView && redditSnapshot?.trial && (
+              {isRedditView && redditSnapshot?.trial && !redditSnapshot.trial.ended && (
                 <p className="notice" role="status">
-                  {redditSnapshot.trial.ended ? "Reddit trial ended." : "Reddit trial in progress."}{" "}
+                  Reddit trial in progress.{" "}
                   {redditSnapshot.trial.completedRuns ?? redditSnapshot.trial.completedDays} of{" "}
                   {redditSnapshot.trial.totalRuns ?? redditSnapshot.trial.totalDays} collections completed.
                 </p>
