@@ -1,3 +1,4 @@
+import { isCommunitySentiment, type CommunitySentiment } from "./community-sentiment";
 import { getExternalUrl, type Topic } from "./briefing";
 import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory,
@@ -26,6 +27,7 @@ export type PublishedDiscussionSummary = {
   sources: NonNullable<ReturnType<typeof readDiscussionSummarySources>>;
   highlights: SummaryHighlight[];
   cover?: EditionCover;
+  sentiment?: CommunitySentiment;
   featuredDiscussions: Topic[];
 };
 
@@ -134,6 +136,7 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
   if (cover !== undefined && (!isEditionCover(cover) || !highlights.length)) return null;
   return {
     ...(cover && { cover }),
+    ...(isCommunitySentiment(summary.sentiment, new Date(start).toISOString().slice(0, 10)) && { sentiment: summary.sentiment }),
     windowStart: new Date(start).toISOString(),
     windowEnd: new Date(end).toISOString(),
     generatedAt: new Date(generated).toISOString(),

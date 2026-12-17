@@ -180,7 +180,101 @@
           "viewCount": 127,
           "likeCount": 43
         }
-      ]
+      ],
+      "sentiment": {
+        "end": "2026-12-16",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:partial-comments",
+          "x:summary-only",
+          "x:legacy"
+        ],
+        "today": {
+          "start": "2026-12-16",
+          "end": "2026-12-16",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 125,
+          "topics": [
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "Quantum security",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            },
+            {
+              "name": "DAO governance",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 21,
+            "neutral": 56,
+            "negative": 23
+          },
+          "market": "Limited data",
+          "ecosystem": "Mixed",
+          "note": "Builders traded fixes for Fiber demos while grant reviews drew questions about accountability."
+        },
+        "week": {
+          "start": "2026-12-10",
+          "end": "2026-12-16",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 476,
+          "topics": [
+            {
+              "name": "Quantum security",
+              "trend": null
+            },
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "CKB price",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 22,
+            "neutral": 62,
+            "negative": 16
+          },
+          "market": "Mixed",
+          "ecosystem": "Neutral",
+          "note": "Quantum security drew praise on X. Builders tested Fiber apps and debated how to judge grant proposals."
+        }
+      }
     },
     {
       "windowStart": "2026-12-15T00:00:00.000Z",

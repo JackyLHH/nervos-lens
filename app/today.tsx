@@ -1,7 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
+import { SentimentColumn } from "./sentiment-column";
 import { Fragment } from "react";
-import { digestTitle, editionFigures, telegramSummaryTitle } from "../lib/edition";
+import { digestTitle, editionFigures } from "../lib/edition";
 import { editionArtworkPath } from "../lib/edition-artwork";
 import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
@@ -132,9 +132,8 @@ function Dateline({ summary }: { summary: PublishedDiscussionSummary }) {
 
 const sectionNumber = (index: number) => String(index + 1).padStart(2, "0");
 
-function PublishedSummary({ summary, hasTelegram, onOpenFeed }: {
+function PublishedSummary({ summary, onOpenFeed }: {
   summary: PublishedDiscussionSummary;
-  hasTelegram: boolean;
   onOpenFeed?: () => void;
 }) {
   const lead = editionLead(summary);
@@ -142,19 +141,12 @@ function PublishedSummary({ summary, hasTelegram, onOpenFeed }: {
     category, highlights: highlights.filter(item => item !== lead?.item),
   }));
   const remaining = summary.highlights.filter(item => item !== lead?.item);
-  const sections: { label: string; id: string }[] = groups.map(({ category, highlights }, index) => ({
-    label: category, id: highlights.length ? `today-summary-topic-${index}` : "front-story",
-  }));
-  if (groups.length === 0 && remaining.length) sections.push({ label: digestTitle, id: "today-published-summary-title" });
-  if (hasTelegram) sections.push({ label: telegramSummaryTitle, id: "today-telegram-title" });
-
-  const browseLabel = <>Browse discussions <span aria-hidden="true">→</span></>;
   return (
     <>
       <Dateline summary={summary} />
-      {lead && (
-        <div className="front-page">
-          <article className="front-story" id="front-story" tabIndex={-1} aria-labelledby="lead-headline">
+      {(lead || summary.sentiment) && (
+        <div className={lead && summary.sentiment ? "front-page with-sentiment" : "front-page single-feature"}>
+          {lead && <article className="front-story" id="front-story" tabIndex={-1} aria-labelledby="lead-headline">
             <div className="front-story-kicker">
               <span>Top story</span>
               {lead.item.category !== lead.headline && lead.item.category}
@@ -165,24 +157,11 @@ function PublishedSummary({ summary, hasTelegram, onOpenFeed }: {
                 width={1536} height={1024} sizes="(max-width: 44rem) min(80vw, 21rem), min(29vw, 31rem)" preload />
             </div>
             <Story item={lead.item} />
-          </article>
-          <nav className="today-contents" aria-label="In this briefing">
-            {sections.length > 0 && (
-              <>
-                <h2>In this issue</h2>
-                <ol role="list">
-                  {sections.map(({ label, id }, index) => (
-                    <li key={label}>
-                      <a href={`#${id}`}><span aria-hidden="true">{sectionNumber(index)}</span>{label}</a>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            )}
-            {onOpenFeed
-              ? <button type="button" className="today-feed-button" onClick={onOpenFeed}>{browseLabel}</button>
-              : <Link className="today-feed-button" href="/?view=feed" prefetch={false}>{browseLabel}</Link>}
-          </nav>
+            {onOpenFeed && <button type="button" className="today-feed-button" onClick={onOpenFeed}>
+              Browse discussions <span aria-hidden="true">→</span>
+            </button>}
+          </article>}
+          {summary.sentiment && <SentimentColumn key={summary.sentiment.end} data={summary.sentiment} />}
         </div>
       )}
       {(remaining.length > 0 || !lead) && (
@@ -215,7 +194,7 @@ export function TodayContent({ publishedSummary, reportingDay, onOpenFeed }: {
   return (
     <div className="today-content">
       <Nameplate archived={reportingDay !== undefined} />
-      {summary ? <PublishedSummary summary={summary} hasTelegram={telegram !== null} onOpenFeed={onOpenFeed} />
+      {summary ? <PublishedSummary summary={summary} onOpenFeed={onOpenFeed} />
         : <p className="no-edition">No briefing is available yet.</p>}
       {telegram && <TelegramSummarySection summary={telegram} />}
       <div className="paper-end" aria-hidden="true">✦ ✦ ✦</div>

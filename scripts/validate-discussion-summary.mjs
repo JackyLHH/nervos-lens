@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
+import { isCommunitySentiment } from "../lib/community-sentiment.ts";
 import { isEditionCover } from "../lib/edition-artwork.ts";
 import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory,
@@ -9,7 +10,7 @@ import { readDiscussionSummarySources, redditDiscussionUrl } from "../lib/discus
 const dayMs = 86_400_000;
 const retentionMs = discussionSummaryArchiveDays * dayMs;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "highlights", "featuredDiscussions"];
-const optionalSummaryFields = ["overview", "cover"];
+const optionalSummaryFields = ["overview", "cover", "sentiment"];
 const highlightFields = ["category", "detail", "urls"];
 const featuredFields = ["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount"];
 const optionalFeaturedFields = ["viewCount", "likeCount"];
@@ -112,6 +113,8 @@ function validateSummary(summary, evidence) {
   const generated = summaryTime(summary.generatedAt);
   requireValid(start % dayMs === 0 && end - start === dayMs && generated >= end && generated <= Date.now() + 60_000,
     "The summary must cover one complete UTC calendar day and have a valid generation time.");
+  if (Object.hasOwn(summary, "sentiment")) requireValid(isCommunitySentiment(summary.sentiment, new Date(start).toISOString().slice(0, 10)),
+    "Community Sentiment requires public aggregates aligned to this issue.");
   const summarySources = readDiscussionSummarySources(summary.sources);
   requireValid(summarySources, "Expected X and Nervos Talk sources, with Reddit when available.");
   if (Object.hasOwn(summary, "overview")) {
