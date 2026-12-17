@@ -1,5 +1,7 @@
 "use client";
 
+import { telegramDailySummaries, telegramSummaryUpdatedAt } from "../data/telegram-daily-summaries";
+import { isInDiscussionWindow } from "../lib/discussion-window";
 import { useLocalTimeFormatter } from "./local-time";
 import "./source-stats.css";
 
@@ -10,7 +12,8 @@ type SourceStatsProps = {
   countsArePartial?: boolean;
   countsAsOf?: string | null;
   lastCollectedAt: string | null;
-  nextCollectedAt: number | null;
+  lastCollectedLabel?: string;
+  nextCollectedAt?: number | null;
 };
 
 const windows = [
@@ -52,7 +55,10 @@ function CollectionTime({ date, timeFormat }: { date: Date | null; timeFormat: I
   return date ? <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time> : <Unavailable />;
 }
 
-export function SourceStats({ counts, countsArePartial, countsAsOf, lastCollectedAt, nextCollectedAt }: SourceStatsProps) {
+export function SourceStats({
+  counts, countsArePartial, countsAsOf, lastCollectedAt,
+  lastCollectedLabel = "Last collection", nextCollectedAt,
+}: SourceStatsProps) {
   const timeFormat = useLocalTimeFormatter(timeOptions);
   const counted = dateAt(countsAsOf);
   const last = dateAt(lastCollectedAt);
@@ -86,13 +92,15 @@ export function SourceStats({ counts, countsArePartial, countsAsOf, lastCollecte
       )}
       <span className="source-stats-timing">
         <span className="source-stats-time-row">
-          <span>Last collection</span>
+          <span>{lastCollectedLabel}</span>
           <span className="source-stats-time-value"><CollectionTime date={last} timeFormat={timeFormat} /></span>
         </span>
-        <span className="source-stats-time-row">
-          <span>Next collection</span>
-          <span className="source-stats-time-value"><CollectionTime date={next} timeFormat={timeFormat} /></span>
-        </span>
+        {nextCollectedAt !== undefined && (
+          <span className="source-stats-time-row">
+            <span>Next collection</span>
+            <span className="source-stats-time-value"><CollectionTime date={next} timeFormat={timeFormat} /></span>
+          </span>
+        )}
       </span>
     </span>
   );
@@ -102,4 +110,24 @@ export function XSourceStats({ now, ...props }: Omit<SourceStatsProps, "nextColl
   now: number | null;
 }) {
   return <SourceStats {...props} nextCollectedAt={nextXCollectionAt(now)} />;
+}
+
+const telegramLatestDay = telegramDailySummaries.reduce((latest, { date }) => date > latest ? date : latest, "");
+const telegramEndOfDay = Date.parse(telegramLatestDay) + day - 1;
+const telegramPast30Days = telegramDailySummaries.filter(({ date }) => isInDiscussionWindow(date, telegramEndOfDay, 30));
+
+function countTelegramMessages(days: number) {
+  return telegramPast30Days.reduce((total, { date, messageCount }) =>
+    isInDiscussionWindow(date, telegramEndOfDay, days) ? total + messageCount : total, 0);
+}
+
+const telegramCounts = telegramLatestDay ? {
+  last24Hours: countTelegramMessages(1),
+  last7Days: countTelegramMessages(7),
+  last30Days: countTelegramMessages(30),
+} : null;
+
+export function TelegramSourceStats() {
+  return <SourceStats counts={telegramCounts} lastCollectedAt={telegramSummaryUpdatedAt}
+    lastCollectedLabel="Last updated" />;
 }

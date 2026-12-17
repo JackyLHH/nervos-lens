@@ -27,7 +27,7 @@ The desktop Codex task starts at 00:30 UTC. It prepares inputs for the 24-hour w
 
 The homepage and archive show the UTC date on which the summary window starts and the generation time in UTC. If a source is delayed, keep the last published summary within the retention window. Use `--prune <current-archive>` to publish expired-date removals even when today's issue cannot be prepared. The summary uses X and Nervos Talk.
 
-Each highlight includes a `category`, a self-contained `detail`, and original `urls`. Links follow the sentence inline. The homepage displays only categories with highlights, in the following order.
+Start the summary with the first populated category and omit the introductory `overview` field in new issues. Each highlight includes a `category`, a self-contained `detail`, and original `urls`. Links follow the sentence inline. The homepage, archive, and Markdown download display only categories with highlights, in the following order.
 
 | Category | What goes here |
 | --- | --- |
@@ -40,7 +40,7 @@ Each highlight includes a `category`, a self-contained `detail`, and original `u
 
 Classify each highlight by what the update reports. For example, PagePay's Spark Program reply about testing printer payments belongs under Apps & Ecosystem Projects. A Spark funding decision belongs under DAOs & Funding. Group coverage of the same event into a single highlight and keep the relevant original links. When Telegram is authorized and connected, ordinary group discussion generally fits Community & Events, and substantive updates use the corresponding category.
 
-The same task selects up to ten original discussions from the verified reporting window for `featuredDiscussions`. The homepage displays Worth Reading Today in the published order, with the same post time, views, likes, and replies as All sources. Archived issues show the selection under Worth Reading. Favor substantive project developments, technical discussions, and governance decisions. Skip routine support requests, price chatter, and duplicate coverage. The selection and summary deploy together from the same file.
+The same task selects up to ten original discussions from the verified reporting window for `featuredDiscussions`. Archived issues show the selection under Worth Reading. Favor substantive project developments, technical discussions, and governance decisions. Skip routine support requests, price chatter, and duplicate coverage. The selection and summary deploy together from the same file.
 
 When the desktop sandbox restricts direct network requests, fetch the public snapshots through the Vercel connection and pass their JSON bodies to `node scripts/prepare-discussion-summary.mjs --x-receipts <path> --x-snapshot <path> --forum-snapshot <path>`. The same input checks apply.
 

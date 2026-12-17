@@ -6,7 +6,8 @@ import {
 
 const dayMs = 86_400_000;
 const retentionMs = discussionSummaryArchiveDays * dayMs;
-const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "overview", "highlights", "featuredDiscussions"];
+const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "highlights", "featuredDiscussions"];
+const legacySummaryFields = ["overview"];
 const highlightFields = ["category", "detail", "urls"];
 const featuredFields = ["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount"];
 const optionalFeaturedFields = ["viewCount", "likeCount"];
@@ -98,7 +99,7 @@ function validateFeaturedEvidence(discussions, pool) {
 }
 
 function validateSummary(summary, evidence) {
-  requireValid(hasFields(summary, summaryFields), "Expected only the public discussion summary fields.");
+  requireValid(hasFields(summary, summaryFields, legacySummaryFields), "Expected only the public discussion summary fields.");
   const start = summaryTime(summary.windowStart);
   const end = summaryTime(summary.windowEnd);
   const generated = summaryTime(summary.generatedAt);
@@ -106,7 +107,9 @@ function validateSummary(summary, evidence) {
     "The summary must cover one 08:00–08:00 Beijing window and have a valid generation time.");
   requireValid(Array.isArray(summary.sources) && summary.sources.length === 2
     && summary.sources.includes("x") && summary.sources.includes("nervos-talk"), "Expected X and Nervos Talk sources.");
-  requireValid(summaryText(summary.overview, 800), "The English overview must be between 1 and 800 characters.");
+  if (Object.hasOwn(summary, "overview")) {
+    requireValid(summaryText(summary.overview, 800), "A legacy overview must be between 1 and 800 characters.");
+  }
   requireValid(Array.isArray(summary.highlights) && summary.highlights.length <= discussionSummaryHighlightLimit,
     `Expected up to ${discussionSummaryHighlightLimit} highlights.`);
   const cited = new Set();

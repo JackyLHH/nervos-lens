@@ -34,7 +34,7 @@ export function discussionSummaryMarkdown(issue: PublishedDiscussionSummary): st
   const startDate = formatBriefingDate(issue.windowStart.slice(0, 10));
   const lines = [
     `# ${formatBriefingDate(day)} Daily Briefing`, "", "## Discussion summary", "",
-    `Reporting window (UTC): ${startDate}`, "", text(issue.overview),
+    `Reporting window (UTC): ${startDate}`,
   ];
 
   for (const category of discussionSummaryCategories) {
@@ -43,6 +43,7 @@ export function discussionSummaryMarkdown(issue: PublishedDiscussionSummary): st
   }
   const uncategorized = issue.highlights.filter(({ category }) => !category);
   if (uncategorized.length) lines.push("", ...uncategorized.map(highlightLine));
+  if (!issue.highlights.length) lines.push("", "No highlights for this reporting window.");
 
   lines.push("", "## Worth Reading", "");
   if (issue.featuredDiscussions.length) {
