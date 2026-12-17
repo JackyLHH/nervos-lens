@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { getExternalUrl, sourceLabels, topicCountFormat, type BriefingEvent } from "../lib/briefing";
+import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-date";
 import { discussionSummaryCategories } from "../lib/discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { useLocalTimeFormatter } from "./local-time";
@@ -23,10 +24,6 @@ const updateOptions: Intl.DateTimeFormatOptions = {
 const summaryTimeFormat = new Intl.DateTimeFormat("en-US", {
   ...updateOptions, timeZone: "UTC", month: "short", year: "numeric", second: "2-digit",
 });
-const summaryDateFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC", month: "short", day: "numeric", year: "numeric",
-});
-
 function SummaryItems({ highlights, grouped = false }: { highlights: PublishedDiscussionSummary["highlights"]; grouped?: boolean }) {
   return (
     <ul className="today-summary-items" aria-label={grouped ? undefined : "Summary highlights"} role="list">
@@ -54,6 +51,7 @@ function SummaryItems({ highlights, grouped = false }: { highlights: PublishedDi
 }
 
 export function PublishedSummary({ summary }: { summary: PublishedDiscussionSummary }) {
+  const reportingDay = briefingReportingDay(summary);
   const groups = discussionSummaryCategories.map((category) => ({
     category,
     highlights: summary.highlights.filter((item) => item.category === category),
@@ -67,8 +65,8 @@ export function PublishedSummary({ summary }: { summary: PublishedDiscussionSumm
           <div>
             <dt>Reporting window (UTC)</dt>
             <dd>
-              <time className="today-summary-date" dateTime={summary.windowStart.slice(0, 10)}>
-                {summaryDateFormat.format(Date.parse(summary.windowStart))}
+              <time className="today-summary-date" dateTime={reportingDay}>
+                {formatBriefingDate(reportingDay)}
               </time>
             </dd>
           </div>

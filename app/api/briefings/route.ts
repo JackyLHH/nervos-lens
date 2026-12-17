@@ -1,5 +1,5 @@
 import archivedBriefings from "../../../data/discussion-summary.json";
-import { isDailyBriefingDate, isRetainedBriefingDate } from "../../../lib/daily-briefing-date";
+import { briefingReportingDay, isDailyBriefingDate, isRetainedBriefingDate } from "../../../lib/daily-briefing-date";
 import { discussionSummaryMarkdown } from "../../../lib/discussion-summary-markdown";
 import { readDiscussionSummaryArchive } from "../../../lib/discussion-summary";
 
@@ -26,7 +26,7 @@ export function GET(request: Request) {
     headers: {
       ...cacheHeaders,
       "Content-Type": "text/markdown; charset=utf-8",
-      "Content-Disposition": `attachment; filename="daily-briefing-${day}.md"`,
+      "Content-Disposition": `attachment; filename="daily-briefing-${briefingReportingDay(issue)}.md"`,
       "X-Content-Type-Options": "nosniff",
     },
   });
