@@ -3,14 +3,7 @@
   min-width: 0;
 }
 
-.telegram-summary-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem 1rem;
-  padding-bottom: 0.95rem;
-}
+.telegram-summary-header { padding-bottom: 0.95rem; }
 
 .telegram-summary-header h2 { font-size: 1.25rem; line-height: 1.25; }
 

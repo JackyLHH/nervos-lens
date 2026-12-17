@@ -1,0 +1,163 @@
+import type { Topic } from "./briefing";
+import { discussionDayMs, discussionRetentionDays } from "./discussion-window";
+
+export type RedditTopic = Topic & { source: "reddit"; subreddit: string };
+
+const subredditName = "NervosNetwork";
+const redditDomains = ["reddit.com", "www.reddit.com", "old.reddit.com", "new.reddit.com", "m.reddit.com"];
+const redditThreadPath = /^\/r\/([\w]{2,21})\/comments\/([a-z0-9]{1,13})(?:\/[\w%-]+)?\/?$/i;
+const nervosName = /\b(?:nervos\s+network|nervosnetwork)\b/i;
+const nervosKeyword = /\bnervos\b|\bcommon\s+knowledge\s+base\b/i;
+const ckbKeyword = /\bckb\b/i;
+const blockchainContext = /\b(?:blockchain|crypto(?:currency)?|utxo|mainnet|testnet|on[- ]chain|layer[- ](?:1|2)|payment channels?|proof[- ]of[- ]work|token)\b/i;
+const fiberNetwork = /\bfiber\s+network\b/i;
+const searches = [
+  { scope: "community", query: "site:reddit.com/r/NervosNetwork/comments r/NervosNetwork recent Reddit threads" },
+  { scope: "nervos", query: 'Nervos Network blockchain OR "Common Knowledge Base" CKB Reddit threads' },
+  { scope: "ckb", query: "CKB Nervos UTXO blockchain cryptocurrency Reddit discussions" },
+  { scope: "fiber", query: '"Fiber Network" Nervos CKB payment channels Reddit threads' },
+] as const;
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function threadLink(value: unknown) {
+  if (typeof value !== "string") return null;
+  const url = URL.parse(value);
+  if (!url || url.protocol !== "https:" || !redditDomains.includes(url.hostname)
+    || url.username || url.password || url.port || url.searchParams.has("comment")) return null;
+  const match = redditThreadPath.exec(url.pathname);
+  if (!match) return null;
+  const [, name, postId] = match;
+  const subreddit = name.toLowerCase() === subredditName.toLowerCase() ? subredditName : name;
+  const id = postId.toLowerCase();
+  return { id: `reddit:${id}`, subreddit, url: `https://www.reddit.com/r/${subreddit}/comments/${id}/` };
+}
+
+function titleText(value: string, subreddit: string): string {
+  const title = value.replace(/\s+/g, " ").trim().replace(/\s+[-–—|]\s+Reddit$/i, "");
+  const communitySuffix = title.match(/(?:\s*[:|]\s*|\s+[-–—]\s+)r\/(\w+)$/i);
+  const cleaned = communitySuffix?.[1].toLowerCase() === subreddit.toLowerCase()
+    ? title.slice(0, communitySuffix.index).trim()
+    : title;
+  return cleaned.slice(0, 350).trimEnd();
+}
+
+function publishedTime(value: unknown): number {
+  if (typeof value !== "string") return NaN;
+  const date = value.trim();
+  const isoDay = /^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(date)?.[1];
+  if (isoDay) {
+    const day = new Date(`${isoDay}T00:00:00.000Z`);
+    if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== isoDay) return NaN;
+    if (date !== isoDay && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(date)) return NaN;
+  } else {
+    const rfc = /^(?:[a-z]{3}, )?((\d{1,2}) [a-z]{3} \d{4}) \d{2}:\d{2}:\d{2} (?:GMT|UTC|[+-]\d{4})$/i.exec(date);
+    if (!rfc || new Date(`${rfc[1]} 00:00:00 GMT`).getUTCDate() !== Number(rfc[2])) return NaN;
+  }
+  return Date.parse(date);
+}
+
+function matchesScope(scope: typeof searches[number]["scope"], subreddit: string, text: string) {
+  if (scope === "community") return subreddit === subredditName;
+  if (scope === "fiber") return fiberNetwork.test(text) &&
+    (nervosName.test(text) || ckbKeyword.test(text) || nervosKeyword.test(text) && blockchainContext.test(text));
+  if (scope === "ckb") return /\$ckb\b/i.test(text) || ckbKeyword.test(text) &&
+    (nervosName.test(text) || /\bnervos\b/i.test(text) || blockchainContext.test(text));
+  return nervosName.test(text) || nervosKeyword.test(text) && (ckbKeyword.test(text) || blockchainContext.test(text));
+}
+
+/** Validate persisted metadata and return only the fields that the public feed uses. */
+export function readRedditTopic(value: unknown): RedditTopic | null {
+  const item = record(value);
+  if (!item || item.source !== "reddit" || typeof item.title !== "string" || typeof item.publishedAt !== "string"
+    || item.updatedAt !== item.publishedAt) return null;
+  const link = threadLink(item.url);
+  const timestamp = publishedTime(item.publishedAt);
+  const publishedAtEstimated = item.publishedAtEstimated !== false;
+  const publishedAtPrecision = !publishedAtEstimated && item.publishedAtPrecision === "time" ? "time" : "day";
+  if (!link || item.id !== link.id || item.subreddit !== link.subreddit || !Number.isFinite(timestamp)
+    || (publishedAtPrecision === "day" && timestamp % discussionDayMs !== 0)
+    || new Date(timestamp).toISOString() !== item.publishedAt) return null;
+  const title = titleText(item.title, link.subreddit);
+  if (!title) return null;
+  return {
+    ...link,
+    source: "reddit",
+    title,
+    publishedAt: item.publishedAt,
+    publishedAtPrecision,
+    publishedAtEstimated,
+    updatedAt: item.publishedAt,
+    score: redditMetric(item.score, true),
+    replyCount: redditMetric(item.replyCount),
+  };
+}
+
+function redditMetric(value: unknown, mayBeNegative = false): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && (mayBeNegative || value >= 0) ? value : null;
+}
+
+async function requestResults(apiKey: string, search: typeof searches[number], startDate: string) {
+  const response = await fetch("https://api.tavily.com/search", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      query: search.query, search_depth: "basic", topic: "general", max_results: 20,
+      include_domains: redditDomains, include_domains_mode: "restrict", start_date: startDate,
+      include_published_date: true, filter_by_published_date: true, exact_match: search.scope === "fiber",
+      include_raw_content: false, include_answer: false, include_images: false, safe_search: true,
+      auto_parameters: false,
+    }),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(12_000),
+  }).catch(() => { throw new Error("The Tavily Reddit search request failed."); });
+  if (!response.ok) throw new Error(`Tavily Reddit search returned HTTP ${response.status}.`);
+  const payload = record(await response.json().catch(() => null));
+  if (!payload || !Array.isArray(payload.results)) throw new Error("Tavily returned an invalid search response.");
+  return payload.results as unknown[];
+}
+
+export async function searchRedditTopics(apiKey: string, collectedAt: number, searchDays: number): Promise<RedditTopic[]> {
+  if (!Number.isFinite(new Date(collectedAt).getTime()) || !Number.isInteger(searchDays)
+    || searchDays < 1 || searchDays > discussionRetentionDays) throw new Error("Invalid Reddit search window.");
+  const start = Math.floor(collectedAt / discussionDayMs) * discussionDayMs - searchDays * discussionDayMs;
+  const startDate = new Date(start).toISOString().slice(0, 10);
+  const batches = await Promise.all(searches.map(async (search) => ({
+    scope: search.scope, results: await requestResults(apiKey, search, startDate),
+  })));
+  const topics = new Map<string, RedditTopic>();
+  for (const { scope, results } of batches) {
+    for (const value of results) {
+      const item = record(value);
+      if (!item || typeof item.url !== "string" || typeof item.title !== "string") {
+        throw new Error("Tavily returned an invalid search result.");
+      }
+      const link = threadLink(item.url);
+      const timestamp = publishedTime(item.published_date);
+      if (!link || !Number.isFinite(timestamp) || timestamp < start || timestamp > collectedAt) continue;
+      const title = titleText(item.title, link.subreddit);
+      const text = `${title} | ${typeof item.content === "string" ? item.content : ""}`;
+      if (!title || !matchesScope(scope, link.subreddit, text)) continue;
+      // Tavily supplies an estimated publish date, which can come from a page update.
+      const publishedAt = new Date(Math.floor(timestamp / discussionDayMs) * discussionDayMs).toISOString();
+      const existing = topics.get(link.id);
+      if (!existing || publishedAt < existing.publishedAt) {
+        topics.set(link.id, {
+          ...link,
+          source: "reddit",
+          title,
+          publishedAt,
+          publishedAtPrecision: "day",
+          publishedAtEstimated: true,
+          updatedAt: publishedAt,
+          replyCount: null,
+        });
+      }
+    }
+  }
+  return [...topics.values()].sort((left, right) =>
+    right.publishedAt.localeCompare(left.publishedAt) || left.id.localeCompare(right.id));
+}

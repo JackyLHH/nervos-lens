@@ -169,7 +169,7 @@ function XCardFeed({ posts, selection, timeFormat }: {
       {loading && <p className="x-card-feed-status" role="status">Loading X posts…</p>}
       {hasMore && !loading && (
         <div ref={moreRef} className="x-card-feed-more">
-          <button type="button" className="all-sources" onClick={loadMore}>
+          <button type="button" className="x-load-more" onClick={loadMore}>
             Load more X posts
           </button>
         </div>
