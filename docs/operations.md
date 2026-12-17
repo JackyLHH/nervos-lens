@@ -92,6 +92,10 @@ The script checks both X batches and a complete Nervos Talk snapshot after the c
 
 If direct requests are unavailable, supply `--x-snapshot` and `--forum-snapshot` together, plus `--reddit-snapshot` when available. Save the JSON responses from the read-only [X](https://nervoslens.top/api/grok-x/published), [Nervos Talk](https://nervoslens.top/api/nervos-talk?scope=combined) and [Reddit](https://nervoslens.top/api/reddit) endpoints outside the repository. The same checks apply.
 
+### Include Community Sentiment
+
+Follow [the sentiment workflow](community-sentiment.md) before appending the issue. Use the full set of available discussions, including X price calls and complaints. Keep the analysis separate from editorial selection. Grok may attach private stance labels at collection time. The X feed only exposes the original public fields. The activated desktop job reads expressly approved local Telegram exports separately from private admin storage.
+
 ### Write the issue
 
 Use the [archive](../data/discussion-summary.json) for the issue structure. Write the new issue as a single object in `$WORK/issue.json`. Include up to eight highlights, each with a `category`, a self-contained English `detail` and one to four original links in `urls`. Omit `overview` and leave `featuredDiscussions` empty for new issues.
