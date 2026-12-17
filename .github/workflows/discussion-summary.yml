@@ -22,17 +22,13 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - name: Verify the summary is the only changed file
+      - name: Verify the archive, matching artwork and retention
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          changed_files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
-          test "$changed_files" = data/discussion-summary.json
-      - name: Verify the archive update and retention
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
           base_archive="$RUNNER_TEMP/discussion-summary-base.json"
           git show "${BASE_SHA}:data/discussion-summary.json" > "$base_archive"
           node scripts/validate-discussion-summary.mjs --compare-base "$base_archive" data/discussion-summary.json
+          git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" |
+            node scripts/edition-artwork.mjs --check "$base_archive" data/discussion-summary.json

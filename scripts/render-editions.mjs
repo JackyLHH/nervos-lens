@@ -8,6 +8,7 @@ import { build } from "esbuild";
 import { PDFDocument } from "pdf-lib";
 import { chromium } from "playwright-core";
 import { collectMarkets } from "./edition-markets.mjs";
+import { illustrationPrompt } from "./edition-artwork.mjs";
 
 async function localBrowser() {
   if (process.env.CHROME_PATH) return chromium.launch({ executablePath: process.env.CHROME_PATH });
@@ -65,12 +66,11 @@ async function render(page, css, { files, markup }) {
 
 await collectMarkets();
 const editions = await loadEditions();
-// The local art brief uses the same lead as the printed story. Keep the
-// prompts out of the public files and independent of the daily summary PR.
+// Keep the local art briefs in sync with the daily task and out of the public files.
 if (!process.env.VERCEL) {
   const template = await readFile("scripts/illustration-prompt.txt", "utf8");
   const briefs = editions.filter(entry => entry.artworkLead).map(({ files, artworkLead }) =>
-    `## ${files.day}\n\n${template.replace("{{LEAD}}", () => JSON.stringify(artworkLead)).trim()}`
+    `## ${files.day}\n\n${illustrationPrompt(template, artworkLead.headline, artworkLead.detail)}`
   );
   await mkdir("output", { recursive: true });
   await writeFile("output/illustration-prompts.md", ["# Nervos Today illustration prompts", ...briefs].join("\n\n") + "\n");

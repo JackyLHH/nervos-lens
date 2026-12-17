@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
 import { digestTitle, editionFigures, telegramSummaryTitle } from "../lib/edition";
+import { editionArtworkPath } from "../lib/edition-artwork";
 import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { siteOrigin } from "../lib/site-origins";
@@ -21,8 +22,7 @@ const plates = {
   fiber: { src: "/press/fiber-payment-channel.png", alt: "A vermilion payment travels through a braided channel between two Fiber nodes." },
 };
 
-// Local cover choices. Only apply the headline and illustration when the
-// original source is still in that edition. New issues use their own lead.
+// Preserve the original leads for editions published before daily artwork.
 const covers: Record<string, { source: string; headline: string; plate: keyof typeof plates }> = {
   "2026-12-16": {
     source: "https://x.com/nervosnetwork/status/2133171447086604538",
@@ -46,6 +46,10 @@ function matchingPlate(item: Highlight) {
 }
 
 export function editionLead(summary: PublishedDiscussionSummary) {
+  if (summary.cover && summary.highlights[0]) {
+    const { headline, alt } = summary.cover;
+    return { item: summary.highlights[0], headline, plate: { src: editionArtworkPath(summary.windowStart), alt } };
+  }
   const cover = covers[briefingReportingDay(summary)];
   const selected = cover && summary.highlights.find(item => item.urls.includes(cover.source));
   const item = selected || summary.highlights[0];

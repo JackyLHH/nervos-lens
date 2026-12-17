@@ -1,5 +1,7 @@
 import { topicCountFormat } from "./briefing";
 import { digestTitle, editionFigures, telegramSummaryTitle } from "./edition";
+import { editionArtworkPath } from "./edition-artwork";
+import { siteOrigin } from "./site-origins";
 import { briefingReportingDay, formatBriefingDate } from "./daily-briefing-date";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
 import { redditDiscussionUrl } from "./discussion-summary-sources";
@@ -42,6 +44,7 @@ export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary): string
     `Reporting window (UTC): ${date}`, "",
     `Generated (UTC): ${formatSummaryGeneratedTime(issue.generatedAt)}`, "",
     editionFigures(reportingDay).map(({ label, value, source }) => `[${label} ${value}](${source})`).join(" ✦ "),
+    ...(issue.cover ? ["", `![${text(issue.cover.alt)}](${siteOrigin}${editionArtworkPath(issue.windowStart)})`] : []),
     "", `## ${digestTitle}`,
   ];
 
