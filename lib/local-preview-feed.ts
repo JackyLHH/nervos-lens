@@ -1,4 +1,5 @@
-const publicOrigin = "https://nervos-lens.vercel.app";
+import { siteOrigin } from "./site-origins";
+
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const publicFeedPaths = {
   x: "/api/grok-x/published",
@@ -46,7 +47,7 @@ export function localPreviewFeed(request: Request | undefined, source: keyof typ
     });
   }
 
-  const upstream = new URL(publicFeedPaths[source], publicOrigin);
+  const upstream = new URL(publicFeedPaths[source], siteOrigin);
   if (source === "nervos-talk") {
     for (const key of ["scope", "participantTopic"]) {
       const value = params.get(key);

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 const title = "Nervos Lens";
-const description = "Follow Nervos and CKB ecosystem discussions, briefings, and original sources.";
+const description = "Read the daily Nervos CKB briefing, explore posts from X, Nervos Talk and Reddit, and catch up on Telegram discussions.";
 
 export const metadata: Metadata = {
   title,
