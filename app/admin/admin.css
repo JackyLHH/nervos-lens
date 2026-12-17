@@ -1,6 +1,12 @@
 .admin-shell { min-height: calc(100svh - 4.15rem); }
 .admin-shell + .site-footer .workspace { min-height: 0; }
 .admin-topbar { flex-wrap: wrap; }
+.admin-nav .section-button { display: flex; align-items: center; text-decoration: none; }
+.admin-nav [aria-current] { color: var(--ink); }
+.admin-nav [aria-current]::after { transform: scaleX(1); }
+@media (max-width: 42rem) {
+  .admin-nav { order: 1; width: 100%; justify-content: center; gap: 2rem; }
+}
 .admin-main {
   padding: clamp(1.6rem, 5vw, 3.65rem) var(--page-gutter) 4rem;
 }

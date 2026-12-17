@@ -71,7 +71,7 @@ export function AdminSignIn() {
   return (
     <section className="admin-card admin-signin" aria-labelledby="admin-signin-title">
       <h1 id="admin-signin-title">Sign in</h1>
-      <p>Enter your admin access key to manage Telegram imports.</p>
+      <p>Enter your admin access key to view analytics and manage Telegram imports.</p>
       <form method="post" className="admin-form" onSubmit={signIn}>
         <label htmlFor="admin-password">Admin access key</label>
         <input id="admin-password" name="password" type="password" autoComplete="current-password" required disabled={pending} />

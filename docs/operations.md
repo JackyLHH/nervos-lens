@@ -23,6 +23,31 @@ Configure secrets on the server. Local read-only previews need none of these cre
 
 Leave the admin key unset in previews or use a separate test key and private test store. Redeploy after changing production settings.
 
+## Audience analytics
+
+Open [Site analytics](https://nervoslens.top/admin?view=analytics) with the existing admin sign-in. The private report uses UTC days. The CSV includes daily totals and a breakdown by section. Empty days have no row. The current day is incomplete.
+
+- A page view starts when a public page becomes visible. Changing sections or opening a briefing counts as a view. Searching, sorting, changing a time filter and refreshing data in place do not.
+- Estimated visitors use a daily bitmap. On Vercel, a keyed hash of the UTC date, incoming network address and user agent selects one of 65,536 positions. Only the bit position reaches the database. The count is adjusted for collisions. Shared networks can combine readers, and network or device changes can count someone twice. Never add daily numbers to estimate distinct people across days.
+- Active time counts focused, visible reading until 60 seconds without input. The client reports elapsed increments on blur, hide, navigation, idle and periodic checkpoints. Time per page divides by views with a received timing sample. Time per visitor divides total measured time by estimated daily visitors. Lost requests, script blockers and tabs closed early can affect both.
+- Download, original-link and X share counts record clicks. The site cannot confirm that a file was saved or a post was published. Clicks inside third-party embeds are outside this measurement.
+
+Daily aggregates remain available for 365 UTC dates including today. A database job removes old rows and clears the bitmap after the following day. Neither the admin workspace nor preview builds send analytics. The tracker skips browsers signalling Do Not Track or Global Privacy Control.
+
+[Vercel Web Analytics](https://vercel.com/jackylhh/nervos-lens/analytics) separately reports traffic sources, countries, devices, browsers and bounce rate. Use the production environment and the public domain. Logical page paths include `/discussions/x` and `/daily-briefing/YYYY-MM-DD`. The two systems count independently and may differ.
+
+### Configure a separate deployment
+
+Use a dedicated Supabase project. Keep `lens_stats` out of the exposed schemas. Generate a random 32-byte hex string and replace the single placeholder in [the SQL setup](audience.sql) with the SHA-256 hex digest of that string. Run the SQL in the new project. Keep the key and configured SQL out of source control. Set these server-only production variables before deploying.
+
+| Variable | Value |
+| --- | --- |
+| `LENS_STATS_URL` | Supabase project origin |
+| `LENS_STATS_PUBLISHABLE_KEY` | Project publishable key |
+| `LENS_STATS_SECRET` | Original random string used for the access digest |
+
+Enable Vercel Web Analytics on the project, use the production domains in `lib/site-origins.ts` and enable Vercel's system environment variables. Run `node --test scripts/audience.test.mjs scripts/reading-timer.test.mjs`. Confirm the private report rejects unauthenticated requests and the public site can submit measurements.
+
 ## Collection
 
 The [Vercel schedule](../vercel.json) covers the forum refresh, Reddit searches and X cleanup. The Grok collector and daily editorial task run separately. All times below use UTC.

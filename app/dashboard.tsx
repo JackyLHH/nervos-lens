@@ -9,6 +9,7 @@ import { editionFiles, telegramSummaryTitle } from "../lib/edition";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { DailyDigest } from "./daily-digest";
+import { AudienceTracker } from "./audience-tracker";
 import { EventDetail } from "./event-detail";
 import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
 import { PlatformIcon, SourceStats, TelegramSourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
@@ -418,6 +419,11 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
 
   return (
     <div className="shell" id="top">
+      {process.env.NEXT_PUBLIC_VERCEL_ENV === "production" && (
+        <AudienceTracker section={view === "feed" && sourceId !== "all" ? sourceId :
+          isDigest && requestedDay ? "issue" : view}
+          reportingDay={isDigest ? readingIssue?.windowStart.slice(0, 10) : undefined} />
+      )}
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="topbar">
         <div className="topbar-inner">
