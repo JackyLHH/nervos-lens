@@ -5,7 +5,6 @@ type Rankings = { projects: PulseProject[]; people: string[] };
 export type DeveloperActivitySnapshot = {
   asOf: string;
   day: Rankings;
-  week: Rankings;
   news: (PulseProject & { description: string })[];
 };
 
@@ -75,16 +74,21 @@ export function parseDeveloperActivity(data: unknown): DeveloperActivitySnapshot
     return { projects, people };
   }
 
-  // Both periods share the same newest-first 14-day list.
+  // Pulse lists new repositories separately, newest first over 14 days.
   const news: DeveloperActivitySnapshot["news"] = [];
+  const seen = new Set<string>();
   for (const entry of data.news) {
     if (!record(entry)) continue;
     const item = project(entry.name, entry.group);
-    if (item) news.push({ ...item, description: description(item.repo, entry.desc) });
-    if (news.length === 3) break;
+    if (!item) continue;
+    const key = item.repo.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    news.push({ ...item, description: description(item.repo, entry.desc) });
+    if (news.length === 4) break;
   }
   return {
     asOf: new Date(data.now).toISOString(),
-    day: rankings(data.leaders.day), week: rankings(data.leaders.week), news,
+    day: rankings(data.leaders.day), news,
   };
 }
