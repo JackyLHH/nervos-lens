@@ -7,6 +7,7 @@ import { editionFiles, editionMarket } from "../lib/edition";
 import { siteOrigin } from "../lib/site-origins";
 import { getTodayContent } from "../lib/today-content";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
+import type { DigestLayout } from "../lib/digest-layout";
 
 function briefingJson(issue: PublishedDiscussionSummary) {
   const files = editionFiles(issue, false);
@@ -47,10 +48,10 @@ export function editions(now: number, activity?: DeveloperActivitySnapshot) {
       files: home ? homeFiles : archiveFiles,
       print: home ? homeFiles.print : null,
       artworkLead: home || !lead ? undefined : { headline: lead.headline, detail: lead.item.detail },
-      markup: renderToStaticMarkup(
+      markup: (digestLayout?: DigestLayout) => renderToStaticMarkup(
         <div className="today-overview">
           <TodayContent publishedSummary={issue} reportingDay={home ? undefined : day}
-            activity={home ? activity : undefined} />
+            activity={home ? activity : undefined} digestLayout={digestLayout} />
         </div>,
       ),
     }));

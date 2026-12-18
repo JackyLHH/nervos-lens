@@ -2,11 +2,16 @@ import type { NextConfig } from "next";
 import { existsSync, readFileSync } from "node:fs";
 
 // Re-rendered editions retain their download names. Version only the cached thumbnails.
-const manifest = "public/editions/covers.json";
-const covers = existsSync(manifest) ? readFileSync(manifest, "utf8") : "{}";
+function editionManifest(name: string) {
+  const file = `public/editions/${name}.json`;
+  return existsSync(file) ? readFileSync(file, "utf8") : "{}";
+}
 
 const config: NextConfig = {
-  env: { EDITION_COVERS: covers },
+  env: {
+    EDITION_COVERS: editionManifest("covers"),
+    EDITION_DIGEST_LAYOUTS: editionManifest("digest-layouts"),
+  },
   images: {
     localPatterns: [{ pathname: "**", search: "" }, { pathname: "/editions/*.jpg" }],
   },
