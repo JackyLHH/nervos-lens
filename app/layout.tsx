@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { siteOrigin } from "../lib/site-origins";
 import "./globals.css";
 
 const title = "Nervos Lens";
@@ -10,6 +11,11 @@ export const metadata: Metadata = {
   description,
   robots: { index: false, follow: false },
   icons: { icon: "/favicon.svg" },
+  alternates: {
+    types: {
+      "application/json": [{ url: siteOrigin + "/editions/latest.json", title: "Latest Nervos Daily Briefing" }],
+    },
+  },
   openGraph: { title, description, locale: "en_US", type: "website" },
 };
 

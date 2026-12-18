@@ -11,8 +11,12 @@ const markets: Record<string, { closeUsd: number | null; marketCapUsd: number | 
 export const digestTitle = "Ecosystem Digest";
 export const telegramSummaryTitle = "Telegram Summary";
 
+export function editionMarket(day: string) {
+  return markets[day] ?? null;
+}
+
 export function editionFigures(day: string) {
-  const row = markets[day];
+  const row = editionMarket(day);
   const previous = markets[previousMarketDay(day)];
   return [
     { label: "PRICE", value: row?.closeUsd ? "$" + row.closeUsd.toFixed(5) : "—",

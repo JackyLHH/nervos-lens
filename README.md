@@ -14,6 +14,12 @@ Nervos Lens is an independent English-language publication about the Nervos CKB 
 
 Use **Share** to save a JPG or start a post on X. The draft includes the issue link. Attach the downloaded image before posting.
 
+### Read the latest briefing as JSON
+
+Agents can fetch [latest.json](https://nervoslens.top/editions/latest.json) directly without authentication. Each build exports the newest available Daily Briefing. Check `reportingDate` and `generatedAt` for freshness, and use `url` for the dated edition. The lead appears once in `topStory`. The remaining `highlights` include original source links.
+
+The file includes numeric market figures, daily and weekly sentiment, the reporting day's public Telegram summary and download links. Missing data is `null`. If no issue is available, the entire file contains `null`.
+
 ## Explore the sources
 
 | Source | What you can read | Update schedule (UTC) |
