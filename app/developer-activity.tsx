@@ -54,7 +54,7 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
           </section>
         </div>
         {snapshot.news.length > 0 && <section className="nl-new">
-          <h3>New CKB projects <span>Past 14 days</span></h3>
+          <h3>New projects <span>Past 14 days</span></h3>
           <ul>
             {snapshot.news.map(project => (
               <li key={project.repo}>
