@@ -479,7 +479,7 @@ export default function Dashboard({ publishedIssues, activity }: {
       <div className="workspace">
         <main id="main" tabIndex={-1} className="main-content newsprint" data-view={view} key={view}>
           {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
-            <TodayOverview publishedSummary={publishedSummary} activity={activity} />
+            <TodayOverview issues={issues} activity={activity} />
           )}
 
           {view === "methodology" && <Methodology latest={publishedSummary} />}

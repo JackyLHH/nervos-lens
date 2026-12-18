@@ -1,4 +1,7 @@
+import { useState } from "react";
 import type { CommunitySentiment, SentimentWindow } from "../lib/community-sentiment";
+import type { DiscussionContext } from "../lib/discussion-notes";
+import { TopicDialog, type TopicSelection } from "./discussion-notes";
 
 const trendMark = { up: "↑", down: "↓", steady: "→" };
 const tones = ["positive", "neutral", "negative"] as const;
@@ -16,17 +19,25 @@ function MethodHelp({ section }: { section: "topics" | "mood" }) {
   );
 }
 
-function Period({ period, label, showHelp }: { period: SentimentWindow; label: string; showHelp: boolean }) {
+function Period({ period, label, showHelp, context, openTopic }: {
+  period: SentimentWindow; label: string; showHelp: boolean;
+  context?: DiscussionContext; openTopic: (selection: TopicSelection) => void;
+}) {
   const { mood, topics } = period;
   return (
     <section className="sentiment-period" aria-label={label}>
       <h3>Hot Topics{showHelp && <MethodHelp section="topics" />}<span className="sentiment-print-period"> · {label}</span></h3>
       {topics.length ? <ol>
-        {topics.map(({ name, trend }, index) => (
-          <li key={index}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-            {name}{trend && <b aria-label={trend} title={trend}>{trendMark[trend]}</b>}
-          </li>
-        ))}
+        {topics.map(({ name, trend }, index) => {
+          const days = context?.forTopic(name, period.start);
+          return (
+            <li key={index}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              {days?.length ? <button type="button" className="topic-open" aria-haspopup="dialog"
+                onClick={() => openTopic({ name, start: period.start, end: period.end, days })}>{name}</button> : name}
+              {trend && <b aria-label={trend} title={trend}>{trendMark[trend]}</b>}
+            </li>
+          );
+        })}
       </ol> : <p>Insufficient topic data.</p>}
       <h3>Community Mood{showHelp && <MethodHelp section="mood" />}</h3>
       {mood ? <div className="sentiment-scale">
@@ -37,18 +48,24 @@ function Period({ period, label, showHelp }: { period: SentimentWindow; label: s
   );
 }
 
-export function SentimentColumn({ data, showHelp }: { data: CommunitySentiment; showHelp: boolean }) {
+export function SentimentColumn({ data, showHelp, context }: {
+  data: CommunitySentiment; showHelp: boolean; context?: DiscussionContext;
+}) {
+  const [selection, setSelection] = useState<TopicSelection | null>(null);
   return (
-    <aside className="sentiment-column" aria-label="Community Sentiment">
-      <h2>Community Sentiment</h2>
-      <div className="sentiment-switch" role="group" aria-label="Reporting period">
-        <label><input type="radio" name="mood-window" value="day" defaultChecked />Today</label>
-        <label><input type="radio" name="mood-window" value="week" />Past 7 days</label>
-      </div>
-      <div className="sentiment-periods">
-        <Period label="Today" period={data.today} showHelp={showHelp} />
-        <Period label="Past 7 days" period={data.week} showHelp={showHelp} />
-      </div>
-    </aside>
+    <>
+      <aside className="sentiment-column" aria-label="Community Sentiment">
+        <h2>Community Sentiment</h2>
+        <div className="sentiment-switch" role="group" aria-label="Reporting period">
+          <label><input type="radio" name="mood-window" value="day" defaultChecked />Today</label>
+          <label><input type="radio" name="mood-window" value="week" />Past 7 days</label>
+        </div>
+        <div className="sentiment-periods">
+          <Period label="Today" period={data.today} showHelp={showHelp} context={context} openTopic={setSelection} />
+          <Period label="Past 7 days" period={data.week} showHelp={showHelp} context={context} openTopic={setSelection} />
+        </div>
+      </aside>
+      {selection && <TopicDialog topic={selection} onClose={() => setSelection(null)} />}
+    </>
   );
 }

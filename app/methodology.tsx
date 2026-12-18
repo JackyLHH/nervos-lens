@@ -132,6 +132,8 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
           </Chapter>
           <Chapter index={3}>
             <p>Hot Topics ranks up to five subjects from the wider discussion sample. A topic can rank highly without becoming a news story. For example, price predictions count toward discussion even when the digest has no price story.</p>
+            <p>Select a topic marked › to compare published coverage during that period. The links open original posts. Telegram coverage uses anonymous daily summaries. Topics without matching coverage stay in the ranking as plain text.</p>
+            <p><strong>Issues to Follow Up</strong> shows up to five questions updated in the seven days ending on the issue date. Expand a question to see its history. Editors mark responses and resolutions separately, based on published evidence.</p>
             <p>AI groups different names for the same topic across languages and merges repeated claims. For each topic, an author contributes at most one mention per UTC day. Each factor is scaled against the strongest topic for that factor.</p>
             <dl className="method-weights">
               {ranking.map(([name, weight, description]) => <div key={name}>

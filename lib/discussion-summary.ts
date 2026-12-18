@@ -1,4 +1,6 @@
 import { isCommunitySentiment, type CommunitySentiment } from "./community-sentiment";
+import { isDiscussionNotes, type DiscussionNotes } from "./discussion-notes";
+import { telegramDailySummaries } from "../data/telegram-daily-summaries";
 import { getExternalUrl, type Topic } from "./briefing";
 import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory, type DiscussionSummaryCategory,
@@ -28,6 +30,7 @@ export type PublishedDiscussionSummary = {
   highlights: SummaryHighlight[];
   cover?: EditionCover;
   sentiment?: CommunitySentiment;
+  discussionNotes?: DiscussionNotes;
   featuredDiscussions: Topic[];
 };
 
@@ -134,9 +137,13 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
 
   const cover = summary.cover;
   if (cover !== undefined && (!isEditionCover(cover) || !highlights.length)) return null;
+  const day = new Date(start).toISOString().slice(0, 10);
+  const paragraphs = telegramDailySummaries.find(item => item.date === day)?.paragraphs.length ?? 0;
   return {
     ...(cover && { cover }),
-    ...(isCommunitySentiment(summary.sentiment, new Date(start).toISOString().slice(0, 10)) && { sentiment: summary.sentiment }),
+    ...(isCommunitySentiment(summary.sentiment, day) && { sentiment: summary.sentiment }),
+    ...(isDiscussionNotes(summary.discussionNotes, new Set(highlights.flatMap(h => h.urls)), paragraphs)
+      && { discussionNotes: summary.discussionNotes }),
     windowStart: new Date(start).toISOString(),
     windowEnd: new Date(end).toISOString(),
     generatedAt: new Date(generated).toISOString(),

@@ -115,6 +115,31 @@ function review(dir, batch, evidence, files, split) {
   }
 }
 
+// Match reviewed labels to links already selected for publication. Never
+// copy the evidence rows or derive Telegram references from private messages.
+function linkTopics(issue, sentiment, evidence, labels) {
+  const cited = new Set(issue.highlights.flatMap(h => h.urls));
+  const byId = new Map(evidence.items.map(row => [row.id, row]));
+  const matches = new Map();
+  for (const choice of labels) {
+    const row = byId.get(choice.id);
+    if (choice.skip || choice.confidence === 0 || row.day !== evidence.end
+      || row.source === "telegram" || !cited.has(row.url)) continue;
+    for (const tag of choice.useGrok ? row.xAnalysis.topics : choice.topics) {
+      const key = tag.trim().replace(/ +/g, " ").toLowerCase();
+      if (!matches.has(key)) matches.set(key, new Set());
+      matches.get(key).add(row.url);
+    }
+  }
+  const topics = [...(issue.discussionNotes?.topics ?? [])];
+  for (const { name } of [...sentiment.today.topics, ...sentiment.week.topics]) {
+    const key = name.toLowerCase();
+    if (!matches.has(key) || topics.some(t => t.name.toLowerCase() === key)) continue;
+    topics.push({ name, sources: [...matches.get(key)].slice(0, 12) });
+  }
+  return topics;
+}
+
 function main([action, input, dir, requested, ...rest]) {
   const split = action === "split";
   const attach = action === "finish" && requested === "--issue" && rest.length === 1;
@@ -159,7 +184,9 @@ function main([action, input, dir, requested, ...rest]) {
       "The draft must cover the reviewed UTC day.");
     check(!Object.hasOwn(issue, "sentiment") || isDeepStrictEqual(issue.sentiment, sentiment),
       "The draft already contains a different sentiment snapshot.");
-    return { ...issue, sentiment };
+    const topics = linkTopics(issue, sentiment, evidence, labels);
+    if (!topics.length) return { ...issue, sentiment };
+    return { ...issue, sentiment, discussionNotes: { followUps: [], ...issue.discussionNotes, topics } };
   }
   return { end: evidence.end, total: evidence.items.length, size, completed: batches.length - pending.length, batches: summary };
 }
