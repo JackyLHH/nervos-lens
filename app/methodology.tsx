@@ -100,7 +100,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
             <dl className="method-definitions">
               <div><dt>Top Story</dt><dd>The lead covers a concrete development, such as a release, a proposal decision or a security update. The accompanying artwork is an AI-generated illustration.</dd></div>
               <div><dt>Ecosystem Digest</dt><dd>Codex selects up to {discussionSummaryHighlightLimit} stories from X, Nervos Talk and Reddit, including the lead. It combines reports about the same event and groups stories by what changed. A grant decision belongs under DAOs &amp; Funding. A product release from the same team goes under Apps &amp; Ecosystem Projects. Each story links to its sources.</dd></div>
-              <div><dt>Telegram Summary</dt><dd>Each edition includes only the summary for its reporting date. If some groups are missing, the summary covers the available discussions. If there is no usable text for that date, we leave the section out.</dd></div>
+              <div><dt>Telegram Summary</dt><dd>If the day’s summary is missing, the homepage shows the most recent earlier summary with its date and a “Latest available” label. Archived issues and downloads include only a matching summary. Missing groups reduce coverage. Earlier summaries never count toward today’s sentiment.</dd></div>
             </dl>
             <p><Link href="/?view=digest">Daily Briefing</Link> keeps {discussionSummaryArchiveDays} days of issues. Open a cover to read the edition or download a PDF, JPG or Markdown copy.</p>
           </Chapter>

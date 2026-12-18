@@ -5,14 +5,17 @@ import { telegramSummaryTitle } from "../lib/edition";
 import { telegramSummaries, type TelegramDailySummary } from "../lib/today-content";
 import "./telegram-summary.css";
 
-function TelegramDailyCard({ summary }: { summary: TelegramDailySummary }) {
+function TelegramDailyCard({ summary, fallback }: { summary: TelegramDailySummary; fallback?: boolean }) {
   const headingId = useId();
   const { date, messageCount, participantCount, paragraphs } = summary;
 
   return (
     <article className="telegram-summary-day" aria-labelledby={headingId}>
       <header className="telegram-summary-meta">
-        <h3 id={headingId}><time dateTime={date}>{formatBriefingDate(date)}</time></h3>
+        <h3 id={headingId}>
+          {fallback && <span className="telegram-latest">Latest available · </span>}
+          <time dateTime={date}>{formatBriefingDate(date)}</time>
+        </h3>
         <dl className="telegram-summary-stats">
           <div>
             <dt>Messages</dt>
@@ -31,13 +34,13 @@ function TelegramDailyCard({ summary }: { summary: TelegramDailySummary }) {
   );
 }
 
-export function TelegramSummarySection({ summary }: { summary: TelegramDailySummary }) {
+export function TelegramSummarySection({ summary, fallback }: { summary: TelegramDailySummary; fallback?: boolean }) {
   return (
     <section className="telegram-summary today-telegram" aria-labelledby="today-telegram-title">
       <header className="today-events-heading">
         <h2 id="today-telegram-title" tabIndex={-1}>{telegramSummaryTitle}</h2>
       </header>
-      <TelegramDailyCard summary={summary} />
+      <TelegramDailyCard summary={summary} fallback={fallback} />
     </section>
   );
 }
