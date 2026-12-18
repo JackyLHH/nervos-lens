@@ -1,6 +1,80 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-17T00:00:00.000Z",
+      "windowEnd": "2026-12-18T00:00:00.000Z",
+      "generatedAt": "2026-12-18T00:33:19.244Z",
+      "sources": [
+        "x",
+        "nervos-talk",
+        "reddit"
+      ],
+      "highlights": [
+        {
+          "category": "DAOs & Funding",
+          "detail": "CKBA governance coordinator Mitch asked the community how the proposed on-chain CKB Treasury should distribute funds. The discussion compares one-off grants approved directly by the treasury with fixed-term programs that receive recurring funding and make their own grants to teams and individuals. A draft voting system and a local payout demo are in development, and the funding model is open for feedback.",
+          "urls": [
+            "https://talk.nervos.org/t/11489"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "CKAutomata, a proposal to automate harvesting Nervos DAO compensation, cleared the community discussion threshold and became eligible for a Metaforo vote. The funding update flagged questions about user demand.",
+          "urls": [
+            "https://x.com/ckbdaoupdates/status/2133512144989962620",
+            "https://talk.nervos.org/t/11454"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Nervos Network highlighted that developers can deploy new signature schemes such as SPHINCS+ on CKB without a soft fork, allowing applications to add post-quantum signing as an opt-in feature.",
+          "urls": [
+            "https://x.com/nervosnetwork/status/2133520833448685972"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Bitcoin Light showed Fiber taking shape inside its wallet and said support for the Nervos payment-channel network is coming.",
+          "urls": [
+            "https://x.com/bitcoinlightapp/status/2133563408121516340"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Fiber Studio Mobile released an Android testnet build of a non-custodial wallet that runs a Fiber node on the phone.",
+          "urls": [
+            "https://talk.nervos.org/t/11496"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "The developer of CKB KeyWay shared a progress update on tools that give React app users email sign-in, a CKB account and a Fiber node, and invited feedback.",
+          "urls": [
+            "https://talk.nervos.org/t/11487"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "TEX Labs introduced TaskFiber for result-based payments over Fiber and shared demo and testnet links.",
+          "urls": [
+            "https://x.com/texlabsorg/status/2133553142398881908"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "CKBA invited testers to try Pocket Node, Oppalix, CKB Mines and Holdem Bulls on CKB testnet.",
+          "urls": [
+            "https://x.com/ckba_build/status/2133582948192674034"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "CKB Treasury debate weighs one-off grants and recurring funding",
+        "alt": "An engraved cutaway of a treasury with a single vermilion lever between a direct coin chute and a clockwork chute that releases coins in sequence."
+      }
+    },
+    {
       "windowStart": "2026-12-16T00:00:00.000Z",
       "windowEnd": "2026-12-17T00:00:00.000Z",
       "generatedAt": "2026-12-17T03:57:54.000Z",
