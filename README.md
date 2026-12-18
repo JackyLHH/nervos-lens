@@ -25,7 +25,7 @@ The file includes numeric market figures, daily and weekly sentiment, the report
 | Source | What you can read | Update schedule (UTC) |
 | --- | --- | --- |
 | [X](https://nervoslens.top/?view=feed&source=x) | English summaries in List view and original-language X embeds in Cards view. Sort by views, replies, likes, reposts or date. | 00:00 and 12:00 |
-| [Nervos Talk](https://nervoslens.top/?view=feed&source=nervos-talk) | Forum topics with views, likes, replies and distinct participants. The author and each person who replies count once. | Hourly |
+| [Nervos Talk](https://nervoslens.top/?view=feed&source=nervos-talk) | Discussions lists topics and engagement. The [briefing and sentiment analysis](docs/operations.md#nervos-talk) also use public replies by their own UTC publication date, including replies to older threads. | Hourly |
 | [Reddit](https://nervoslens.top/?view=feed&source=reddit) | Threads from r/NervosNetwork and across Reddit, ranked by score by default. Dates can be estimates and some engagement counts are unavailable. | 00:00 and 12:00 while free Tavily credits are available |
 | [Telegram](https://nervoslens.top/?view=feed&source=telegram) | Daily summaries with message counts and distinct senders across the groups covered. | Local bot export at 00:00, supplemented by Telegram Desktop exports |
 

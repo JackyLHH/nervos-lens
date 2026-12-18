@@ -146,6 +146,15 @@ function validateSummary(summary, evidence) {
       && isDeepStrictEqual(summarySources, readDiscussionSummarySources(evidence.sources.map(({ source }) => source))),
       "The published source list must match the verified topic lists.");
     const pool = evidence.sources.flatMap((source) => source.evidence);
+    for (const item of pool) {
+      if (item.kind !== "reply") continue;
+      const created = summaryTime(item.publishedAt);
+      requireValid(item.source === "nervos-talk" && /^nervos-talk:post:[1-9]\d*$/.test(item.id)
+        && Number.isSafeInteger(item.topicId) && item.topicId > 0 && Number.isSafeInteger(item.postNumber) && item.postNumber > 1
+        && item.url === `https://talk.nervos.org/t/${item.topicId}/${item.postNumber}`
+        && created >= start && created < end,
+        "A Nervos Talk reply needs its own permalink and creation time inside the UTC reporting window.");
+    }
     const sources = new Set(pool.map(({ url }) => originalUrl(url)));
     if (Object.hasOwn(evidence, "leadUrl")) {
       const lead = pool.find(item => item.url === evidence.leadUrl);

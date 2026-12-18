@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { redditDiscussionUrl } from '../lib/discussion-summary-sources.ts';
 import { siteOrigin } from '../lib/site-origins.ts';
+import { isTalkTopicAuthor, resolveTalkPosts } from './talk-posts.mjs';
 
 const hourMs = 3_600_000;
 const dayMs = 24 * hourMs;
@@ -22,6 +23,7 @@ const topicUrls = {
   'nervos-talk': /^https:\/\/talk\.nervos\.org\/t\/(?<id>[1-9]\d{0,15})$/,
   reddit: redditDiscussionUrl,
 };
+const replyUrl = /^https:\/\/talk\.nervos\.org\/t\/[1-9]\d{0,15}\/(?:[2-9]|[1-9]\d{1,15})$/;
 
 class InputNotReady extends Error {}
 
@@ -224,7 +226,7 @@ function collectX(snapshot, receipts, window, now) {
   };
 }
 
-function collectTalk(snapshot, window, now) {
+function collectTalk(snapshot, window, now, stream) {
   const items = readTopics(snapshot, 'nervos-talk', maxTalkTopics, now);
   const providerObservation = parseTimestamp(snapshot.asOf);
   const collected = parseTimestamp(snapshot.collection?.lastCollectedAt);
@@ -236,16 +238,50 @@ function collectTalk(snapshot, window, now) {
   const newTopics = items.filter(({ published }) => published >= window.start && published < window.end);
   const activeThreads = items.filter(({ published, updated }) => published < window.start
     && updated >= window.start && updated < window.end);
-  const evidence = [...chooseEvidence(newTopics, 'new-topic', window.leadUrl),
-    ...chooseEvidence(activeThreads, 'thread-activity', window.leadUrl)];
+  const parents = new Map(snapshot.items.map(topic => [topic.id, topic]));
+  const firstPosts = new Map();
+  const replies = [];
+  const latestReply = new Map();
+  // The post stream has already been filtered by each post's own creation time.
+  // Joining on a retained topic or on its last activity would drop old threads
+  // and replies followed by another post just after the UTC cutoff.
+  for (const post of stream.posts) {
+    if (post.postNumber === 1) {
+      firstPosts.set(post.id, post);
+      continue;
+    }
+    const { id, source, topicId, postNumber, url, author, text, engagement } = post;
+    const key = 'nervos-talk:' + topicId;
+    const parent = parents.get(key);
+    const created = Date.parse(post.publishedAt);
+    const isTopicAuthor = isTalkTopicAuthor(post, parent?.author);
+    replies.push({ id, source, kind: 'reply', topicId, postNumber, url, title: post.context || parent?.title || '',
+      publishedAt: iso(created), author, isTopicAuthor, text, engagement });
+    latestReply.set(key, Math.max(latestReply.get(key) ?? 0, created));
+  }
+  const topics = chooseEvidence(newTopics, 'new-topic', window.leadUrl).map(item => {
+    const first = firstPosts.get(item.id);
+    return first ? { ...item, author: first.author, text: first.text } : item;
+  });
+  // Metadata alone is a fallback, never a second copy of an observed reply.
+  // Keep an explicitly requested parent citation tied to the verified reply time.
+  const fallback = stream.complete ? [] : activeThreads.filter(item => !latestReply.has(item.id));
+  const requestedParent = items.find(item => item.url === window.leadUrl && item.published < window.start);
+  if (requestedParent && latestReply.has(requestedParent.id)) {
+    fallback.push({ ...requestedParent, updated: latestReply.get(requestedParent.id) });
+  }
+  const evidence = [...topics, ...replies, ...chooseEvidence(fallback, 'thread-activity', window.leadUrl)];
   return {
     source: 'nervos-talk',
     lastCollectedAt: snapshot.collection.lastCollectedAt,
     sourceObservedAt: snapshot.asOf,
     publishedInWindow: newTopics.length,
+    repliesInWindow: replies.length,
+    replyCoverage: stream.complete ? 'complete' : 'partial',
+    repliesCollectedAt: stream.collectedAt,
     earlierThreadsWithLatestActivityInWindow: activeThreads.length,
     evidenceCount: evidence.length,
-    scope: 'Public topic metadata only. Activity counts older tracked topics whose latest visible activity falls inside the window. Reply text and individual reply timestamps are unavailable, and topics created more than 30 days before the snapshot are excluded. Engagement is cumulative at observation time.',
+    scope: 'Published counts new topics only. Replies are separate public posts dated by their own creation, including on older threads. Cite the reply URL for an update. A null isTopicAuthor means unknown. Thread activity alone gives no evidence of what was said. Engagement is cumulative at observation time.',
     evidence,
   };
 }
@@ -290,20 +326,22 @@ async function optionalReddit(window, now, loadSnapshot) {
   }
 }
 
-export async function prepareDiscussionSummary({ date, leadUrl, xReceipts, snapshots, now = Date.now(), fetcher = fetch } = {}) {
-  if (leadUrl !== undefined && (typeof leadUrl !== 'string' || !Object.values(topicUrls).some(pattern => pattern.test(leadUrl)))) {
+export async function prepareDiscussionSummary({ date, leadUrl, xReceipts, snapshots, talkPostsPath, now = Date.now(), fetcher = fetch } = {}) {
+  if (leadUrl !== undefined && (typeof leadUrl !== 'string' || ![...Object.values(topicUrls), replyUrl].some(pattern => pattern.test(leadUrl)))) {
     throw new Error('--lead-url must be a canonical X, Nervos Talk or Reddit evidence URL.');
   }
   const requestedDate = date ?? iso(now).slice(0, 10);
   const window = { ...summaryWindow(requestedDate, now), leadUrl };
   const receipts = readReceipts(xReceipts, window, now);
-  const [x, talk, reddit] = await Promise.all([
+  const [x, talk, reddit, stream] = await Promise.all([
     snapshots?.[0] ?? fetchSnapshot(fetcher, '/api/grok-x/published', 'X'),
     snapshots?.[1] ?? fetchSnapshot(fetcher, '/api/nervos-talk?scope=combined', 'Nervos Talk'),
     optionalReddit(window, now, () => snapshots && snapshots.length >= 3
       ? snapshots[2] : fetchSnapshot(fetcher, '/api/reddit', 'Reddit')),
+    resolveTalkPosts({ path: talkPostsPath, fetcher, start: window.start, stop: window.end, now,
+      offline: Boolean(snapshots?.[1]) }),
   ]);
-  const sources = [collectX(x, receipts, window, now), collectTalk(talk, window, now)];
+  const sources = [collectX(x, receipts, window, now), collectTalk(talk, window, now, stream)];
   if (reddit.source) sources.push(reddit.source);
   if (leadUrl && !sources.some(source => source.evidence.some(item => item.url === leadUrl))) {
     throw new InputNotReady('The requested Top Story is absent or ineligible for this UTC reporting window.');
@@ -319,6 +357,7 @@ async function main() {
     'x-receipts': { type: 'string' },
     'x-snapshot': { type: 'string' },
     'forum-snapshot': { type: 'string' },
+    'talk-posts': { type: 'string' },
     'reddit-snapshot': { type: 'string' },
     help: { type: 'boolean' },
   } });
@@ -326,6 +365,7 @@ async function main() {
     process.stdout.write('Usage: node scripts/prepare-discussion-summary.mjs --x-receipts <path> [--date YYYY-MM-DD] [--lead-url <url>]\n'
       + 'Use the exclusive UTC end date. --lead-url requires a canonical evidence URL as the first Top Story citation for this window.\n'
       + 'For connector-fetched snapshots, also supply --x-snapshot <path> --forum-snapshot <path>.\n'
+      + 'Use --talk-posts <path> for a private post stream snapshot, including replies. Offline topic snapshots alone omit replies.\n'
       + 'Optionally supply --reddit-snapshot <path>. Without it, try the public Reddit endpoint.\n'
       + 'Receipts must be a JSON array of rows projected from the authorized Sites grok_x_reviews table.\n'
       + 'Fields: day, published_slot, reviewer_id, reviewed_at, received_count, approved_count.\n');
@@ -349,7 +389,8 @@ async function main() {
     const reddit = await boundedJson(createReadStream(redditPath), maxResponseBytes).catch(() => null);
     provided = [snapshots?.[0], snapshots?.[1], reddit];
   }
-  const input = await prepareDiscussionSummary({ date: values.date, leadUrl: values['lead-url'], xReceipts, snapshots: provided });
+  const input = await prepareDiscussionSummary({ date: values.date, leadUrl: values['lead-url'], xReceipts, snapshots: provided,
+    talkPostsPath: values['talk-posts'] });
   process.stdout.write(`${JSON.stringify(input, null, 2)}\n`);
 }
 

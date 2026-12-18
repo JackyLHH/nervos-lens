@@ -178,6 +178,42 @@ test('offline snapshots never make network calls and still mark missing text and
   assert.ok(result.gaps.includes('reddit:partial-comments'));
 });
 
+test('frozen Talk replies use their UTC day, distinguish author updates and never revive the old topic', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lens-talk-'));
+  try {
+    const talkPostsPath = join(dir, 'posts.json');
+    const topic = { ...talk, author: 'Builder', publishedAt: '2026-12-01T00:00:00Z', updatedAt: day };
+    const asOf = new Date(now).toISOString();
+    const snapshots = { x: { items: [], asOf }, reddit: { items: [], asOf }, 'nervos-talk': { items: [topic], asOf } };
+    const reply = (id, postNumber, author, publishedAt) => ({
+      id: 'nervos-talk:post:' + id, source: 'nervos-talk', topicId: 81, postNumber,
+      url: talk.url + '/' + postNumber, publishedAt, author, isTopicAuthor: null, context: topic.title,
+      text: 'A follow-up ' + postNumber, engagement: 0,
+    });
+    const posts = [
+      reply(111, 3, 'viewer', '2026-12-09T23:59:59.999Z'),
+      reply(112, 4, 'viewer', '2026-12-10T00:00:00.000Z'),
+      reply(113, 5, 'builder', '2026-12-16T23:59:59.999Z'),
+      reply(114, 6, 'viewer', asOf),
+    ];
+    await writePrivate(talkPostsPath, { version: 1, collectedAt: new Date(now + 1_000).toISOString(),
+      from: '2026-12-03T00:00:00.000Z', complete: true, posts });
+    const opts = { end, now: now + 1_000, snapshots, talkPostsPath, ...fixture() };
+    const { items, gaps } = await prepareSentiment(opts);
+    assert.deepEqual(items.map(i => [i.day, i.id, i.isTopicAuthor, i.url]), [
+      ['2026-12-10', posts[1].id, false, posts[1].url], [end, posts[2].id, true, posts[2].url],
+    ]);
+    assert.equal(items[1].context, topic.title);
+    assert.equal(items[1].text, posts[2].text);
+    assert.ok(!gaps.some(gap => gap.startsWith('nervos-talk:')));
+    const prior = await prepareSentiment({ ...opts, prior: true });
+    assert.deepEqual(prior.items.map(i => i.id), posts.slice(0, 3).map(p => p.id));
+    assert.deepEqual(opts.calls, []);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+});
+
 test('CLI accepts three production snapshots and 16 overlapping chat files, refusing invalid inputs', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lens-offline-'));
   try {
@@ -199,6 +235,17 @@ test('CLI accepts three production snapshots and 16 overlapping chat files, refu
     const { items } = JSON.parse(await readFile(join(dir, 'ok.json'), 'utf8'));
     assert.equal(items.length, 4);
     assert.equal(items.filter(item => item.source === 'telegram').length, 1);
+    const posts = join(dir, 'posts.json');
+    await writePrivate(posts, { version: 1, from: '2020-12-10T00:00:00.000Z', collectedAt: '2020-12-17T00:00:01.000Z',
+      complete: false, posts: [{ id: 'nervos-talk:post:914', source: 'nervos-talk', topicId: 89, postNumber: 3,
+        url: 'https://talk.nervos.org/t/89/3', author: 'Developer', isTopicAuthor: true, context: 'An old topic',
+        publishedAt: '2020-12-16T22:00:00.000Z', text: 'Released an update', engagement: 1 }] });
+    const partial = run('partial.json', ['--talk-posts', posts]);
+    assert.equal(partial.status, 0, partial.stderr);
+    const enriched = JSON.parse(await readFile(join(dir, 'partial.json'), 'utf8'));
+    assert.equal(enriched.items.length, 5);
+    assert.equal(enriched.items.find(i => i.id === 'nervos-talk:post:914').isTopicAuthor, true);
+    assert.ok(enriched.gaps.includes('nervos-talk:partial-stream'));
     assert.equal(run('excess.json', ['--telegram', path]).status, 1);
     await writeFile(join(dir, 'x.json'), JSON.stringify({ items: [talk], asOf: publishedAt }));
     assert.match(run('wrong-source.json').stderr, /production API snapshot for x/);

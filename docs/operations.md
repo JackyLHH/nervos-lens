@@ -58,7 +58,13 @@ Grok runs at 00:00 and 12:00. Each run covers the preceding 12 hours, including 
 
 ### Nervos Talk
 
-[The forum route](../app/api/nervos-talk/route.ts) pages through public topics created in the last 30 days. The hourly refresh updates views, likes and replies. The combined snapshot includes topic metadata and latest activity times. Use the original thread to check the substance of replies.
+[The forum route](../app/api/nervos-talk/route.ts) refreshes the last 30 days of topics and their engagement hourly. Topic counts use the original creation date. A reply never moves an old topic into the new topic count.
+
+The [local collector](../scripts/talk-posts.mjs) separately pages through the anonymous public post stream. It assigns first posts and replies to their own UTC creation dates, even if the parent has left the feed or received another reply after midnight. It skips hidden, deleted and nonstandard posts, removes recognizable quotations and deduplicates by post ID. Where available, forum user IDs identify follow-ups from the original author. A matching public username can confirm the role when IDs are unavailable. Leave an unknown role unattributed.
+
+On the signed-in Mac with Node 24, run `/bin/bash scripts/install-talk-posts-agent.sh` once and again after collector changes. The LaunchAgent `com.nervoslens.talk-posts` runs at login and minute 02 of every hour. It keeps a private rolling file at `~/Library/Application Support/Nervos Lens/Talk/posts.json`. Each run rereads yesterday and today. The first run after midnight UTC or a partial collection rebuilds the previous 14 complete days and the current day. A failed first request leaves the previous file intact. Check the job with `launchctl print "gui/$(id -u)/com.nervoslens.talk-posts"` and verify the snapshot timestamp separately.
+
+For the briefing, review all replies on the reporting date. Prioritize verifiable project updates, clarifications, corrections and substantive objections. Check the surrounding conversation, distinguish the poster’s claims from confirmed changes and cite the specific reply. Combine related posts in one story. Hot Topics and Community Mood use the full eligible sample, including replies that did not become news. Keep these files outside the repository and the public feed.
 
 ### Reddit
 
@@ -80,7 +86,7 @@ For a day approved for public summary, set `REPORT_DAY` to the completed UTC dat
 
 ```sh
 node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDLE" --telegram-only --out "$WORK/telegram.json"
-node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDLE" --prior --out "$WORK/input.json"
+node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDLE" --prior --talk-posts "$WORK/talk.json" --out "$WORK/input.json"
 ```
 
 The first command prepares the private `telegramDay` counts. It counts text and available media, deduplicates messages within each group and counts each known sender once across groups. Check missing senders and coverage gaps. Use only the matching day’s text in `items` for the summary. Media without captions contributes no opinion. The second command prepares the full [sentiment input](community-sentiment.md). Use the same extra source options as for any other sentiment run.
@@ -97,19 +103,22 @@ The maintainer's Codex desktop task is scheduled to start at 00:30 UTC and cover
 
 ### Prepare the evidence
 
-Run the commands below from the repository root. Point `WORK` to a private directory outside the checkout that contains the two verified X publication receipts in `receipts.json`. Run the preparation script with `--help` for the required fields.
+Run the commands below from the repository root. Set `REPORT_DAY` to the completed UTC day and `WORK` to a private directory outside the checkout that contains the two verified X publication receipts in `receipts.json`. Run the preparation script with `--help` for the required fields.
 
 ```sh
-node scripts/prepare-discussion-summary.mjs --x-receipts "${WORK:?Set WORK to a private directory}/receipts.json" > "$WORK/evidence.json"
+node scripts/talk-posts.mjs --freeze "${WORK:?Set WORK to a private directory}/talk.json" --end "$REPORT_DAY"
+node scripts/prepare-discussion-summary.mjs --x-receipts "$WORK/receipts.json" --talk-posts "$WORK/talk.json" > "$WORK/evidence.json"
 ```
 
-The script checks both X batches and a complete Nervos Talk snapshot after the cutoff. It also looks for Reddit topics posted during the same reporting day. Inspect `reddit.status` to distinguish missing coverage from zero matching posts. Use retained posts for partial coverage. If Reddit is unavailable, an issue can still use X and Nervos Talk. If required inputs are late, keep the last valid issue and retry.
+For replays, add `--date` with the exclusive end date to the second command. Freezing uses the hourly cache if it covers the window and otherwise retries the public stream. Exit 2 means a partial file is available. Retry into a new file before the 01:30 UTC review. If coverage remains partial, report the gap and use only the verified records. If no reply file is available, retain the validated topic snapshot and disclose the gap. A last activity time alone cannot establish what anyone wrote.
+
+The script checks both X batches and a complete Nervos Talk topic snapshot after the cutoff. It also looks for Reddit topics posted during the same reporting day. Inspect `reddit.status` to distinguish missing coverage from zero matching posts. Use retained posts for partial coverage. If Reddit is unavailable, an issue can still use X and Nervos Talk. If required inputs are late, keep the last valid issue and retry.
 
 If direct requests are unavailable, supply `--x-snapshot` and `--forum-snapshot` together, plus `--reddit-snapshot` when available. Save the JSON responses from the read-only [X](https://nervoslens.top/api/grok-x/published), [Nervos Talk](https://nervoslens.top/api/nervos-talk?scope=combined) and [Reddit](https://nervoslens.top/api/reddit) endpoints outside the repository. The same checks apply.
 
 ### Assign a Top Story
 
-Apply an editor's choice only when its UTC reporting date matches the start of the issue. For that run, add `--lead-url "$CANONICAL_POST_URL"` to the preparation command. Use the exact source URL from the collected feed. For a Nervos Talk topic, use `https://talk.nervos.org/t/<topic-id>`. Omit the option on all unassigned dates.
+Apply an editor's choice only when its UTC reporting date matches the start of the issue. For that run, add `--lead-url "$CANONICAL_POST_URL"` to the preparation command. Use the exact source URL from the evidence. For a Nervos Talk topic, use `https://talk.nervos.org/t/<topic-id>`. For a reply, append `/<post-number>`. Omit the option on all unassigned dates.
 
 The selected post must qualify for the window even if it falls below the normal engagement or recency cutoff. Check the original, use the first highlight for that story and cite the assigned URL first. Generate the illustration from that lead. Both append and comparison with private evidence check the first citation. If the source is missing, recheck collection and report the gap before publishing.
 
