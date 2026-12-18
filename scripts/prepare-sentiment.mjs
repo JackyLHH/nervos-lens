@@ -238,7 +238,8 @@ async function reddit(ctx) {
         continue;
       }
       const body = redditText(post.selftext);
-      Object.assign(thread, time, { author: redditText(post.author) || undefined, context: thread.text });
+      const title = thread.text;
+      Object.assign(thread, time, { author: redditText(post.author) || undefined, context: body ? title : undefined });
       if (body) thread.text += '\n' + body;
       if (!Array.isArray(replies?.data?.children)) throw new Error();
       const pending = [...replies.data.children];
@@ -254,7 +255,7 @@ async function reddit(ctx) {
         if (!date || !text || reply.author === 'AutoModerator') continue;
         const id = 'reddit:comment:' + reply.id;
         items.set(id, { id, source: 'reddit', ...date, text, author: redditText(reply.author) || undefined,
-          engagement: count(reply.score), url: thread.url + '_/' + reply.id + '/', context: thread.context });
+          engagement: count(reply.score), url: thread.url + '_/' + reply.id + '/', context: title });
       }
     } catch {
       gaps.add('reddit:partial-comments');

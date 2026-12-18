@@ -191,6 +191,20 @@ function archiveWithIssue(base, issue, evidence) {
   const latest = base.issues[0];
   requireValid(!issue.highlights.length || issue.cover || (latest?.windowEnd === windowEnd && !latest.cover),
     "Provide a cover for the first highlight of each new issue.");
+  // Check publication completeness here so unchanged history can still be read and pruned.
+  if (latest?.windowEnd === windowEnd && latest.sentiment) {
+    requireValid(issue.sentiment, "A correction cannot remove existing Community Sentiment.");
+  }
+  requireValid(!issue.highlights.length || issue.sentiment,
+    "Provide Community Sentiment for every new or corrected news edition.");
+  if (issue.sentiment) {
+    requireValid(!issue.highlights.length || issue.sentiment.today.sample > 0,
+      "A news edition needs discussion evidence from its reporting day.");
+    for (const panel of [issue.sentiment.today, issue.sentiment.week]) {
+      requireValid(!panel.sample || panel.topics.length,
+        "Community Sentiment requires Hot Topics for each nonempty Today and Past 7 days sample.");
+    }
+  }
   requireValid(end > utcToday() - retentionMs, "A new or corrected issue must be within the current retention window.");
   requireValid(!latest || end >= summaryTime(latest.windowEnd), "A new or corrected issue must be for the newest UTC date.");
   const retained = retainedIssues(base.issues, end).filter((row) => row.windowEnd !== windowEnd);

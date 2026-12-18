@@ -103,6 +103,18 @@ test('Reddit captures available text and nested replies within the period', asyn
   assert.ok(!result.gaps.includes('reddit:headline-only'));
 });
 
+test('a Reddit link post without a body informs topics while its comments retain context', async () => {
+  const created_utc = Date.parse(day) / 1000;
+  const opts = fixture({ sites: [reddit], extra: { [reddit.url + '.json']: [
+    { data: { children: [{ data: { id: 'abc', created_utc, selftext: '', author: 'op' } }] } },
+    { data: { children: [{ kind: 't1', data: { id: 'abc1', created_utc, body: 'Agreed' } }] } },
+  ] } });
+  const result = await prepareSentiment({ ...opts, end, now });
+  assert.ok(result.gaps.includes('reddit:headline-only'));
+  assert.equal(result.items.find(i => i.id === 'reddit:abc').context, undefined);
+  assert.equal(result.items.find(i => i.id === 'reddit:comment:abc1').context, 'News');
+});
+
 test('Telegram day counts include media once, never use it for mood, and deduplicate authors across groups', () => {
   const message = { type: 'message', id: 1, from_id: 'user1', date: end + 'T00:00:00Z', text: 'Hello' };
   const media = { ...message, id: 2, from_id: 'user2', text: '', photo: 'photo.jpg' };
