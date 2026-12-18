@@ -111,7 +111,7 @@
   content: "";
 }
 .discussion-page .feed-controls { gap: 0.65rem; }
-.discussion-page :is(.feed-age-ranges, .x-feed-display-options) {
+.discussion-page :is(.feed-age-ranges, .x-feed-display-options, .talk-modes) {
   display: inline-flex;
   flex-wrap: nowrap;
   max-width: 100%;
@@ -121,7 +121,7 @@
   border-radius: 0;
   background: transparent;
 }
-.discussion-page :is(.feed-age-ranges, .x-feed-display-options) button {
+.discussion-page :is(.feed-age-ranges, .x-feed-display-options, .talk-modes) button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -137,9 +137,9 @@
   font-weight: 550;
   white-space: nowrap;
 }
-.discussion-page :is(.feed-age-ranges, .x-feed-display-options) button + button { border-inline-start: 1px solid var(--border); }
-.discussion-page :is(.feed-age-ranges, .x-feed-display-options) button:hover { background: var(--wash); color: var(--accent-dark); }
-.discussion-page :is(.feed-age-ranges, .x-feed-display-options) button[aria-pressed="true"] {
+.discussion-page :is(.feed-age-ranges, .x-feed-display-options, .talk-modes) button + button { border-inline-start: 1px solid var(--border); }
+.discussion-page :is(.feed-age-ranges, .x-feed-display-options, .talk-modes) button:hover { background: var(--wash); color: var(--accent-dark); }
+.discussion-page :is(.feed-age-ranges, .x-feed-display-options, .talk-modes) button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--surface);
   box-shadow: 0 0 0 1px var(--ink);
@@ -310,8 +310,8 @@
   .discussion-page .feed-age-ranges { flex: 1 1 100%; }
   .discussion-page .search { flex-basis: 100%; }
   .discussion-page .search input { font-size: 1rem; }
-  .discussion-page .x-feed-display-options { width: 100%; }
-  .discussion-page :is(.feed-age-ranges, .x-feed-display-options) button { min-height: 2.55rem; }
+  .discussion-page :is(.x-feed-display-options, .talk-modes) { width: 100%; }
+  .discussion-page :is(.feed-age-ranges, .x-feed-display-options, .talk-modes) button { min-height: 2.55rem; }
   .discussion-page .telegram-summary-day { grid-template-columns: minmax(0, 1fr); padding-block: 1.15rem; }
   .discussion-page .telegram-summary-stats { width: fit-content; }
   .discussion-page .telegram-summary-stats > div { gap: 1rem; }

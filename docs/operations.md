@@ -58,9 +58,20 @@ Grok runs at 00:00 and 12:00. Each run covers the preceding 12 hours, including 
 
 ### Nervos Talk
 
-[The forum route](../app/api/nervos-talk/route.ts) refreshes the last 30 days of topics and their engagement hourly. Topic counts use the original creation date. A reply never moves an old topic into the new topic count.
+#### Public feed
 
-The [local collector](../scripts/talk-posts.mjs) separately pages through the anonymous public post stream. It assigns first posts and replies to their own UTC creation dates, even if the parent has left the feed or received another reply after midnight. It skips hidden, deleted and nonstandard posts, removes recognizable quotations and deduplicates by post ID. Where available, forum user IDs identify follow-ups from the original author. A matching public username can confirm the role when IDs are unavailable. Leave an unknown role unattributed.
+Vercel refreshes two independent caches in the [forum route](../app/api/nervos-talk/route.ts) every hour.
+
+- [`scope=combined`](https://nervoslens.top/api/nervos-talk?scope=combined) supplies topic metadata for **All sources** and the briefing. It covers topics created in the last 30 days. A new reply cannot move an older topic into this list.
+- [`scope=activity`](https://nervoslens.top/api/nervos-talk?scope=activity) powers the Nervos Talk card and forum view. It joins public posts to visible topics, including older threads with recent replies. The hourly refresh starts this work in the background. Check `collection.complete`, `collection.lastCollectedAt` and the reported source status independently of the combined response. Treat incomplete counts as lower bounds.
+
+Check the rolling 24-hour, seven-day and 30-day windows separately. For each window, **Active Topics** counts distinct topic IDs with a new opening post or at least one public reply. **Replies** counts distinct reply IDs created in that period. Edits and bumps alone do not qualify. With an empty search, the default seven-day **Active Topics** list should match its card count. **Last Activity** sorts by the newest qualifying reply or opening post. **New Topics** filters by the original creation time and defaults to **Views**. **Date** always sorts by the opening post. Per-thread engagement and unique participant counts cover the life of the topic.
+
+For an older thread with several recent replies, verify that the newest one appears first, earlier replies expand within the selected window and **Read reply** opens the correct post. **Author reply** identifies the original poster. A preview selects a short passage automatically from English text or the forum’s English translation. Keep the direct link when no preview is available.
+
+#### Private editorial input
+
+The [local collector](../scripts/talk-posts.mjs) independently pages through the anonymous public post stream. It assigns first posts and replies to their own UTC creation dates, even if the parent has left the feed or received another reply after midnight. It skips hidden, deleted and nonstandard posts, removes recognizable quotations and deduplicates by post ID. Where available, forum user IDs identify follow-ups from the original author. A matching public username can confirm the role when IDs are unavailable. Leave an unknown role unattributed.
 
 On the signed-in Mac with Node 24, run `/bin/bash scripts/install-talk-posts-agent.sh` once and again after collector changes. The LaunchAgent `com.nervoslens.talk-posts` runs at login and minute 02 of every hour. It keeps a private rolling file at `~/Library/Application Support/Nervos Lens/Talk/posts.json`. Each run rereads yesterday and today. The first run after midnight UTC or a partial collection rebuilds the previous 14 complete days and the current day. A failed first request leaves the previous file intact. Check the job with `launchctl print "gui/$(id -u)/com.nervoslens.talk-posts"` and verify the snapshot timestamp separately.
 
@@ -75,6 +86,8 @@ The first successful search covers seven days. Later searches overlap three days
 Tavily-only dates are estimates in UTC. A missing score or reply count is unknown. The [initial snapshot](../data/reddit-backfill.ts) ages out of the 30-day feed. For current data, use the [live preview option](../README.md#run-locally).
 
 ### Telegram
+
+Limit new collection, manual supplements and coverage checks to [CKB CN](https://t.me/CKBCNCommunity), [Nervos Nation](https://t.me/NervosNation) and [Nervos Network](https://t.me/NervosNetwork). Apply this same scope to the reporting day, the seven-day sample and the preceding comparison week. Exclude other groups from every input, including older files and recovery checkpoints. Only these three groups can count as missing. Leave previously published issues unchanged.
 
 The bot and its scheduler run on the operator’s Mac, outside this repository. The bot receives new messages from authorized groups after it joins and gains access. At 00:00 UTC the local export job writes one JSON file per connected group for the previous UTC day. Use the interval from 00:00 inclusive to the next 00:00 exclusive. A daily export can cover only the messages the bot received.
 
@@ -91,7 +104,7 @@ node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDL
 
 The first command prepares the private `telegramDay` counts. It counts text and available media, deduplicates messages within each group and counts each known sender once across groups. Check missing senders and coverage gaps. Use only the matching day’s text in `items` for the summary. Media without captions contributes no opinion. The second command prepares the full [sentiment input](community-sentiment.md). Use the same extra source options as for any other sentiment run.
 
-Publish the reviewed English paragraphs and the two public counts in [the daily summaries](../data/telegram-daily-summaries.ts) via a separate change before building the issue. Keep raw bot exports and intermediate files off GitHub and Vercel. The live homepage always shows the newest available summary with its own date and a **Latest available** label, even when it matches the issue. Archives, JSON, downloads and print include only the matching day. Never substitute earlier messages or summaries for missing daily evidence. The Telegram card totals messages over 1, 7 and 30 UTC days ending on the latest summary date. **Last summary** records the update to the summaries. **Next collection** is the next scheduled bot export, shown in the reader’s local time.
+Publish one anonymous English summary across the covered groups with the two aggregate counts in [the daily summaries](../data/telegram-daily-summaries.ts) via a separate change before building the issue. Omit names, handles, group IDs, message links and quotations. Keep raw bot exports and intermediate files off GitHub and Vercel. The live homepage always shows the newest available summary with its own date and a **Latest available** label, even when it matches the issue. Archives, JSON, downloads and print include only the matching day. Never substitute earlier messages or summaries for missing daily evidence. The Telegram card totals messages over 1, 7 and 30 UTC days ending on the latest summary date. **Last summary** records the update to the summaries. **Next collection** is the next scheduled bot export, shown in the reader’s local time.
 
 The optional `/admin` archive accepts one Telegram Desktop single-chat `result.json` at a time, up to 4 MiB. These uploads go to private Vercel Blob storage separately from local collection. They omit sender IDs and cannot establish distinct users. An upload neither authorizes AI processing nor publishes a summary.
 

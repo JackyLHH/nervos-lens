@@ -1,0 +1,71 @@
+.talk-replies {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 86ch;
+  padding-left: clamp(.65rem, 1.1cqi, 1.05rem);
+  border-left: 2px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.talk-reply-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .16rem .55rem;
+  color: var(--subtle);
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+.talk-reply-label {
+  font: 600 .7rem/1.35 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .055em;
+}
+.talk-reply-author { color: var(--ink); font-weight: 600; }
+.talk-reply-badge {
+  padding: .08rem .35rem;
+  color: var(--accent-dark);
+  background: var(--accent-light);
+  font-size: .73rem;
+  font-weight: 620;
+}
+.talk-reply p {
+  margin-top: .22rem;
+  font: 400 calc(1.06rem * var(--body-zoom))/1.44 var(--serif);
+}
+.talk-reply-unavailable { color: var(--subtle); font-style: italic; }
+.talk-reply-link {
+  color: var(--accent-dark);
+  font: 600 .8em/1.35 var(--font);
+  text-underline-offset: .18em;
+  white-space: nowrap;
+}
+.talk-replies summary {
+  width: fit-content;
+  padding-block: .38rem .15rem;
+  font-size: .8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.talk-replies summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.talk-replies summary:hover, .talk-reply-link:hover { color: var(--accent); }
+.talk-replies details:not([open]) .talk-collapse, .talk-replies details[open] .talk-expand { display: none; }
+.talk-replies details .talk-reply {
+  padding-top: .68rem;
+  margin-top: .5rem;
+  border-top: 1px dotted var(--border);
+}
+
+@container (max-width: 26rem) {
+  .discussion-results-sort:has(+ .topic-list-forum) > span { display: none; }
+  .discussion-results-sort:has(+ .topic-list-forum) .discussion-sort-options {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0 .3rem;
+  }
+  .discussion-results-sort:has(+ .topic-list-forum) button { padding-inline: 0; font-size: .8rem; }
+  .talk-reply-byline { column-gap: .42rem; }
+}
+@container (max-width: 18rem) {
+  .discussion-results-sort:has(+ .topic-list-forum) .discussion-sort-options { justify-content: flex-start; column-gap: .8rem; }
+}

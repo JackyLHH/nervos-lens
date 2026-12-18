@@ -10,6 +10,7 @@ export type CollectionCounts = { last24Hours: number; last7Days: number; last30D
 
 type SourceStatsProps = {
   counts: CollectionCounts | null;
+  talkReplies?: CollectionCounts | null;
   countsArePartial?: boolean;
   countsAsOf?: string | null;
   lastCollectedAt: string | null;
@@ -80,35 +81,52 @@ function CollectionTime({ date, timeFormat }: { date: Date | null; timeFormat: I
   return date ? <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time> : <Unavailable />;
 }
 
+function Count({ value, partial }: { value?: number; partial?: boolean }) {
+  if (value === undefined || !Number.isSafeInteger(value) || value < 0) return <Unavailable />;
+  return (
+    <>
+      {partial && <span className="sr-only">At least </span>}
+      {countFormat.format(value)}
+      {partial && <span aria-hidden="true">+</span>}
+    </>
+  );
+}
+
 export function SourceStats({
-  counts, countsArePartial, countsAsOf, lastCollectedAt,
+  counts, talkReplies, countsArePartial, countsAsOf, lastCollectedAt,
   lastCollectedLabel = "Last collection", nextCollectedAt, nextCollectedLabel = "Next collection",
 }: SourceStatsProps) {
   const timeFormat = useLocalTimeFormatter(timeOptions);
   const counted = dateAt(countsAsOf);
   const last = dateAt(lastCollectedAt);
   const next = dateAt(nextCollectedAt);
+  const talk = talkReplies !== undefined;
 
   return (
     <span className="source-stats">
-      <span className="source-stats-counts">
-        {windows.map(({ key, label }) => {
-          const count = counts?.[key];
-          return (
-            <span className="source-stats-count" key={key}>
-              <span className="source-stats-label"><span className="source-stats-prefix">Past </span>{label}</span>
-              <span className="source-stats-number">
-                {typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? (
-                  <>
-                    {countsArePartial && <span className="sr-only">At least </span>}
-                    {countFormat.format(count)}
-                    {countsArePartial && <span aria-hidden="true">+</span>}
-                  </>
-                ) : <Unavailable />}
-              </span>
+      <span className={talk ? "source-stats-counts talk-counts" : "source-stats-counts"}>
+        {talk && (
+          <span className="talk-count-labels" aria-hidden="true">
+            <span />
+            <span>Active Topics</span>
+            <span>Replies</span>
+          </span>
+        )}
+        {windows.map(({ key, label }) => (
+          <span className="source-stats-count" key={key}>
+            <span className="source-stats-label"><span className="source-stats-prefix">Past </span>{label}</span>
+            <span className="source-stats-number">
+              {talk && <span className="sr-only">Active Topics </span>}
+              <Count value={counts?.[key]} partial={countsArePartial} />
             </span>
-          );
-        })}
+            {talk && (
+              <span className="talk-reply-count">
+                <span className="sr-only">Replies </span>
+                <Count value={talkReplies?.[key]} partial={countsArePartial} />
+              </span>
+            )}
+          </span>
+        ))}
       </span>
       {counts && counted && (
         <span className="source-stats-counted">
