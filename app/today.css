@@ -380,6 +380,20 @@
 .sentiment-switch label:has(:checked) { background: var(--ink); color: var(--surface); }
 .sentiment-switch label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sentiment-print-period { display: none; }
+.sentiment-help { display: none; }
+@media screen {
+  .sentiment-help {
+    display: inline-grid;
+    place-items: center;
+    vertical-align: middle;
+    width: 2rem;
+    height: 2rem;
+    margin-block: -.5rem;
+    color: var(--accent-dark);
+    border-radius: 50%;
+  }
+  .sentiment-help:is(:hover, :focus-visible) { color: var(--accent); background: var(--accent-light); }
+}
 .sentiment-period h3 {
   margin-top: .83rem; color: var(--ink); border-bottom: 1px solid; padding-bottom: .2rem;
   text-transform: uppercase; font: 720 .76rem/1.55 var(--font); letter-spacing: .085em;

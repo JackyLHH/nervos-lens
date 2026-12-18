@@ -76,6 +76,10 @@ Imports stay in private storage. Uploading a file does not publish a summary. Th
 
 Publish only the summary and aggregate counts. The homepage uses the latest available summary. An archived issue includes the summary for its own reporting date when available. The Telegram source card counts messages over 1, 7 and 30 days ending on the latest summarized day.
 
+For a day approved for public summary, run `node scripts/prepare-sentiment.mjs --telegram-only --end YYYY-MM-DD --out "$WORK/telegram.json"` with one `--telegram` argument per authorized export. The private output's `telegramDay` uses the completed UTC date passed to `--end`. It counts text and media, deduplicates messages within each group and counts each known sender once across groups. Check any missing senders and gaps in coverage. Use only the matching day's text in `items` for the summary. Media without captions contributes no opinion.
+
+Publish the reviewed English paragraphs and the two public counts in `data/telegram-daily-summaries.ts` via a separate change before building the issue. Keep exports and intermediate files outside the checkout.
+
 ## Publish a Daily Briefing
 
 The maintainer's Codex desktop task starts at 00:30 UTC and covers the previous UTC calendar day. The visible title and downloaded filenames use that day's date. The preparation script's `--date` option and the website's `day` query parameter use the **exclusive end date**, one day later.
@@ -91,6 +95,12 @@ node scripts/prepare-discussion-summary.mjs --x-receipts "${WORK:?Set WORK to a 
 The script checks both X batches and a complete Nervos Talk snapshot after the cutoff. It also looks for Reddit topics posted during the same reporting day. Inspect `reddit.status` to distinguish missing coverage from zero matching posts. Use retained posts for partial coverage. If Reddit is unavailable, an issue can still use X and Nervos Talk. If required inputs are late, keep the last valid issue and retry.
 
 If direct requests are unavailable, supply `--x-snapshot` and `--forum-snapshot` together, plus `--reddit-snapshot` when available. Save the JSON responses from the read-only [X](https://nervoslens.top/api/grok-x/published), [Nervos Talk](https://nervoslens.top/api/nervos-talk?scope=combined) and [Reddit](https://nervoslens.top/api/reddit) endpoints outside the repository. The same checks apply.
+
+### Assign a Top Story
+
+Apply an editor's choice only when its UTC reporting date matches the start of the issue. For that run, add `--lead-url "$CANONICAL_POST_URL"` to the preparation command. Use the exact source URL from the collected feed. For a Nervos Talk topic, use `https://talk.nervos.org/t/<topic-id>`. Omit the option on all unassigned dates.
+
+The selected post must qualify for the window even if it falls below the normal engagement or recency cutoff. Check the original, use the first highlight for that story and cite the assigned URL first. Generate the illustration from that lead. Both append and comparison with private evidence check the first citation. If the source is missing, recheck collection and report the gap before publishing.
 
 ### Include Community Sentiment
 

@@ -165,7 +165,7 @@ function readTopics(snapshot, source, max, now) {
   return items;
 }
 
-function chooseEvidence(items, kind) {
+function chooseEvidence(items, kind, leadUrl) {
   const activity = (item) => kind === 'thread-activity' ? item.updated : item.published;
   const newestFirst = (a, b) => activity(b) - activity(a) || a.id.localeCompare(b.id, 'en');
   const engaged = [...items].sort((a, b) => (b.engagement.replyCount ?? -1) - (a.engagement.replyCount ?? -1)
@@ -175,7 +175,13 @@ function chooseEvidence(items, kind) {
     || newestFirst(a, b)).slice(0, engagementCandidatesPerGroup);
   const included = new Set(engaged.map(({ id }) => id));
   const recent = items.filter(({ id }) => !included.has(id)).sort(newestFirst).slice(0, recentCandidatesPerGroup);
-  return [...engaged, ...recent].map(({ id, source, url, title, publishedAt, updated, engagement,
+  // A requested lead can expand the sample, but only from this eligible group.
+  const selected = [...engaged, ...recent];
+  if (leadUrl && !selected.some(item => item.url === leadUrl)) {
+    const lead = items.find(item => item.url === leadUrl);
+    if (lead) selected.push(lead);
+  }
+  return selected.map(({ id, source, url, title, publishedAt, updated, engagement,
     subreddit, publishedAtPrecision, publishedAtEstimated }) => ({
     id, source, kind, url, title, publishedAt,
     ...(kind === 'thread-activity' ? { latestActivityAt: iso(updated) } : {}),
@@ -205,8 +211,8 @@ function collectX(snapshot, receipts, window, now) {
     throw new InputNotReady('The public X snapshot has fewer posts in a slot than its verified publication receipt.');
   }
   const hasSummary = ({ title }) => title !== 'English summary unavailable';
-  const evidence = [...chooseEvidence(evening.filter(hasSummary), 'new-post'),
-    ...chooseEvidence(morning.filter(hasSummary), 'new-post')];
+  const evidence = [...chooseEvidence(evening.filter(hasSummary), 'new-post', window.leadUrl),
+    ...chooseEvidence(morning.filter(hasSummary), 'new-post', window.leadUrl)];
   return {
     source: 'x',
     lastCollectedAt: snapshot.lastCollectedAt,
@@ -230,7 +236,8 @@ function collectTalk(snapshot, window, now) {
   const newTopics = items.filter(({ published }) => published >= window.start && published < window.end);
   const activeThreads = items.filter(({ published, updated }) => published < window.start
     && updated >= window.start && updated < window.end);
-  const evidence = [...chooseEvidence(newTopics, 'new-topic'), ...chooseEvidence(activeThreads, 'thread-activity')];
+  const evidence = [...chooseEvidence(newTopics, 'new-topic', window.leadUrl),
+    ...chooseEvidence(activeThreads, 'thread-activity', window.leadUrl)];
   return {
     source: 'nervos-talk',
     lastCollectedAt: snapshot.collection.lastCollectedAt,
@@ -263,7 +270,7 @@ function collectReddit(snapshot, window, now) {
     return { status: { ...status, status: 'unavailable', reason: 'Reddit has no retained posts for the window and current collection coverage is unconfirmed.' } };
   }
 
-  const evidence = chooseEvidence(inWindow, 'new-post');
+  const evidence = chooseEvidence(inWindow, 'new-post', window.leadUrl);
   return {
     status: { ...status, status: partialCoverage ? 'partial' : 'included' },
     source: {
@@ -283,9 +290,12 @@ async function optionalReddit(window, now, loadSnapshot) {
   }
 }
 
-export async function prepareDiscussionSummary({ date, xReceipts, snapshots, now = Date.now(), fetcher = fetch } = {}) {
+export async function prepareDiscussionSummary({ date, leadUrl, xReceipts, snapshots, now = Date.now(), fetcher = fetch } = {}) {
+  if (leadUrl !== undefined && (typeof leadUrl !== 'string' || !Object.values(topicUrls).some(pattern => pattern.test(leadUrl)))) {
+    throw new Error('--lead-url must be a canonical X, Nervos Talk or Reddit evidence URL.');
+  }
   const requestedDate = date ?? iso(now).slice(0, 10);
-  const window = summaryWindow(requestedDate, now);
+  const window = { ...summaryWindow(requestedDate, now), leadUrl };
   const receipts = readReceipts(xReceipts, window, now);
   const [x, talk, reddit] = await Promise.all([
     snapshots?.[0] ?? fetchSnapshot(fetcher, '/api/grok-x/published', 'X'),
@@ -295,13 +305,17 @@ export async function prepareDiscussionSummary({ date, xReceipts, snapshots, now
   ]);
   const sources = [collectX(x, receipts, window, now), collectTalk(talk, window, now)];
   if (reddit.source) sources.push(reddit.source);
+  if (leadUrl && !sources.some(source => source.evidence.some(item => item.url === leadUrl))) {
+    throw new InputNotReady('The requested Top Story is absent or ineligible for this UTC reporting window.');
+  }
   return { date: requestedDate, window: { timeZone: 'UTC', startInclusive: iso(window.start), endExclusive: iso(window.end) },
-    sources, reddit: reddit.status };
+    ...(leadUrl && { leadUrl }), sources, reddit: reddit.status };
 }
 
 async function main() {
   const { values } = parseArgs({ options: {
     date: { type: 'string' },
+    'lead-url': { type: 'string' },
     'x-receipts': { type: 'string' },
     'x-snapshot': { type: 'string' },
     'forum-snapshot': { type: 'string' },
@@ -309,7 +323,8 @@ async function main() {
     help: { type: 'boolean' },
   } });
   if (values.help) {
-    process.stdout.write('Usage: node scripts/prepare-discussion-summary.mjs --x-receipts <path> [--date YYYY-MM-DD]\n'
+    process.stdout.write('Usage: node scripts/prepare-discussion-summary.mjs --x-receipts <path> [--date YYYY-MM-DD] [--lead-url <url>]\n'
+      + 'Use the exclusive UTC end date. --lead-url requires a canonical evidence URL as the first Top Story citation for this window.\n'
       + 'For connector-fetched snapshots, also supply --x-snapshot <path> --forum-snapshot <path>.\n'
       + 'Optionally supply --reddit-snapshot <path>. Without it, try the public Reddit endpoint.\n'
       + 'Receipts must be a JSON array of rows projected from the authorized Sites grok_x_reviews table.\n'
@@ -334,7 +349,7 @@ async function main() {
     const reddit = await boundedJson(createReadStream(redditPath), maxResponseBytes).catch(() => null);
     provided = [snapshots?.[0], snapshots?.[1], reddit];
   }
-  const input = await prepareDiscussionSummary({ date: values.date, xReceipts, snapshots: provided });
+  const input = await prepareDiscussionSummary({ date: values.date, leadUrl: values['lead-url'], xReceipts, snapshots: provided });
   process.stdout.write(`${JSON.stringify(input, null, 2)}\n`);
 }
 
