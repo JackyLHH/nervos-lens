@@ -44,6 +44,7 @@
   mix-blend-mode: multiply;
 }
 .today-summary-metadata {
+  --dateline-size: clamp(.73rem, 1.1cqi, .9rem);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -51,13 +52,13 @@
   border-top: 5px double currentColor;
   border-bottom: 1px solid;
   padding-block: .55rem;
-  font: 500 clamp(.73rem, 1.1cqi, .9rem)/1.25 var(--font);
+  font: 500 var(--dateline-size)/1.25 var(--font);
   font-variant-numeric: tabular-nums;
 }
 .today-summary-metadata > div { display: flex; gap: .5em; align-items: baseline; }
 .today-summary-metadata > div:last-child { justify-self: end; }
 .today-summary-metadata span {
-  font: 600 .87em/1.35 var(--mono);
+  font: 600 calc(var(--dateline-size) * .87)/1.35 var(--mono);
   letter-spacing: .02em;
   text-transform: uppercase;
   color: var(--subtle);
@@ -77,7 +78,6 @@
   white-space: nowrap;
   text-decoration: none;
 }
-.edition-markets a span { font: 670 .86em/1.2 var(--font); letter-spacing: .04em; color: var(--ink); }
 .edition-markets strong { font: 720 1.03em/1.2 var(--font); font-variant-numeric: tabular-nums; }
 .market-change {
   display: inline-flex;
@@ -284,7 +284,6 @@
       gap: .26rem;
     }
     .edition-markets a { flex-direction: column; align-items: center; gap: .27em; }
-    .edition-markets a span { font-size: .78em; color: var(--subtle); }
   }
   @container edition (max-width: 46rem) {
     .summary-columns { --section-space: 1.3rem; grid-template-columns: minmax(0, 1fr); }
@@ -315,8 +314,8 @@
 @container edition (max-width: 39rem) {
   .front-page { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; padding-block: 1.18rem; }
   .front-story-kicker { font-size: clamp(.61rem, 2.9cqi, .75rem); }
-  .today-summary-metadata { column-gap: .32rem; font-size: clamp(.665rem, 3.18cqi, .8rem); }
-  .today-summary-metadata span { font-size: .85em; letter-spacing: 0; }
+  .today-summary-metadata { column-gap: .32rem; --dateline-size: clamp(.665rem, 3.18cqi, .8rem); }
+  .today-summary-metadata span { font-size: calc(var(--dateline-size) * .85); letter-spacing: 0; }
   .press-heading, .today-events-heading h2 { font-size: clamp(1.4rem, 7.65cqi, 1.95rem); }
   .today-summary-group h3 { font-size: clamp(1.28rem, 6.3cqi, 1.65rem); }
 }
@@ -333,7 +332,7 @@
   .lead-plate { grid-column: 2; grid-row: 3; align-self: center; }
   .front-story p { grid-column: 1; align-self: center; }
   .front-story-kicker { font-size: 7pt; }
-  .today-summary-metadata { font-size: 7pt; grid-template-columns: 1fr auto 1fr; padding-block: 1.3mm; gap: 2mm; }
+  .today-summary-metadata { --dateline-size: 7pt; grid-template-columns: 1fr auto 1fr; padding-block: 1.3mm; gap: 2mm; }
   .today-summary-metadata .edition-markets { grid-column: auto; grid-row: auto; gap: 2mm; font-size: 7.6pt; }
   .edition-markets a {
     display: grid;
@@ -344,8 +343,6 @@
   .edition-markets a span {
     grid-column: 1 / -1;
     text-align: center;
-    font-size: .86em;
-    letter-spacing: .015em;
   }
   .today-summary-metadata > div:not(.edition-markets) { flex-direction: column; gap: .5mm; white-space: nowrap; }
   .today-summary-metadata > div:first-child { align-items: flex-start; }
