@@ -1,6 +1,6 @@
 # Community Sentiment
 
-The reader can switch between the reporting day and the seven UTC dates ending on that day. The A4 PDF, JPG and Markdown include both. An issue keeps its own aggregate snapshot for the same 100-day lifetime as its stories. Older editions can have no snapshot.
+The reader can switch between the reporting day and the seven UTC dates ending on that day. Markdown includes both periods. Print, A4 PDF and JPG show only the reporting day alongside the Top Story. An issue keeps its own aggregate snapshot for the same 100-day lifetime as its stories. Older editions can have no snapshot.
 
 ## Prepare a private evidence file
 

@@ -7,7 +7,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import { PDFDocument } from "pdf-lib";
 import { chromium } from "playwright-core";
-import { balanceDigest } from "../lib/digest-layout.ts";
+import { balanceDigest, digestWidths } from "../lib/digest-layout.ts";
 import { fetchDeveloperActivity } from "../lib/developer-activity.ts";
 import { collectMarkets } from "./edition-markets.mjs";
 import { illustrationPrompt } from "./edition-artwork.mjs";
@@ -45,20 +45,45 @@ async function singlePage(page, maxHeight) {
   throw new Error("Unable to fit the full newspaper on A4.");
 }
 
-async function render(page, css, { files, markup, print }) {
+async function render(page, css, { files, markup, print }, layouts) {
   // Match the 9mm printable margins of the wider two-section front page.
   const width = files.home ? 725 : 702;
   const maxHeight = files.home ? 1050 : 1027;
   await page.setViewportSize({ width: width + 60, height: 300 });
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+  const head = `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <base href="https://press.invalid/"><title>Nervos Today · ${files.day}</title>
     <style>${css}
       ${files.home ? "@page { margin: 9mm; }" : ""}
       body { min-height: 0; margin: 0 auto; width: ${width}px; }
       html.jpg { background: var(--grain), var(--surface); padding: 30px; }
       html.jpg body { background: transparent; }
-    </style></head><body>${markup}</body></html>`;
-  await page.setContent(html, { waitUntil: "load" });
+    </style></head>`;
+  const load = () => page.setContent(head + "<body>" + markup(layouts[files.day]) + "</body></html>");
+  await load();
+  // The archive is rendered first. Measure each intact section with the print
+  // fonts, then share its column assignment with the homepage and the reader.
+  if (!layouts[files.day]) {
+    const samples = await page.locator(".today-summary-group").evaluateAll(async (sections, widths) => {
+      if (sections.length < 2) return { 50: sections.map(() => 0) };
+      await document.fonts.ready;
+      const grid = document.querySelector(".summary-columns");
+      const samples = {};
+      for (const width of widths) {
+        // Give both columns the test width so every category is measured
+        // once at each width, regardless of its initial side.
+        grid.style.gridTemplateColumns = `repeat(2, calc(${width}% - var(--column-gap)))`;
+        const heights = [];
+        for (const section of sections) {
+          heights[Number(section.dataset.groupIndex)] = section.getBoundingClientRect().height;
+        }
+        samples[width] = heights;
+      }
+      grid.style.removeProperty("grid-template-columns");
+      return samples;
+    }, digestWidths);
+    layouts[files.day] = balanceDigest(samples);
+    if (samples[50].length >= 2) await load();
+  }
   await page.evaluate(async () => {
     await Promise.all([...document.images].map(image => image.decode()));
     await document.fonts.ready;
@@ -67,7 +92,6 @@ async function render(page, css, { files, markup, print }) {
     }
     if (document.body.scrollWidth > document.body.clientWidth + 1) throw new Error("Newspaper overflows");
   });
-  await page.locator(".today-summary-group").evaluateAll(balanceDigest);
   const pdf = await singlePage(page, maxHeight);
   // The print button uses just the current front page, on white paper.
   // Capture it before adding the paper texture and margins for sharing.
@@ -99,6 +123,7 @@ const css = (await Promise.all(["globals", "telegram-summary", "today", "develop
 ))).join("\n");
 
 const coverVersions = {};
+const digestLayouts = {};
 if (editions.length) {
   const browser = await localBrowser();
   try {
@@ -114,7 +139,7 @@ if (editions.length) {
       return route.fulfill({ path: "public" + asset, headers: { "Access-Control-Allow-Origin": "*" } });
     });
     for (const entry of editions) {
-      coverVersions[entry.files.jpg] = await render(page, css, entry);
+      coverVersions[entry.files.jpg] = await render(page, css, entry, digestLayouts);
     }
   } finally {
     await browser.close();
@@ -122,6 +147,7 @@ if (editions.length) {
 }
 
 await writeFile(path.join(directory, "covers.json"), JSON.stringify(coverVersions));
+await writeFile(path.join(directory, "digest-layouts.json"), JSON.stringify(digestLayouts));
 await writeFile(path.join(directory, "latest.json"), JSON.stringify(latest, null, 2) + "\n");
 const current = new Set(editions.flatMap(({ files, print }) =>
   [path.basename(files.pdf), path.basename(files.jpg), ...(print ? [path.basename(print)] : [])]));

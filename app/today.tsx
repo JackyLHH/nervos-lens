@@ -3,8 +3,8 @@ import { MarketFigure } from "./market-figure";
 import { SentimentColumn } from "./sentiment-column";
 import { DeveloperActivity } from "./developer-activity";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
-import { Fragment, useLayoutEffect, useRef } from "react";
-import { balanceDigest } from "../lib/digest-layout";
+import { Fragment, type CSSProperties } from "react";
+import { balanceDigest, type DigestLayout } from "../lib/digest-layout";
 import { digestTitle, editionFigures } from "../lib/edition";
 import { editionArtworkPath } from "../lib/edition-artwork";
 import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-date";
@@ -132,27 +132,26 @@ function Dateline({ summary }: { summary: PublishedDiscussionSummary }) {
 }
 
 const sectionNumber = (index: number) => String(index + 1).padStart(2, "0");
+const printedLayouts: Record<string, DigestLayout> = JSON.parse(process.env.EDITION_DIGEST_LAYOUTS ?? "{}");
 
-function PublishedSummary({ summary, showHelp }: {
+function PublishedSummary({ summary, showHelp, digestLayout }: {
   summary: PublishedDiscussionSummary;
   showHelp: boolean;
+  digestLayout?: DigestLayout;
 }) {
   const lead = editionLead(summary);
   const groups = briefingHighlightGroups(summary).map(({ category, highlights }) => ({
     category, highlights: highlights.filter(item => item !== lead?.item),
   })).filter(group => group.highlights.length > 0);
   const remaining = summary.highlights.filter(item => item !== lead?.item);
-  const columns = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!columns.current) return;
-    const sections = Array.from(columns.current.querySelectorAll<HTMLElement>(".today-summary-group"));
-    const layout = () => balanceDigest(sections);
-    layout();
-    if (sections.length < 3 || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(layout);
-    sections.forEach(section => observer.observe(section, { box: "border-box" }));
-    return () => observer.disconnect();
-  }, [summary]);
+  // Use the same reading order at every width. Before print measurement,
+  // estimate the number of lines, including the heading and item spacing.
+  const measured = digestLayout ?? printedLayouts[briefingReportingDay(summary)];
+  const { columns, split } = measured?.columns.flat().length === groups.length ? measured : balanceDigest({
+    50: groups.map(({ highlights }) => 3 + highlights.reduce(
+      (lines, item) => lines + Math.ceil(item.detail.length / 55) + 1, 0,
+    )),
+  });
   return (
     <>
       <Dateline summary={summary} />
@@ -177,14 +176,22 @@ function PublishedSummary({ summary, showHelp }: {
         <section className="today-published-summary" aria-labelledby="today-published-summary-title">
           <h2 className="press-heading" id="today-published-summary-title">{digestTitle}</h2>
           {groups.length ? (
-            <div className="summary-columns" ref={columns}>
-              {groups.map(({ category, highlights }, index) => (
-                <section className="today-summary-group" key={category} aria-labelledby={`today-summary-topic-${index}`}>
-                  <h3 id={`today-summary-topic-${index}`} tabIndex={-1}>
-                    <span aria-hidden="true">{sectionNumber(index)}</span>{category}
-                  </h3>
-                  <SummaryItems highlights={highlights} />
-                </section>
+            <div className="summary-columns" style={{ "--digest-split": split + "%" } as CSSProperties}>
+              {columns.map((indices, side) => (
+                <div className="digest-column" key={side}>
+                  {indices.map((index, row) => {
+                    const { category, highlights } = groups[index];
+                    const heading = `today-summary-topic-${index}`;
+                    return (
+                      <section className="today-summary-group" key={category} data-group-index={index} aria-labelledby={heading}>
+                        <h3 id={heading} tabIndex={-1}>
+                          <span aria-hidden="true">{sectionNumber((side ? columns[0].length : 0) + row)}</span>{category}
+                        </h3>
+                        <SummaryItems highlights={highlights} />
+                      </section>
+                    );
+                  })}
+                </div>
               ))}
             </div>
           ) : remaining.length ? <SummaryItems highlights={remaining} /> : <p>No highlights for this reporting window.</p>}
@@ -194,17 +201,18 @@ function PublishedSummary({ summary, showHelp }: {
   );
 }
 
-export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity }: {
+export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity, digestLayout }: {
   publishedSummary: PublishedDiscussionSummary | null;
   reportingDay?: string;
   showHelp?: boolean;
   activity?: DeveloperActivitySnapshot | null;
+  digestLayout?: DigestLayout;
 }) {
   const { summary, telegram } = getTodayContent(publishedSummary, reportingDay);
   return (
     <div className="today-content">
       <Nameplate archived={reportingDay !== undefined} />
-      {summary ? <PublishedSummary summary={summary} showHelp={showHelp} />
+      {summary ? <PublishedSummary summary={summary} showHelp={showHelp} digestLayout={digestLayout} />
         : <p className="no-edition">No briefing is available yet.</p>}
       {(activity !== undefined || telegram) && (
         <div className={activity && telegram ? "edition-pair" : undefined}>
