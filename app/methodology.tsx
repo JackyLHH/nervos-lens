@@ -5,6 +5,7 @@ import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-
 import { discussionSummaryArchiveDays, discussionSummaryHighlightLimit } from "../lib/discussion-summary-categories";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { editionFigures, editionFiles } from "../lib/edition";
+import { MarketFigure } from "./market-figure";
 import { PlatformIcon } from "./source-stats";
 import "./methodology.css";
 
@@ -157,10 +158,11 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
               <div><dt>Price</dt><dd>CKB’s closing price in US dollars, taken from <a href="https://www.coingecko.com/en/coins/nervos-network/historical_data">CoinGecko</a> at 00:00 UTC the following day. We display five decimal places.</dd></div>
               <div><dt>Market cap</dt><dd>The value of circulating CKB at 00:00 UTC on the reporting day, in millions of US dollars to one decimal place. CoinGecko’s opening market cap and closing price refer to different moments.</dd></div>
               <div><dt>Hash rate</dt><dd>The average computing power used to mine CKB, in quadrillions of hashes per second (PH/s) to two decimal places. <a href="https://explorer.nervos.org/charts/hash-rate">CKB Explorer</a> uses a UTC+8 day for this average.</dd></div>
+              <div><dt>Daily change</dt><dd>Each percentage compares the original figure with the previous calendar day before rounding. ▲ means an increase and ▼ means a decrease. A flat reading shows 0.00% without a triangle. A dash means the figure or its comparison is unavailable.</dd></div>
             </dl>
             {day && <div className="method-figures">
               <span>{formatBriefingDate(day)}</span>
-              {editionFigures(day).map(({ label, value, source }) => <a key={label} href={source}>{label} <b>{value}</b></a>)}
+              {editionFigures(day).map(figure => <MarketFigure key={figure.label} day={day} figure={figure} />)}
             </div>}
             <p>If a provider has no matching observation, we use a saved value for that same date when available. Otherwise we show a dash.</p>
           </Chapter>

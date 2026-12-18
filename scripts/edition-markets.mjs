@@ -1,11 +1,23 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { previousMarketDay } from "../lib/market-change.ts";
 
 const marketEndpoint = "https://api.coingecko.com/api/v3/coins/nervos-network/market_chart?vs_currency=usd&days=101&interval=daily";
 const hashEndpoint = "https://mainnet-api.explorer.nervos.org/api/v1/daily_statistics/avg_hash_rate";
 
 function positive(value) {
   return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export function marketDays(archive) {
+  // An issue may be the oldest retained edition or follow a gap in publication.
+  const days = new Set();
+  for (const issue of archive.issues ?? [archive]) {
+    const day = issue.windowStart.slice(0, 10);
+    days.add(day);
+    days.add(previousMarketDay(day));
+  }
+  return [...days].sort();
 }
 
 export function matchFigures(day, chart, statistics, previous = {}) {
@@ -39,7 +51,7 @@ export async function collectMarkets(refresh = false) {
   const file = new URL("../data/edition-markets.json", import.meta.url);
   const saved = JSON.parse(await readFile(file, "utf8"));
   const archive = JSON.parse(await readFile(new URL("../data/discussion-summary.json", import.meta.url), "utf8"));
-  const days = [...new Set((archive.issues ?? [archive]).map(issue => issue.windowStart.slice(0, 10)))].sort();
+  const days = marketDays(archive);
   const missing = key => refresh || days.some(day => !positive(saved[day]?.[key]));
   const [chart, statistics] = await Promise.all([
     missing("closeUsd") || missing("marketCapUsd") ? load(marketEndpoint, { Accept: "application/json" }) : null,
