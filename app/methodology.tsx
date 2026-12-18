@@ -57,14 +57,14 @@ const platforms = [
     "Grok searches tracked accounts and public discussions in English and Chinese. Each run covers the preceding 12 hours. It keeps price calls, criticism and complaints, removes duplicate post IDs and excludes unrelated uses of the same name.",
     "List view gives an English summary. Cards show the original post in its own language. New posts take priority over rechecking older engagement counts."],
   ["nervos-talk", "Nervos Talk", "Hourly",
-    "The Discussions feed counts each topic once, on the day it was opened. We collect public replies separately, using the UTC date of each reply even when the topic is more than 30 days old.",
-    "A follow-up from the author, a correction or a substantive objection can appear in the briefing with a link to that reply. Hot Topics and Community Mood also consider replies that do not make the news. Quoted passages are excluded where identifiable."],
+    "The forum view groups replies under each topic. The latest reply appears first. Expand earlier replies from the selected period or follow Read reply to the exact post. Author reply marks a follow-up from the original poster.",
+    "Previews automatically select a short passage from the English text or the forum’s English translation. If neither is available, you can still open the reply. The briefing and sentiment analysis use each reply’s own UTC date, even on older threads."],
   ["reddit", "Reddit", "00:00 & 12:00 UTC",
     "Tavily searches r/NervosNetwork and Reddit more broadly for Nervos and CKB. Searches for “Fiber Network” also require Nervos or CKB context. Each search overlaps the previous three days to catch late arrivals. We count each thread ID once.",
     "Some posts have only a headline or an estimated date. We exclude uncertain dates from sentiment analysis. Searches pause when the monthly free allowance runs out and resume when credits return."],
   ["telegram", "Telegram", "Daily export at 00:00 UTC",
-    "A local bot exports the previous UTC day’s messages from connected groups. Telegram Desktop exports can fill gaps and cover groups the bot has yet to join. We count overlapping messages once.",
-    "We use only authorized messages for AI summaries and sentiment analysis. We exclude identified bots, verification prompts and service messages. Readers see summaries and aggregate counts. The bot sends no transcripts to GitHub or Vercel."],
+    <>New summaries and sentiment analysis use authorized messages from <a href="https://t.me/CKBCNCommunity">CKB CN</a>, <a href="https://t.me/NervosNation">Nervos Nation</a> and <a href="https://t.me/NervosNetwork">Nervos Network</a> only. The same scope applies to the reporting day, the past seven days and the comparison week. Earlier editions retain their original coverage.</>,
+    "A local bot exports the previous UTC day’s messages. Manual Telegram Desktop exports can fill gaps. We remove duplicates, identified bot messages, verification prompts and service messages. Readers see one anonymous summary across groups and aggregate counts."],
 ] as const;
 
 export function Methodology({ latest }: { latest: PublishedDiscussionSummary | null }) {
@@ -105,7 +105,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
             <p>The <Link href="/?view=digest">Daily Briefing Archive</Link> keeps {discussionSummaryArchiveDays} days of issues, newest first. Each title uses the UTC reporting date. Open a cover to read the edition or download a PDF, JPG or Markdown copy.</p>
           </Chapter>
           <Chapter index={1}>
-            <p>The <Link href="/?view=feed">Discussions</Link> feed combines X, Nervos Talk and Reddit in reverse chronological order. Telegram has its own summary view. Each source covers only what the collector could retrieve.</p>
+            <p>In <Link href="/?view=feed">Discussions</Link>, <strong>All sources</strong> lists X posts, newly opened Nervos Talk topics and Reddit threads by publication time, newest first. Select Nervos Talk to follow replies on older threads. Telegram has a separate summary view. Each source covers only what the collector could retrieve.</p>
             <div className="method-sources">
               {platforms.map(([id, title, cadence, summary, caveat]) => (
                 <section key={id}>
@@ -118,10 +118,12 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
             <p><strong>Last collection</strong> shows the latest recorded update. <strong>Next collection</strong> is the planned run. On the Telegram card, <strong>Last summary</strong> shows when the summary was updated and the next collection is the scheduled bot export. Summaries appear after review. The feed displays these times in your browser’s local time zone. A dash means a value is unavailable or no run is scheduled.</p>
           </Chapter>
           <Chapter index={2}>
-            <p>The feed opens on the past seven days. Switching to 24 hours or 30 days filters posts by when they first appeared. The engagement numbers are totals at the last observation. A filter change leaves those totals intact.</p>
+            <p>The feed opens on the past seven days. X, Nervos Talk and Reddit use rolling windows of 24 hours, seven days or 30 days. Search narrows the list without changing the card counts. Engagement figures beside a post are lifetime totals at the last observation.</p>
             <dl className="method-definitions">
-              <div><dt>Post counts</dt><dd>Source cards count collected posts or topics in each window. Search narrows the list below the cards. The X feed holds up to 2,000 posts. A “+” marks a lower bound and “Counted as of” gives the time of a saved count.</dd></div>
-              <div><dt>Views &amp; likes</dt><dd>Views measure exposure and can include multiple views by one person. Likes reflect platform reactions. On Nervos Talk we use the topic’s like count. X and Nervos Talk sort by views by default.</dd></div>
+              <div><dt>Active Topics</dt><dd>The Nervos Talk card counts each thread once if it opened or received a reply during the window. <strong>Replies</strong> counts all public replies posted during that time. Three replies today on a month-old thread add one active topic and three replies to the 24-hour figures.</dd></div>
+              <div><dt>Forum sorting</dt><dd><strong>Active Topics</strong> opens in order of <strong>Last Activity</strong>, with the most recent opening post or reply first. <strong>New Topics</strong> includes only threads opened during the window and defaults to views. <strong>Date</strong> sorts by the opening post in either view.</dd></div>
+              <div><dt>Post counts</dt><dd>The X and Reddit cards count posts published in each window. The X feed holds up to 2,000 posts. A “+” marks a lower bound and “Counted as of” gives the time of a saved count.</dd></div>
+              <div><dt>Views &amp; likes</dt><dd>Views measure exposure and can include multiple views by one person. Likes reflect platform reactions. On Nervos Talk we use the topic’s like count. X sorts by views by default.</dd></div>
               <div><dt>Replies &amp; reposts</dt><dd>Replies count responses or comments. Reposts count shares reported by X. These numbers can lag behind the original platform.</dd></div>
               <div><dt>Participants</dt><dd>Nervos Talk counts the author and each distinct person who replies. If one author starts a topic and two other people each reply three times, that makes six replies and three participants.</dd></div>
               <div><dt>Reddit score</dt><dd>Reddit’s displayed net vote score determines the default order. A missing score or reply count means the value was unavailable when collected.</dd></div>

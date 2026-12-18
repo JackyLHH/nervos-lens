@@ -9,7 +9,7 @@ Nervos Lens is an independent English-language publication about the Nervos CKB 
 ## Read the newspaper
 
 - **[Nervos Today](https://nervoslens.top)** opens with the top story and an illustrated front page. **[Community Sentiment](docs/community-sentiment.md)** compares hot topics and community mood for the issue date and the past seven days. The **Ecosystem Digest** groups updates by topic and links to the original posts. The homepage labels the newest **Telegram Summary** as **Latest available** and shows its own date. Archived issues and downloads include only a matching summary.
-- **[Discussions](https://nervoslens.top/?view=feed)** opens with the past seven days of posts from X, Nervos Talk and Reddit, newest first. Search the feed or switch to the past 24 hours or 30 days. Telegram has a separate summary page.
+- **[Discussions](https://nervoslens.top/?view=feed)** opens on **All sources**, with X posts, new Nervos Talk topics and Reddit threads in order of publication, newest first. The default window is seven days. Switch to the past 24 hours or 30 days, or select a source to explore it. Telegram has a separate summary page.
 - The **[Daily Briefing Archive](https://nervoslens.top/?view=digest)** keeps 100 days of issues, newest first. Each title uses the UTC reporting date, such as **Dec 17, 2026 Daily Briefing**. Open a cover to read the issue in a new tab or download a single-page A4 PDF, a high-resolution JPG or the Markdown text.
 
 Use **Share** to save a JPG or start a post on X. The draft includes the issue link. Attach the downloaded image before posting.
@@ -25,13 +25,21 @@ The file includes numeric market figures, daily and weekly sentiment, the report
 | Source | What you can read | Update schedule (UTC) |
 | --- | --- | --- |
 | [X](https://nervoslens.top/?view=feed&source=x) | English summaries in List view and original-language X embeds in Cards view. Sort by views, replies, likes, reposts or date. | 00:00 and 12:00 |
-| [Nervos Talk](https://nervoslens.top/?view=feed&source=nervos-talk) | Discussions lists topics and engagement. The [briefing and sentiment analysis](docs/operations.md#nervos-talk) also use public replies by their own UTC publication date, including replies to older threads. | Hourly |
+| [Nervos Talk](https://nervoslens.top/?view=feed&source=nervos-talk) | **Active Topics** opens in order of **Last Activity**. Switch to **New Topics** for threads opened in the selected period, ranked by views by default. | Hourly |
 | [Reddit](https://nervoslens.top/?view=feed&source=reddit) | Threads from r/NervosNetwork and across Reddit, ranked by score by default. Dates can be estimates and some engagement counts are unavailable. | 00:00 and 12:00 while free Tavily credits are available |
 | [Telegram](https://nervoslens.top/?view=feed&source=telegram) | Daily summaries with message counts and distinct senders across the groups covered. | Local bot export at 00:00, supplemented by Telegram Desktop exports |
 
 The daily editorial task starts at 00:30 UTC for the previous UTC day. Publication follows source checks, illustration and layout review. The newspaper uses UTC for reporting dates and generation times. The discussion feed shows timestamps in your local time zone. Original posts and forum titles retain their own language.
 
-Only authorized Telegram messages contribute to AI summaries and sentiment analysis. The [local collection workflow](docs/operations.md#telegram) merges overlapping exports and counts each message once. Missing groups reduce coverage. The public site receives summaries and aggregate counts. The operator keeps raw bot exports off GitHub and Vercel.
+### Follow a forum thread
+
+The Nervos Talk card counts each thread once if it opened or received a reply during the window. **Replies** counts every public reply posted in that window. Three replies today on a month-old thread add one active topic and three replies to the 24-hour figures. The metrics beside the thread show lifetime totals. Older threads stay out of **All sources** when only their replies fall inside the window.
+
+The latest reply appears under the topic. Expand earlier replies from the same period, look for **Author reply** to spot a follow-up from the original poster, or use **Read reply** to open the exact post. Each preview is a short passage selected automatically from English text or the forum’s English translation when available. The link remains available if there is no English preview. The [briefing and sentiment analysis](docs/operations.md#nervos-talk) use replies by their own UTC publication dates.
+
+### Telegram coverage
+
+New summaries and sentiment analysis use only authorized messages from [CKB CN](https://t.me/CKBCNCommunity), [Nervos Nation](https://t.me/NervosNation) and [Nervos Network](https://t.me/NervosNetwork). The [local collection workflow](docs/operations.md#telegram) combines bot exports with manual Telegram Desktop supplements and counts each message once. Missing groups reduce coverage. Readers see anonymous summaries and aggregate counts. Earlier editions retain their original coverage.
 
 ## Run locally
 
@@ -50,7 +58,7 @@ Open [localhost:3000](http://localhost:3000) to read the editions included in th
 NERVOS_LENS_LIVE_PREVIEW=1 npm run dev
 ```
 
-This option works on loopback addresses only. It reads public X, Nervos Talk and Reddit data from the live site. It does not run scheduled searches or forward admin credentials.
+This option works on loopback addresses only. It reads public X, Nervos Talk and Reddit feeds from the live site. The local server can also request public activity and reply previews directly from Nervos Talk. It does not run scheduled searches or forward admin credentials.
 
 ## Contribute
 

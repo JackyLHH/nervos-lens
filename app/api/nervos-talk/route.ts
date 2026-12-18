@@ -1,8 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidateTag, unstable_cache } from "next/cache";
+import { after } from "next/server";
 import type { Topic } from "../../../lib/briefing";
 import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "../../../lib/discussion-window";
 import { localPreviewFeed } from "../../../lib/local-preview-feed";
+import { collectTalkActivity, currentTalkActivity } from "../../../lib/talk-activity";
+import { talkReplySummary } from "../../../lib/talk-reply-summary";
+import { readTalkTranslation } from "../../../lib/talk-translation";
+
+export const maxDuration = 60;
 
 const forumOrigin = "https://talk.nervos.org";
 const refreshSeconds = 1800;
@@ -14,6 +20,8 @@ const maximumTopics = 100;
 const maximumCombinedPages = 10;
 const combinedTimeoutMs = 12_000;
 const combinedCacheTag = "nervos-talk-combined-topics";
+const activityCacheTag = "nervos-talk-activity";
+const activityTimeoutMs = 40_000;
 
 type ForumCollection = { lastCollectedAt: string; complete: boolean };
 
@@ -52,15 +60,15 @@ function topicList(payload: unknown) {
   return { entries: listing.topics, more: listing.more_topics_url, usernames };
 }
 
-function originalAuthor(topic: Record<string, unknown>, usernames: ReadonlyMap<number, string>): string | undefined {
+function originalAuthorId(topic: Record<string, unknown>): number | undefined {
   if (!Array.isArray(topic.posters)) return undefined;
   const original = topic.posters.map(asObject).find((poster) =>
     typeof poster?.description === "string" && /^Original Poster(?:,|$)/.test(poster.description),
   );
-  return typeof original?.user_id === "number" ? usernames.get(original.user_id) : undefined;
+  return typeof original?.user_id === "number" ? original.user_id : undefined;
 }
 
-function publicTopics(list: readonly unknown[], usernames: ReadonlyMap<number, string>): Topic[] {
+function publicTopics(list: readonly unknown[], usernames: ReadonlyMap<number, string>, ownerIds?: Map<string, number>): Topic[] {
   const topics = new Map<string, Topic>();
   for (const entry of list) {
     const topic = asObject(entry);
@@ -80,7 +88,9 @@ function publicTopics(list: readonly unknown[], usernames: ReadonlyMap<number, s
     if (previous && previous.updatedAt > updatedAt) continue;
 
     const postsCount = count(topic.posts_count);
-    const author = originalAuthor(topic, usernames);
+    const ownerId = originalAuthorId(topic);
+    if (ownerId !== undefined) ownerIds?.set(id, ownerId);
+    const author = ownerId === undefined ? undefined : usernames.get(ownerId);
     topics.set(id, {
       id,
       source: "nervos-talk",
@@ -110,7 +120,7 @@ function chronologicalEnd(entries: readonly unknown[], previous: number): number
   return oldest;
 }
 
-async function readForumJson(response: Response): Promise<unknown> {
+async function readForumJson(response: Response, limit: number): Promise<unknown> {
   if (!response.body) throw new Error("Missing Nervos Talk response body");
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -121,7 +131,7 @@ async function readForumJson(response: Response): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) return JSON.parse(json + decoder.decode());
       bytes += value.byteLength;
-      if (bytes > maximumResponseBytes) throw new Error("Oversized Nervos Talk response");
+      if (bytes > limit) throw new Error("Oversized Nervos Talk response");
       json += decoder.decode(value, { stream: true });
     }
   } finally {
@@ -151,19 +161,19 @@ function snapshot(
   }, { status: httpStatus, headers: { "Cache-Control": "no-store" } });
 }
 
-async function fetchForumJson(url: string, signal: AbortSignal) {
+async function fetchForumJson(url: string, signal: AbortSignal, limit = maximumResponseBytes) {
   const response = await fetch(url, {
     headers: { Accept: "application/json", "Accept-Language": "en", "User-Agent": "NervosLens/1.0" },
     cache: "no-store",
     redirect: "manual",
     signal,
   });
-  if (!response.ok || Number(response.headers.get("Content-Length")) > maximumResponseBytes) {
+  if (!response.ok || Number(response.headers.get("Content-Length")) > limit) {
     await response.body?.cancel().catch(() => undefined);
     throw new Error("Nervos Talk request unavailable");
   }
 
-  return { response, payload: await readForumJson(response) };
+  return { response, payload: await readForumJson(response, limit) };
 }
 
 async function fetchTopicList(url: string, signal: AbortSignal) {
@@ -224,6 +234,42 @@ const combinedForumSnapshot = unstable_cache(async () => {
   return { items, asOf, collection: { lastCollectedAt: new Date(Date.now()).toISOString(), complete } };
 }, [`${combinedCacheTag}-v2`], { tags: [combinedCacheTag], revalidate: combinedRefreshSeconds });
 
+// Keep this cache independent of the topic-only snapshot used for the daily briefing.
+// Only the bounded public projection is cached, never a Discourse response body.
+const cachedActivity = unstable_cache(async () => {
+  const now = Date.now();
+  const cutoff = now - discussionRetentionDays * discussionDayMs;
+  const signal = AbortSignal.timeout(activityTimeoutMs);
+  let asOf: string | null = null;
+  const { items, complete } = await collectTalkActivity({
+    now, cutoff, summarize: talkReplySummary,
+    async topics(page) {
+      const { entries, more, usernames } = await fetchTopicList(
+        `${forumOrigin}/latest.json?order=activity&page=${page}&no_definitions=true`, signal);
+      if (more != null && typeof more !== "string") throw new Error("Invalid Nervos Talk pagination");
+      const ownerIds = new Map<string, number>();
+      return { topics: publicTopics(entries, usernames, ownerIds), ownerIds, more: Boolean(more) };
+    },
+    async posts(before) {
+      const url = `${forumOrigin}/posts.json` + (before ? "?before=" + before : "");
+      const { response, payload } = await fetchForumJson(url, signal, 4 * maximumResponseBytes);
+      if (!before) asOf = observedAt(response, [], Date.now());
+      return payload;
+    },
+  });
+  if (!complete && !items.length) throw new Error("Nervos Talk activity unavailable");
+  return { items, asOf, collection: { lastCollectedAt: new Date().toISOString(), complete } };
+}, [`${activityCacheTag}-v1`], { tags: [activityCacheTag], revalidate: combinedRefreshSeconds });
+
+// Share one cold fetch across simultaneous visitors on the same instance.
+let pendingActivity: ReturnType<typeof cachedActivity> | undefined;
+async function activitySnapshot() {
+  pendingActivity ??= cachedActivity().finally(() => { pendingActivity = undefined; });
+  const data = await pendingActivity;
+  const now = Date.now();
+  return { ...data, items: currentTalkActivity(data.items, now - discussionRetentionDays * discussionDayMs, now) };
+}
+
 function canRefresh(authorization: string | null): boolean {
   const secret = process.env.CRON_SECRET;
   if (!authorization || !secret) return false;
@@ -236,6 +282,23 @@ function participantResult(participantCount: number | null, status = 200) {
   return Response.json({ participantCount }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+async function translateReply(parameter: string) {
+  const result = (summary: string | null, status = 200) =>
+    Response.json({ summary }, { status, headers: { "Cache-Control": "no-store" } });
+  const id = /^[1-9]\d{0,15}$/.test(parameter) ? count(Number(parameter)) : null;
+  if (!id) return result(null, 400);
+  try {
+    const { items, collection } = await activitySnapshot();
+    for (const topic of items) {
+      const reply = topic.talkReplies?.find(row => row.id === id);
+      if (reply) return result(reply.summary ?? await readTalkTranslation(id, collection.lastCollectedAt));
+    }
+    return result(null, collection.complete ? 404 : 503);
+  } catch {
+    return result(null, 503);
+  }
+}
+
 async function participantsFor(topicParameter: string) {
   const topicId = /^[1-9]\d{0,15}$/.test(topicParameter) ? count(Number(topicParameter)) : null;
   if (topicId === null) return participantResult(null, 400);
@@ -244,10 +307,13 @@ async function participantsFor(topicParameter: string) {
     const id = `nervos-talk:${topicId}`;
     const combined = await combinedForumSnapshot().catch(() => null);
     const combinedTopic = combined?.items.find((item) => item.id === id);
-    const latest = combinedTopic ? null : await publicForumSnapshot().catch(() => null);
-    const topic = combinedTopic ?? latest?.items.find((item) => item.id === id);
+    const recentTopic = combinedTopic && isInDiscussionWindow(combinedTopic.publishedAt, Date.now()) ? combinedTopic : null;
+    const active = recentTopic ? null : await activitySnapshot().catch(() => null);
+    const activeTopic = active?.items.find((item) => item.id === id);
+    const latest = recentTopic || activeTopic ? null : await publicForumSnapshot().catch(() => null);
+    const topic = recentTopic ?? activeTopic ?? latest?.items.find((item) =>
+      item.id === id && isInDiscussionWindow(item.publishedAt, Date.now()));
     if (!topic) return participantResult(null, combined?.collection.complete ? 404 : 503);
-    if (!isInDiscussionWindow(topic.publishedAt, Date.now())) return participantResult(null, 404);
 
     const cachedCount = unstable_cache(async () => {
       // An anonymous JSON read does not request visit tracking. Persist only the numeric aggregate.
@@ -268,19 +334,39 @@ async function participantsFor(topicParameter: string) {
 }
 
 export async function GET(request?: Request) {
-  const preview = localPreviewFeed(request, "nervos-talk");
-  if (preview) return preview;
   const params = request ? new URL(request.url).searchParams : null;
+  const activity = params?.get("scope") === "activity";
+  const participantTopic = params?.get("participantTopic") ?? null;
+  const translationPost = params?.get("translationPost") ?? null;
+  if ((!activity && participantTopic === null && translationPost === null) || params?.get("refresh") === "1") {
+    const preview = localPreviewFeed(request, "nervos-talk");
+    if (preview) return preview;
+  }
   const combined = params?.get("scope") === "combined";
   const refresh = combined && params?.get("refresh") === "1";
   if (refresh && !canRefresh(request?.headers.get("Authorization") ?? null)) {
     return Response.json({ error: "Unauthorized Nervos Talk refresh." }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
-  const participantTopic = params?.get("participantTopic") ?? null;
   if (!combined && participantTopic !== null) return participantsFor(participantTopic);
+  if (!combined && translationPost !== null) return translateReply(translationPost);
 
   try {
-    if (refresh) revalidateTag(combinedCacheTag, { expire: 0 });
+    if (refresh) {
+      revalidateTag(combinedCacheTag, { expire: 0 });
+      revalidateTag(activityCacheTag, { expire: 0 });
+      after(async () => {
+        const activity = await activitySnapshot().catch(() => null);
+        if (!activity?.collection.complete) console.warn("Nervos Talk activity refresh incomplete.");
+      });
+    }
+    if (activity) {
+      const { items, asOf, collection } = await activitySnapshot();
+      const stale = !asOf || Date.now() - Date.parse(asOf) > combinedRefreshSeconds * 1000 + clockToleranceMs;
+      return snapshot(items, asOf, !collection.complete || stale ? "degraded" : "active",
+        !collection.complete ? "Some public topics or replies are missing from the last 30 days."
+          : stale ? "Showing a cached activity snapshot past its update interval."
+            : "Public topics and replies from the last 30 days, including replies to older threads.", { collection });
+    }
     const forum = combined ? await combinedForumSnapshot() : { ...await publicForumSnapshot(), collection: undefined };
     const now = Date.now();
     const { asOf, collection } = forum;

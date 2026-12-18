@@ -9,6 +9,7 @@ import { editionFiles, telegramSummaryTitle } from "../lib/edition";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import { isInDiscussionWindow } from "../lib/discussion-window";
+import { countTalkActivity, selectTalkTopics, type TalkMode } from "../lib/talk-feed";
 import { Methodology } from "./methodology";
 import { DailyDigest } from "./daily-digest";
 import { AudienceTracker } from "./audience-tracker";
@@ -83,13 +84,39 @@ function countSourceTopics(items: readonly Topic[], source: SourceId, now: numbe
   return counts;
 }
 
+function useForumSnapshot(scope: "combined" | "activity", enabled: boolean, visitKey: string) {
+  const [forumResult, setForumResult] = useState<ForumResult | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    async function refresh() {
+      try {
+        const response = await fetch(`/api/nervos-talk?scope=${scope}`, { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("Forum feed unavailable");
+        const data: Snapshot = await response.json();
+        if (!Array.isArray(data.items) || !Array.isArray(data.sources)) throw new Error("Invalid forum feed");
+        if (controller.signal.aborted) return;
+        setForumResult({ snapshot: data, failed: data.sources.some((source) => source.status === "degraded"), visitKey });
+      } catch {
+        if (!controller.signal.aborted) {
+          setForumResult((current) => ({ snapshot: current?.snapshot ?? null, failed: true, visitKey }));
+        }
+      }
+    }
+    void refresh();
+    return () => controller.abort();
+  }, [enabled, scope, visitKey]);
+
+  return forumResult;
+}
+
 export default function Dashboard({ publishedIssues, activity }: {
   publishedIssues: readonly PublishedDiscussionSummary[];
   activity: DeveloperActivitySnapshot | null;
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  const [forumResult, setForumResult] = useState<ForumResult | null>(null);
+  const [talkMode, setTalkMode] = useState<TalkMode>("active");
   const [xSnapshot, setXSnapshot] = useState<XSnapshot | null>(null);
   const [xFailed, setXFailed] = useState(false);
   const [redditResult, setRedditResult] = useState<RedditResult | null>(null);
@@ -113,6 +140,10 @@ export default function Dashboard({ publishedIssues, activity }: {
   const isXView = view === "feed" && sourceId === "x";
   const isRedditView = view === "feed" && sourceId === "reddit";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
+  // Keep All sources independent of the larger reply snapshot.
+  const combined = useForumSnapshot("combined", needsLiveSources && !isTalkFeed, visitKey);
+  const talkActivity = useForumSnapshot("activity", view === "feed", visitKey);
+  const forumResult = isTalkFeed ? talkActivity : combined;
   const snapshot = forumResult?.snapshot ?? null;
   const failed = forumResult?.failed ?? false;
   const loading = forumResult?.visitKey !== visitKey;
@@ -133,29 +164,6 @@ export default function Dashboard({ publishedIssues, activity }: {
     previousVisit.current = visitKey;
     if (view !== "feed") router.refresh();
   }, [router, view, visitKey]);
-
-  useEffect(() => {
-    if (!needsLiveSources) return;
-    const controller = new AbortController();
-    async function refresh() {
-      try {
-        const response = await fetch("/api/nervos-talk?scope=combined", { signal: controller.signal, cache: "no-store" });
-        if (!response.ok) throw new Error("Forum feed unavailable");
-        const data: Snapshot = await response.json();
-        if (!Array.isArray(data.items) || !Array.isArray(data.sources)) throw new Error("Invalid forum feed");
-        if (controller.signal.aborted) return;
-        setForumResult({ snapshot: data, failed: data.sources.some((source) => source.status === "degraded"), visitKey });
-      } catch {
-        if (!controller.signal.aborted) {
-          setForumResult((current) => ({ snapshot: current?.snapshot ?? null, failed: true, visitKey }));
-        }
-      } finally {
-        if (!controller.signal.aborted) setNow(Date.now());
-      }
-    }
-    void refresh();
-    return () => controller.abort();
-  }, [needsLiveSources, visitKey]);
 
   useEffect(() => {
     if (!needsLiveSources) return;
@@ -265,6 +273,8 @@ export default function Dashboard({ publishedIssues, activity }: {
   const feedAgeRange = feedAgeSelection?.source === sourceId ? feedAgeSelection.range : defaultFeedAgeRange;
   const rangeDays = feedAgeRange.days;
   const topics = useMemo(() => {
+    if (isTalkFeed) return now !== null && snapshot
+      ? selectTalkTopics(snapshot.items, now, rangeDays, talkMode, normalizedQuery) : [];
     const matching = [...overviewTopics, ...(redditSnapshot?.items ?? [])].filter((topic) => {
       const matchesSource = isAllFeed ? allFeedSources.has(topic.source) : sourceId === "all" || topic.source === sourceId;
       const attribution = topic.subreddit ? `r/${topic.subreddit}` : topic.author ? `@${topic.author}` : "";
@@ -275,13 +285,13 @@ export default function Dashboard({ publishedIssues, activity }: {
     return isAllFeed || isRedditView
       ? matching.sort((first, second) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt) || first.id.localeCompare(second.id))
       : matching.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
-  }, [overviewTopics, redditSnapshot, isAllFeed, isRedditView, sourceId, normalizedQuery, now, rangeDays]);
+  }, [overviewTopics, redditSnapshot, isAllFeed, isRedditView, sourceId, normalizedQuery, now, rangeDays, isTalkFeed, talkMode, snapshot]);
   const showsTopicCount = isForumView && (snapshot !== null || (isAllFeed && (xSnapshot !== null || redditAvailable)));
   const feedLoading = (isForumView && loading) || ((isAllFeed || isXView) && xLoading)
     || ((isAllFeed || isRedditView) && redditLoading);
   const talkCounts = useMemo(() =>
-    snapshot && now !== null ? countSourceTopics(snapshot.items, "nervos-talk", now) : null,
-  [snapshot, now]);
+    talkActivity?.snapshot && now !== null ? countTalkActivity(talkActivity.snapshot.items, now) : null,
+  [talkActivity, now]);
   const redditCounts = useMemo(() =>
     redditSnapshot && redditAvailable && now !== null ? countSourceTopics(redditSnapshot.items, "reddit", now) : null,
   [redditSnapshot, redditAvailable, now]);
@@ -306,7 +316,10 @@ export default function Dashboard({ publishedIssues, activity }: {
 
   function openFeed(source: FeedSource = "all") {
     setQuery("");
-    if (view !== "feed" || source !== sourceId) setFeedAgeSelection(null);
+    if (view !== "feed" || source !== sourceId) {
+      setFeedAgeSelection(null);
+      setTalkMode("active");
+    }
     go("feed", { source });
   }
 
@@ -326,7 +339,13 @@ export default function Dashboard({ publishedIssues, activity }: {
             {isAllFeed && topics.length > 0 && <span className="discussion-sort-order">Newest first</span>}
           </div>
           <div className="feed-controls">
-            <FeedAgeFilter label="Filter by post age" range={feedAgeRange}
+            {isTalkFeed && (
+              <div className="talk-modes" role="group" aria-label="Nervos Talk topics">
+                <button type="button" aria-pressed={talkMode === "active"} onClick={() => setTalkMode("active")}>Active Topics</button>
+                <button type="button" aria-pressed={talkMode === "new"} onClick={() => setTalkMode("new")}>New Topics</button>
+              </div>
+            )}
+            <FeedAgeFilter label={isTalkFeed && talkMode === "active" ? "Filter by activity" : "Filter by post age"} range={feedAgeRange}
               onChange={(range) => setFeedAgeSelection({ source: sourceId, range })} />
             {displayOptions}
             {(isForumView || isXView || isRedditView) && (
@@ -355,11 +374,12 @@ export default function Dashboard({ publishedIssues, activity }: {
     const emptyMessage = isXView
       ? xLoading ? "Loading X posts." : xFailed ? "Please try again later." : "The X source is pending setup."
       : isRedditView ? emptyRedditMessage : !isForumView ? "This source is pending setup."
-        : feedLoading ? "Loading discussions."
+        : feedLoading ? isTalkFeed ? "Loading topics and replies…" : "Loading discussions."
+          : isTalkFeed && failed && !snapshot ? "Please try again later."
           : normalizedQuery ? "No topics match your search in the selected time range."
             : "No discussions in the selected time range.";
     const fallback = (
-      <TopicList key={sourceId} topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : isRedditView ? "reddit" : "other"}
+      <TopicList key={isTalkFeed ? sourceId + talkMode : sourceId} talkMode={talkMode} topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : isRedditView ? "reddit" : "other"}
         refresh={repeatVisit} emptyMessage={emptyMessage} />
     );
     if (isXView) {
@@ -379,14 +399,14 @@ export default function Dashboard({ publishedIssues, activity }: {
           const isX = source === "x";
           const isTelegram = source === "telegram";
           const isReddit = source === "reddit";
-          const state = isReddit ? redditState : (isTalk && failed) || (isX && xFailed) ? "degraded" :
-            isTelegram || (isTalk && snapshot !== null) || (isX && xConnected) ? "active" : "pending";
+          const state = isReddit ? redditState : (isTalk && talkActivity?.failed) || (isX && xFailed) ? "degraded" :
+            isTelegram || (isTalk && talkActivity?.snapshot) || (isX && xConnected) ? "active" : "pending";
           const redditLabel = redditSnapshot?.preview ? "Preview" : redditCollectionStarted ? null : "Snapshot";
           const status = {
-            degraded: "Unavailable",
+            degraded: isTalk && talkActivity?.snapshot ? talkActivity.snapshot.collection?.complete === false ? "Partial" : "Delayed" : "Unavailable",
             paused: "Quota paused",
             active: isReddit ? redditLabel : null,
-            pending: (isTalk && loading) || (isX && xLoading) || (isReddit && redditLoading) ? "Loading" : "Pending",
+            pending: (isTalk && talkActivity?.visitKey !== visitKey) || (isX && xLoading) || (isReddit && redditLoading) ? "Loading" : "Pending",
           }[state];
           return (
             <button key={source} type="button" className="source-card"
@@ -405,9 +425,9 @@ export default function Dashboard({ publishedIssues, activity }: {
               )}
               {isTelegram && <TelegramSourceStats now={now} />}
               {isTalk && (
-                <SourceStats counts={talkCounts}
-                  countsArePartial={snapshot?.collection?.complete === false}
-                  lastCollectedAt={snapshot?.collection?.lastCollectedAt ?? null}
+                <SourceStats counts={talkCounts?.topics ?? null} talkReplies={talkCounts?.replies ?? null}
+                  countsArePartial={talkActivity?.snapshot?.collection?.complete === false}
+                  lastCollectedAt={talkActivity?.snapshot?.collection?.lastCollectedAt ?? null}
                   nextCollectedAt={nextTalkCollectionAt} />
               )}
               {isX && (
@@ -479,8 +499,9 @@ export default function Dashboard({ publishedIssues, activity }: {
               </header>
               {renderPlatforms()}
               {failed && isForumView && (
-                <p className="notice" role="status">{snapshot?.items.length
-                  ? "The forum feed is temporarily unavailable. Showing the latest available data."
+                <p className="notice" role="status">{isTalkFeed && snapshot?.collection?.complete === false
+                  ? "Some topics or replies are missing. Counts marked + are minimums."
+                  : snapshot?.items.length ? "The forum feed is delayed. Showing the latest available data."
                   : "Forum data is temporarily unavailable."}</p>
               )}
               {xFailed && (isXView || sourceId === "all") && (

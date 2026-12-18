@@ -2,6 +2,16 @@ import { discussionDayMs, isInDiscussionWindow } from "./discussion-window";
 
 export type SourceId = "x" | "reddit" | "nervos-talk" | "telegram";
 
+export type TalkReply = {
+  id: number;
+  postNumber: number;
+  author: string;
+  isTopicAuthor: boolean;
+  publishedAt: string;
+  url: string;
+  summary: string | null;
+};
+
 export type Topic = {
   id: string;
   source: SourceId;
@@ -14,6 +24,7 @@ export type Topic = {
   publishedAtEstimated?: boolean;
   updatedAt: string;
   replyCount: number | null;
+  talkReplies?: TalkReply[];
   viewCount?: number | null;
   likeCount?: number | null;
   repostCount?: number | null;

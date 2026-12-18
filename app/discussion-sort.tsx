@@ -1,15 +1,16 @@
 import type { TopicMetric } from "../lib/briefing";
 
-export type MetricColumn = { key: TopicMetric; label: string; title?: string };
+type SortOption<Key extends string> = { key: Key; label: string; title?: string };
+export type MetricColumn = SortOption<TopicMetric>;
 export type DiscussionSortKey = TopicMetric | "publishedAt";
 
 const dateOption = { key: "publishedAt", label: "Date", title: "Sort by date posted, newest first" } as const;
 
-export function DiscussionSort({ label, metrics, value, onChange }: {
+export function DiscussionSort<Key extends string>({ label, metrics, value, onChange }: {
   label: string;
-  metrics: readonly MetricColumn[];
-  value: DiscussionSortKey;
-  onChange: (key: DiscussionSortKey) => void;
+  metrics: readonly SortOption<Key>[];
+  value: Key | "publishedAt";
+  onChange: (key: Key | "publishedAt") => void;
 }) {
   return (
     <div className="discussion-results-sort">
