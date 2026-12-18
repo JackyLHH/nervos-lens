@@ -147,7 +147,7 @@ h1, h2, p { margin: 0; }
   min-width: 0;
   padding: clamp(1.35rem, 2.6vw, 2.75rem) var(--sheet-padding) var(--sheet-padding);
   background: var(--grain),
-    linear-gradient(90deg, #a4886121, transparent 1.3%, transparent 46%, #87664009 49.8%, #75593012 50%, #ffffff33 50.3%, transparent 53%, transparent 98.6%, #825c3520),
+    linear-gradient(90deg, #a4886121, transparent 1.3%, transparent 98.6%, #825c3520),
     var(--surface);
   border: 1px solid #c9c2b2;
   box-shadow: 0 1px 4px #3c311f29, 0 13px 32px -8px #42342233;

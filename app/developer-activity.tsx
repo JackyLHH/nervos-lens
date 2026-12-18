@@ -54,12 +54,7 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
           </section>
         </div>
         {snapshot.news.length > 0 && <section className="nl-new">
-          <h3>
-            New projects
-            <a href={digest + "#:~:text=New%20CKB%20projects"} target="_blank" rel="noopener noreferrer">
-              More New Projects <span className="source-arrow" aria-hidden="true" />
-            </a>
-          </h3>
+          <h3>New projects</h3>
           <ul>
             {snapshot.news.map(project => (
               <li key={project.repo}>
@@ -71,9 +66,16 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
         </section>}
       </div> : <p className="nl-empty">Rankings are temporarily unavailable. Visit CKB Pulse for the latest activity.</p>}
       <footer>
-        Source <a href={digest} target="_blank" rel="noopener noreferrer">
-          CKB Pulse <span className="source-arrow" aria-hidden="true" />
-        </a>
+        {snapshot && snapshot.news.length > 0 && (
+          <a href={digest + "#:~:text=New%20CKB%20projects"} target="_blank" rel="noopener noreferrer">
+            More New Projects <span className="source-arrow" aria-hidden="true" />
+          </a>
+        )}
+        <span>
+          Source <a href={digest} target="_blank" rel="noopener noreferrer">
+            CKB Pulse <span className="source-arrow" aria-hidden="true" />
+          </a>
+        </span>
       </footer>
     </section>
   );
