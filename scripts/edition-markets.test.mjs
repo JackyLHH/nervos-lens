@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchFigures } from "./edition-markets.mjs";
+import { marketDays, matchFigures } from "./edition-markets.mjs";
+import { dailyChange } from "../lib/market-change.ts";
 
 const day = "2026-12-31";
 const start = Date.parse("2026-12-31T00:00:00Z");
@@ -8,6 +9,37 @@ const end = Date.parse("2027-01-01T00:00:00Z");
 const explorerStart = Date.parse("2026-12-30T16:00:00Z") / 1000;
 const hashRow = (time, rate) => ({
   attributes: { created_at_unixtimestamp: String(time), avg_hash_rate: String(rate) },
+});
+
+const issue = day => ({ windowStart: day + "T00:00:00.000Z" });
+
+test("compare raw figures before rounding the displayed values", () => {
+  assert.deepEqual(dailyChange(0.001359937082703625, 0.0013222586052555202), { direction: "up", amount: "2.85%" });
+  assert.deepEqual(dailyChange(66243093.85898999, 64637096.24803965), { direction: "up", amount: "2.48%" });
+  assert.deepEqual(dailyChange(94.30917537928278, 96.19862935104194), { direction: "down", amount: "1.96%" });
+  assert.deepEqual(dailyChange(99, 99), { direction: "flat", amount: "0.00%" });
+  assert.deepEqual(dailyChange(99.999, 100), { direction: "down", amount: "<0.01%" });
+  assert.deepEqual(dailyChange(100.001, 100), { direction: "up", amount: "<0.01%" });
+});
+
+test("never infer a change from a missing or invalid figure", () => {
+  for (const value of [null, undefined, NaN, 0, -1, Infinity]) {
+    assert.equal(dailyChange(12, value), null);
+    assert.equal(dailyChange(value, 12), null);
+  }
+});
+
+test("include the oldest issue's comparison day across calendar boundaries", () => {
+  assert.deepEqual(marketDays(issue("2027-01-01")), ["2026-12-31", "2027-01-01"]);
+  assert.deepEqual(marketDays({ issues: [issue("2028-03-01")] }), ["2028-02-29", "2028-03-01"]);
+  assert.deepEqual(marketDays({ issues: [] }), []);
+});
+
+test("use the preceding calendar day after gaps and deduplicate shared dates", () => {
+  const issues = ["2026-12-17", "2026-12-16", "2026-12-12"].map(issue);
+  assert.deepEqual(marketDays({ issues }), [
+    "2026-12-11", "2026-12-12", "2026-12-15", "2026-12-16", "2026-12-17",
+  ]);
 });
 
 test("match the closing price, opening cap and Explorer's local calendar date across years", () => {

@@ -1,5 +1,6 @@
 import marketData from "../data/edition-markets.json";
 import { briefingReportingDay } from "./daily-briefing-date";
+import { dailyChange, previousMarketDay } from "./market-change";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
 import { telegramSummaries } from "./today-content";
 
@@ -12,12 +13,16 @@ export const telegramSummaryTitle = "Telegram Summary";
 
 export function editionFigures(day: string) {
   const row = markets[day];
+  const previous = markets[previousMarketDay(day)];
   return [
     { label: "PRICE", value: row?.closeUsd ? "$" + row.closeUsd.toFixed(5) : "—",
+      change: dailyChange(row?.closeUsd, previous?.closeUsd),
       source: history, description: "CKB closing price in USD · CoinGecko (UTC)" },
     { label: "MARKET CAP", value: row?.marketCapUsd ? "$" + (row.marketCapUsd / 1_000_000).toFixed(1) + "M" : "—",
+      change: dailyChange(row?.marketCapUsd, previous?.marketCapUsd),
       source: history, description: "CKB market cap in USD · CoinGecko (UTC)" },
     { label: "HASH RATE", value: row?.hashRatePhs ? row.hashRatePhs.toFixed(2) + " PH/S" : "—",
+      change: dailyChange(row?.hashRatePhs, previous?.hashRatePhs),
       source: hashRate, description: "Average mining hash rate · CKB Explorer (UTC+8)" },
   ];
 }

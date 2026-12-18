@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { MarketFigure } from "./market-figure";
 import { SentimentColumn } from "./sentiment-column";
 import { Fragment, useLayoutEffect, useRef } from "react";
 import { balanceDigest } from "../lib/digest-layout";
@@ -113,13 +114,10 @@ function Dateline({ summary }: { summary: PublishedDiscussionSummary }) {
         <time dateTime={reportingDay}>{formatBriefingDate(reportingDay)}</time>
       </div>
       <div className="edition-markets" role="group" aria-label="CKB market and network">
-        {editionFigures(reportingDay).map(({ label, value, source, description }, index) => (
-          <Fragment key={label}>
+        {editionFigures(reportingDay).map((figure, index) => (
+          <Fragment key={figure.label}>
             {index > 0 && <b aria-hidden="true">✦</b>}
-            <a href={source} target="_blank" rel="noopener noreferrer" title={`${description} · ${reportingDay}`}
-              aria-label={`${description}, ${reportingDay}, ${value === "—" ? "unavailable" : value}`}>
-              <span>{label}</span>{" "}<strong>{value}</strong>
-            </a>
+            <MarketFigure day={reportingDay} figure={figure} newTab />
           </Fragment>
         ))}
       </div>

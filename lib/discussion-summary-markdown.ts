@@ -43,7 +43,11 @@ export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary): string
     `# ${date} Daily Briefing`, "",
     `Reporting window (UTC): ${date}`, "",
     `Generated (UTC): ${formatSummaryGeneratedTime(issue.generatedAt)}`, "",
-    editionFigures(reportingDay).map(({ label, value, source }) => `[${label} ${value}](${source})`).join(" ✦ "),
+    editionFigures(reportingDay).map(({ label, value, source, change }) => {
+      const marker = change?.direction === "up" ? "▲ " : change?.direction === "down" ? "▼ " : "";
+      const comparison = value === "—" ? "" : ` ${marker}${change?.amount ?? "—"}`;
+      return `[${label} ${value}${comparison}](${source})`;
+    }).join(" ✦ "),
     ...(issue.cover ? ["", `![${text(issue.cover.alt)}](${siteOrigin}${editionArtworkPath(issue.windowStart)})`] : []),
   ];
   if (issue.sentiment) {
