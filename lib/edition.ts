@@ -2,7 +2,6 @@ import marketData from "../data/edition-markets.json";
 import { briefingReportingDay } from "./daily-briefing-date";
 import { dailyChange, previousMarketDay } from "./market-change";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
-import { telegramSummaries } from "./today-content";
 
 const history = "https://www.coingecko.com/en/coins/nervos-network/historical_data";
 const hashRate = "https://explorer.nervos.org/charts/hash-rate";
@@ -32,12 +31,11 @@ export function editionFigures(day: string) {
 }
 
 // An archive URL uses the end of the window. The asset and displayed date
-// use the beginning. The home Telegram section can be newer or older.
+// use the beginning. The home edition has its own Telegram and Pulse snapshots.
 export function editionFiles(issue: PublishedDiscussionSummary, home: boolean) {
   const day = briefingReportingDay(issue);
-  const differentTelegram = home && telegramSummaries.length > 0 && telegramSummaries[0].date !== day;
   const name = "Nervos-Today-" + day;
-  const base = "/editions/" + name + (differentTelegram ? "-home" : "");
+  const base = "/editions/" + name + (home ? "-home" : "");
   const routeDay = issue.windowEnd.slice(0, 10);
   return {
     day, name, home, pdf: base + ".pdf", jpg: base + ".jpg",

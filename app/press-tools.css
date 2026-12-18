@@ -86,14 +86,14 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
 .reading-tools button[aria-busy="true"] { cursor: progress; opacity: .5; }
 .edition-print { display: none; }
 @media print {
-  @page newspaper { size: A4 portrait; margin: 12mm; }
+  @page newspaper { size: A4 portrait; margin: 9mm; }
   /* Keep the complete newspaper on one sheet regardless of screen size or text zoom. */
-  body:has(> .edition-print) { min-height: 0; page: newspaper; }
+  body:has(> .edition-print, .edition-pair) { min-height: 0; page: newspaper; }
   body:has(> .edition-print) > :not(.edition-print) { display: none !important; }
   .edition-print {
     display: block;
     width: 100%;
-    height: min(271mm, 99vh);
+    height: min(277mm, 99vh);
     object-fit: contain;
     object-position: top center;
   }

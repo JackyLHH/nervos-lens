@@ -8,6 +8,7 @@ import { build } from "esbuild";
 import { PDFDocument } from "pdf-lib";
 import { chromium } from "playwright-core";
 import { balanceDigest } from "../lib/digest-layout.ts";
+import { fetchDeveloperActivity } from "../lib/developer-activity.ts";
 import { collectMarkets } from "./edition-markets.mjs";
 import { illustrationPrompt } from "./edition-artwork.mjs";
 
@@ -24,14 +25,18 @@ async function loadEditions() {
     entryPoints: ["scripts/edition-markup.tsx"], outfile, bundle: true, packages: "external",
     platform: "node", format: "cjs", jsx: "automatic", loader: { ".css": "empty" },
   });
-  return createRequire(import.meta.url)(outfile).editions(Date.now());
+  // Pulse is a rolling snapshot. Never pass today's rankings off as history.
+  const activity = await fetchDeveloperActivity().catch(() => {
+    console.warn("CKB Pulse unavailable. Rendering the home edition without rankings.");
+  });
+  return createRequire(import.meta.url)(outfile).editions(Date.now(), activity);
 }
 
-async function singlePage(page) {
+async function singlePage(page, maxHeight) {
   // Reflow at the same print width, reducing scale only if the complete
   // content really spans more than one page. Never truncate a longer issue.
   const height = await page.locator(".today-content").evaluate(node => node.getBoundingClientRect().height);
-  let scale = Math.min(1, 1027 / height);
+  let scale = Math.min(1, maxHeight / height);
   while (scale >= 0.1) {
     const pdf = await page.pdf({ format: "A4", printBackground: true, scale });
     if ((await PDFDocument.load(pdf)).getPageCount() === 1) return pdf;
@@ -41,10 +46,15 @@ async function singlePage(page) {
 }
 
 async function render(page, css, { files, markup, print }) {
+  // Match the 9mm printable margins of the wider two-section front page.
+  const width = files.home ? 725 : 702;
+  const maxHeight = files.home ? 1050 : 1027;
+  await page.setViewportSize({ width: width + 60, height: 300 });
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <base href="https://press.invalid/"><title>Nervos Today · ${files.day}</title>
     <style>${css}
-      body { min-height: 0; margin: 0 auto; width: 702px; }
+      ${files.home ? "@page { margin: 9mm; }" : ""}
+      body { min-height: 0; margin: 0 auto; width: ${width}px; }
       html.jpg { background: var(--grain), var(--surface); padding: 30px; }
       html.jpg body { background: transparent; }
     </style></head><body>${markup}</body></html>`;
@@ -58,7 +68,7 @@ async function render(page, css, { files, markup, print }) {
     if (document.body.scrollWidth > document.body.clientWidth + 1) throw new Error("Newspaper overflows");
   });
   await page.locator(".today-summary-group").evaluateAll(balanceDigest);
-  const pdf = await singlePage(page);
+  const pdf = await singlePage(page, maxHeight);
   // The print button uses just the current front page, on white paper.
   // Capture it before adding the paper texture and margins for sharing.
   if (print) {
@@ -67,7 +77,7 @@ async function render(page, css, { files, markup, print }) {
   await page.evaluate(() => document.documentElement.classList.add("jpg"));
   const jpg = await page.screenshot({ type: "jpeg", quality: 92, fullPage: true, animations: "disabled" });
   await Promise.all([writeFile("public" + files.pdf, pdf), writeFile("public" + files.jpg, jpg)]);
-  console.log(files.name, "· 1 A4 page ·", Math.round(jpg.byteLength / 1024), "KB JPG");
+  console.log(path.basename(files.pdf), "· 1 A4 page ·", Math.round(jpg.byteLength / 1024), "KB JPG");
   return createHash("sha256").update(jpg).digest("hex").slice(0, 12);
 }
 
@@ -84,7 +94,7 @@ if (!process.env.VERCEL) {
 }
 const directory = "public/editions";
 await mkdir(directory, { recursive: true });
-const css = (await Promise.all(["globals", "telegram-summary", "today"].map(
+const css = (await Promise.all(["globals", "telegram-summary", "today", "developer-activity"].map(
   name => readFile("app/" + name + ".css", "utf8"),
 ))).join("\n");
 

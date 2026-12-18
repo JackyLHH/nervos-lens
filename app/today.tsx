@@ -17,7 +17,6 @@ import "./today.css";
 type Highlight = PublishedDiscussionSummary["highlights"][number];
 type TodayOverviewProps = {
   publishedSummary?: PublishedDiscussionSummary | null;
-  onOpenFeed: () => void;
   activity: DeveloperActivitySnapshot | null;
 };
 
@@ -134,9 +133,9 @@ function Dateline({ summary }: { summary: PublishedDiscussionSummary }) {
 
 const sectionNumber = (index: number) => String(index + 1).padStart(2, "0");
 
-function PublishedSummary({ summary, onOpenFeed }: {
+function PublishedSummary({ summary, showHelp }: {
   summary: PublishedDiscussionSummary;
-  onOpenFeed?: () => void;
+  showHelp: boolean;
 }) {
   const lead = editionLead(summary);
   const groups = briefingHighlightGroups(summary).map(({ category, highlights }) => ({
@@ -170,11 +169,8 @@ function PublishedSummary({ summary, onOpenFeed }: {
                 width={1536} height={1024} sizes="(max-width: 44rem) min(80vw, 21rem), min(29vw, 31rem)" preload />
             </div>
             <Story item={lead.item} />
-            {onOpenFeed && <button type="button" className="today-feed-button" onClick={onOpenFeed}>
-              Browse discussions <span aria-hidden="true">→</span>
-            </button>}
           </article>}
-          {summary.sentiment && <SentimentColumn key={summary.sentiment.end} data={summary.sentiment} showHelp={Boolean(onOpenFeed)} />}
+          {summary.sentiment && <SentimentColumn key={summary.sentiment.end} data={summary.sentiment} showHelp={showHelp} />}
         </div>
       )}
       {(remaining.length > 0 || !lead) && (
@@ -198,30 +194,42 @@ function PublishedSummary({ summary, onOpenFeed }: {
   );
 }
 
-export function TodayContent({ publishedSummary, reportingDay, onOpenFeed, activity }: {
+export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity }: {
   publishedSummary: PublishedDiscussionSummary | null;
   reportingDay?: string;
-  onOpenFeed?: () => void;
+  showHelp?: boolean;
   activity?: DeveloperActivitySnapshot | null;
 }) {
   const { summary, telegram } = getTodayContent(publishedSummary, reportingDay);
   return (
     <div className="today-content">
       <Nameplate archived={reportingDay !== undefined} />
-      {summary ? <PublishedSummary summary={summary} onOpenFeed={onOpenFeed} />
+      {summary ? <PublishedSummary summary={summary} showHelp={showHelp} />
         : <p className="no-edition">No briefing is available yet.</p>}
-      {activity !== undefined && <DeveloperActivity snapshot={activity} />}
-      {telegram && <TelegramSummarySection summary={telegram} />}
-      <div className="paper-end" aria-hidden="true">✦ ✦ ✦</div>
-      <footer className="paper-domain">{new URL(siteOrigin).hostname}</footer>
+      {(activity !== undefined || telegram) && (
+        <div className={activity && telegram ? "edition-pair" : undefined}>
+          {activity !== undefined && <DeveloperActivity snapshot={activity} />}
+          {telegram && <TelegramSummarySection summary={telegram} />}
+        </div>
+      )}
+      <footer className="paper-domain">
+        <a href={siteOrigin}>
+          <svg aria-hidden="true" width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <circle cx="12" cy="12" r="10" />
+            <ellipse cx="12" cy="12" rx="4.5" ry="10" />
+            <path d="M2 12h20" />
+          </svg>
+          {new URL(siteOrigin).hostname}
+        </a>
+      </footer>
     </div>
   );
 }
 
-export function TodayOverview({ publishedSummary = null, onOpenFeed, activity }: TodayOverviewProps) {
+export function TodayOverview({ publishedSummary = null, activity }: TodayOverviewProps) {
   return (
     <div className="today-overview">
-      <TodayContent publishedSummary={publishedSummary} onOpenFeed={onOpenFeed} activity={activity} />
+      <TodayContent publishedSummary={publishedSummary} showHelp activity={activity} />
     </div>
   );
 }

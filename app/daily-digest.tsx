@@ -66,7 +66,7 @@ export function DailyDigest({ issues, day }: DailyDigestProps) {
         <a className="digest-back" href={archiveHref}><span aria-hidden="true">←</span> Back to archive</a>
         <h1>{files ? <><time dateTime={files.day}>{formatBriefingDate(files.day)}</time> Daily Briefing</> : "Daily Briefing"}</h1>
         {files && (
-          <a className="digest-download today-feed-button" href={files.markdown} download={`daily-briefing-${files.day}.md`}>
+          <a className="digest-download" href={files.markdown} download={`daily-briefing-${files.day}.md`}>
             Download Markdown <span aria-hidden="true">↓</span>
           </a>
         )}

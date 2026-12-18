@@ -45,6 +45,14 @@ function description(repo: string, value: unknown) {
   return text.slice(0, 139).replace(/\s+\S*$/, "") + "…";
 }
 
+export async function fetchDeveloperActivity() {
+  const response = await fetch("https://pulse.lusocryptolabs.com/api/state", {
+    cache: "no-store", signal: AbortSignal.timeout(6000), redirect: "error",
+  });
+  if (!response.ok) throw new Error(`CKB Pulse returned ${response.status}`);
+  return parseDeveloperActivity(await response.json());
+}
+
 export function parseDeveloperActivity(data: unknown): DeveloperActivitySnapshot {
   if (!record(data) || !record(data.leaders) || !Array.isArray(data.repos) || !Array.isArray(data.news)
     || typeof data.now !== "string" || !Number.isFinite(Date.parse(data.now))) {

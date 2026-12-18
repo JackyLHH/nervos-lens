@@ -1,5 +1,4 @@
 import type { DeveloperActivitySnapshot, PulseProject } from "../lib/developer-activity";
-import { formatBriefingDate } from "../lib/daily-briefing-date";
 import "./developer-activity.css";
 
 const pulse = "https://pulse.lusocryptolabs.com/";
@@ -72,12 +71,9 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
         </section>}
       </div> : <p className="nl-empty">Rankings are temporarily unavailable. Visit CKB Pulse for the latest activity.</p>}
       <footer>
-        <span>Source <a href={digest} target="_blank" rel="noopener noreferrer">
+        Source <a href={digest} target="_blank" rel="noopener noreferrer">
           CKB Pulse <span aria-hidden="true">↗</span>
-        </a></span>
-        {snapshot && <time dateTime={snapshot.asOf}>
-          {formatBriefingDate(snapshot.asOf.slice(0, 10))} · {snapshot.asOf.slice(11, 16)} UTC
-        </time>}
+        </a>
       </footer>
     </section>
   );

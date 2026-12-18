@@ -4,7 +4,6 @@
   --activity-gap: clamp(.85rem, 1.6cqi, 1.4rem);
   --activity-gutter: clamp(.65rem, 1.22cqi, 1.25rem);
 }
-.developer-activity:not(:has(+ .today-telegram)) { border-bottom: 5px double var(--ink); }
 .developer-activity .nl-layout {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -114,11 +113,7 @@
 }
 .developer-activity .nl-empty { color: var(--subtle); font: italic 450 1rem/1.4 var(--serif); padding-block: .75rem; }
 .developer-activity footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: .45rem 1rem;
+  text-align: right;
   padding-block: .72rem;
   border-top: 1px solid var(--border);
   font: 500 .81rem/1.4 var(--font);
@@ -152,8 +147,154 @@
   .developer-activity li a { display: inline-block; min-height: 2rem; align-content: center; max-width: 100%; }
   .developer-activity .nl-new li p { margin-top: .1rem; }
   .developer-activity footer a { display: inline-flex; min-height: 2.75rem; align-items: center; }
-  .developer-activity footer { padding-block: .5rem; align-items: center; }
+  .developer-activity footer { padding-block: .5rem; }
+}
+
+/* Keep the two headings on a shared rule. A single available section keeps
+   its full-width layout, as do the dated editions without live rankings. */
+.edition-pair {
+  --pair-gutter: clamp(1rem, 1.8cqi, 2rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1.43fr) minmax(0, 1fr);
+  column-gap: calc(2 * var(--pair-gutter));
+  border-top: 5px double var(--ink);
+}
+.edition-pair .today-telegram { position: relative; }
+.edition-pair .today-telegram::before {
+  content: "";
+  position: absolute;
+  inset: var(--pair-gutter) auto 0 calc(-1 * var(--pair-gutter));
+  border-left: 1px solid var(--border);
+}
+.edition-pair > section {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  min-width: 0;
+  border-top: 0;
+}
+.edition-pair .developer-activity {
+  --activity-gap: .8rem;
+}
+.edition-pair :is(.press-heading, .today-events-heading h2) {
+  font-size: clamp(1.7rem, 2.8cqi, 2.75rem);
+  padding-block: .52em .4em;
+}
+.edition-pair .nl-layout {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  margin-bottom: .45rem;
+}
+.edition-pair .nl-rankings { padding-right: 0; }
+.edition-pair .nl-rankings li { padding-block: .3rem; }
+.edition-pair .nl-new { padding: 0; border: 0; }
+.edition-pair .nl-new li { padding-block: .36rem; }
+.edition-pair .nl-new li:nth-child(n+3) { padding-top: .62rem; }
+.edition-pair .developer-activity footer { padding-block: .62rem 0; }
+.edition-pair .today-telegram .telegram-summary-day {
+  container: telegram-day / inline-size;
+  grid-row: span 2;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding-top: .85rem;
+  gap: 1rem;
+}
+/* Match the adjacent ranking captions, including their print scale. */
+.developer-activity + .today-telegram .telegram-summary-meta {
+  font: var(--ranking-heading);
+  letter-spacing: .085em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.developer-activity + .today-telegram .telegram-summary-meta :is(h3, dt, dd) {
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+}
+.edition-pair .today-telegram .telegram-summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .4em .85em;
+  border: 0;
+  padding: 0 0 .38rem;
+  border-bottom: 1px solid var(--ink);
+}
+.edition-pair .today-telegram .telegram-summary-stats {
+  display: flex;
+  width: auto;
+  flex-wrap: wrap;
+  gap: .3em 1.15em;
+}
+.edition-pair .telegram-summary-stats > div { gap: .45em; }
+.edition-pair .telegram-summary-text { gap: .9em; }
+
+@media screen {
+  @container edition (width > 50rem) {
+    .edition-pair .nl-rankings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .edition-pair .telegram-summary-text {
+      font-size: calc(var(--article-size) * 1.08);
+      line-height: 1.52;
+    }
+    .edition-pair .telegram-summary-text p:first-child::first-letter {
+      float: left;
+      margin: .05em .08em 0 0;
+      font: 670 3.5em/.9 var(--serif);
+      color: var(--accent-dark);
+    }
+  }
+  @container telegram-day (width < 26rem) {
+    .edition-pair .today-telegram .telegram-summary-meta { letter-spacing: .04em; }
+    .edition-pair .today-telegram .telegram-summary-stats { column-gap: .85em; }
+  }
+  @container telegram-day (width >= 26rem) {
+    .edition-pair .telegram-summary-stats > div {
+      border-left: 1px solid var(--border);
+      padding-left: 1.15em;
+    }
+  }
+  @container edition (max-width: 50rem) {
+    .edition-pair { display: block; }
+    .edition-pair .today-telegram::before { display: none; }
+    .edition-pair > section { display: block; }
+    .edition-pair .today-telegram { margin-top: 1rem; border-top: 5px double var(--ink); }
+    .edition-pair :is(.press-heading, .today-events-heading h2) { font-size: clamp(1.38rem, 7.5cqi, 1.95rem); }
+  }
 }
 @media print {
-  .developer-activity { display: none; }
+  .edition-pair {
+    --pair-gutter: 3mm;
+    --ranking-heading: 720 6.6pt/1.15 var(--font);
+    grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+    break-inside: avoid;
+  }
+  .edition-pair .developer-activity {
+    --activity-gap: 1.6mm;
+    --activity-gutter: 1.7mm;
+    --ranking-entry: 625 8.1pt/1.12 var(--serif);
+  }
+  .edition-pair :is(.press-heading, .today-events-heading h2) {
+    font-size: 14pt;
+    padding-block: 1.8mm 1.35mm;
+  }
+  .edition-pair .developer-activity h3 {
+    letter-spacing: .015em;
+    margin-bottom: .4mm;
+    padding-bottom: .7mm;
+  }
+  .edition-pair .developer-activity h3 > :is(span,a),
+  .edition-pair .developer-activity :is(small, li .nl-owner, footer) { font-size: 6.6pt; }
+  .edition-pair .nl-layout { margin-bottom: .7mm; padding-top: 1.8mm; }
+  .edition-pair .nl-rankings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .edition-pair .nl-rankings li { padding-block: .55mm; gap: .36em; }
+  .edition-pair .nl-rankings li > span { gap: .2mm .85mm; }
+  .edition-pair .nl-new li { gap: .15mm 1mm; padding-block: .75mm; }
+  .edition-pair .nl-new li:nth-child(n+3) { padding-top: 1mm; }
+  .edition-pair .nl-new li p { margin-top: .35mm; font-size: 7.55pt; line-height: 1.14; }
+  .edition-pair .developer-activity footer { padding-top: .8mm; }
+  .edition-pair .today-telegram .telegram-summary-day { padding-top: 1.8mm; gap: 2mm; }
+  .edition-pair .today-telegram .telegram-summary-meta { padding-bottom: .7mm; letter-spacing: .015em; }
+  .edition-pair .today-telegram .telegram-summary-stats { gap: 2.5mm; }
+  .edition-pair .today-telegram .telegram-summary-text { font-size: 9.65pt; line-height: 1.3; }
 }
