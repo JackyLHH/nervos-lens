@@ -43,7 +43,7 @@
   gap: 0.65rem;
 }
 
-.telegram-summary-stats dt { color: var(--subtle); font-size: 0.85rem; }
+.telegram-summary-stats dt, .telegram-latest { color: var(--subtle); font-size: 0.85rem; }
 .telegram-summary-stats dd {
   margin: 0;
   color: var(--accent-dark);

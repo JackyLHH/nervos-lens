@@ -10,7 +10,7 @@ import { editionArtworkPath } from "../lib/edition-artwork";
 import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { siteOrigin } from "../lib/site-origins";
-import { briefingHighlightGroups, formatSummaryGeneratedTime, getTodayContent } from "../lib/today-content";
+import { briefingHighlightGroups, formatSummaryGeneratedTime, getTodayContent, telegramSummaries } from "../lib/today-content";
 import { TelegramSummarySection } from "./telegram-summary";
 import "./today.css";
 
@@ -201,14 +201,17 @@ function PublishedSummary({ summary, showHelp, digestLayout }: {
   );
 }
 
-export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity, digestLayout }: {
+export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity, digestLayout, liveHomepage = false }: {
   publishedSummary: PublishedDiscussionSummary | null;
   reportingDay?: string;
   showHelp?: boolean;
   activity?: DeveloperActivitySnapshot | null;
   digestLayout?: DigestLayout;
+  liveHomepage?: boolean;
 }) {
-  const { summary, telegram } = getTodayContent(publishedSummary, reportingDay);
+  const { summary, telegram: matching } = getTodayContent(publishedSummary, reportingDay);
+  // The print renderer also builds a homepage variant, but it is a dated edition.
+  const telegram = liveHomepage ? telegramSummaries[0] : matching;
   return (
     <div className="today-content">
       <Nameplate archived={reportingDay !== undefined} />
@@ -217,7 +220,7 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
       {(activity !== undefined || telegram) && (
         <div className={activity && telegram ? "edition-pair" : undefined}>
           {activity !== undefined && <DeveloperActivity snapshot={activity} />}
-          {telegram && <TelegramSummarySection summary={telegram} />}
+          {telegram && <TelegramSummarySection summary={telegram} latest={liveHomepage} />}
         </div>
       )}
       <footer className="paper-domain">
@@ -237,7 +240,7 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
 export function TodayOverview({ publishedSummary = null, activity }: TodayOverviewProps) {
   return (
     <div className="today-overview">
-      <TodayContent publishedSummary={publishedSummary} showHelp activity={activity} />
+      <TodayContent publishedSummary={publishedSummary} showHelp activity={activity} liveHomepage />
     </div>
   );
 }

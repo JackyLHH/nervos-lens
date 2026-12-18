@@ -85,11 +85,13 @@ node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDL
 
 The first command prepares the private `telegramDay` counts. It counts text and available media, deduplicates messages within each group and counts each known sender once across groups. Check missing senders and coverage gaps. Use only the matching day’s text in `items` for the summary. Media without captions contributes no opinion. The second command prepares the full [sentiment input](community-sentiment.md). Use the same extra source options as for any other sentiment run.
 
-Publish the reviewed English paragraphs and the two public counts in [the daily summaries](../data/telegram-daily-summaries.ts) via a separate change before building the issue. Keep raw bot exports and intermediate files off GitHub and Vercel. The homepage and archived issues use only the summary for the issue’s reporting date. The Telegram card totals messages over 1, 7 and 30 UTC days ending on the latest summary date. **Last summary** records the update to the summaries. **Next collection** is the next scheduled bot export, shown in the reader’s local time.
+Publish the reviewed English paragraphs and the two public counts in [the daily summaries](../data/telegram-daily-summaries.ts) via a separate change before building the issue. Keep raw bot exports and intermediate files off GitHub and Vercel. The live homepage always shows the newest available summary with its own date and a **Latest available** label, even when it matches the issue. Archives, JSON, downloads and print include only the matching day. Never substitute earlier messages or summaries for missing daily evidence. The Telegram card totals messages over 1, 7 and 30 UTC days ending on the latest summary date. **Last summary** records the update to the summaries. **Next collection** is the next scheduled bot export, shown in the reader’s local time.
 
 The optional `/admin` archive accepts one Telegram Desktop single-chat `result.json` at a time, up to 4 MiB. These uploads go to private Vercel Blob storage separately from local collection. They omit sender IDs and cannot establish distinct users. An upload neither authorizes AI processing nor publishes a summary.
 
 ## Publish a Daily Briefing
+
+Choose **Archive** to open the [Daily Briefing Archive](https://nervoslens.top/?view=digest). Check that the newest cover, issue heading and Markdown title all use the same UTC reporting date, for example **Dec 17, 2026 Daily Briefing**. Keep the archive URL `/?view=digest` and its analytics path `/daily-briefing` stable.
 
 The maintainer's Codex desktop task is scheduled to start at 00:30 UTC and covers the previous UTC calendar day. Publication follows validation and deployment. The visible title and downloaded filenames use that day's date. The preparation script's `--date` option and the website's `day` query parameter use the **exclusive end date**, one day later.
 

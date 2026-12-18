@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { useEffect } from "react";
 import { briefingReportingDay, formatBriefingDate, isDailyBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { editionFiles } from "../lib/edition";
@@ -11,6 +12,7 @@ type DailyDigestProps = {
 };
 
 const archiveHref = "/?view=digest";
+const archiveTitle = "Daily Briefing Archive";
 const coverVersions: Record<string, string> = JSON.parse(process.env.EDITION_COVERS ?? "{}");
 
 function archiveCover(issue: PublishedDiscussionSummary) {
@@ -19,6 +21,16 @@ function archiveCover(issue: PublishedDiscussionSummary) {
 }
 
 export function DailyDigest({ issues, day }: DailyDigestProps) {
+  const selectedDay = isDailyBriefingDate(day) ? day : null;
+  const issue = selectedDay ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === selectedDay) : undefined;
+  const files = issue ? editionFiles(issue, false) : null;
+  const pageTitle = day === null ? archiveTitle : files ? `${formatBriefingDate(files.day)} Daily Briefing` : "Daily Briefing";
+  useEffect(() => {
+    const originalTitle = document.title;
+    document.title = pageTitle;
+    return () => { document.title = originalTitle; };
+  }, [pageTitle]);
+
   if (day === null) {
     const availableDays = issues.map((issue) => ({
       routeDay: issue.windowEnd.slice(0, 10),
@@ -29,8 +41,8 @@ export function DailyDigest({ issues, day }: DailyDigestProps) {
     return (
       <div className="digest-page digest-archive today-overview">
         <header className="digest-header">
-          <h1>Daily Briefing</h1>
-          <span className="archive-count">Archive · {availableDays.length} {availableDays.length === 1 ? "issue" : "issues"}</span>
+          <h1>{archiveTitle}</h1>
+          <span className="archive-count">{availableDays.length} {availableDays.length === 1 ? "issue" : "issues"}</span>
         </header>
         {availableDays.length > 0 ? (
           <ul className="digest-issues" aria-label="Published briefings" role="list">
@@ -56,14 +68,10 @@ export function DailyDigest({ issues, day }: DailyDigestProps) {
     );
   }
 
-  const selectedDay = isDailyBriefingDate(day) ? day : null;
-  const issue = selectedDay ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === selectedDay) : undefined;
-  const files = issue ? editionFiles(issue, false) : null;
-
   return (
     <div className="digest-page today-overview">
       <header className="digest-header issue-actions">
-        <a className="digest-back" href={archiveHref}><span aria-hidden="true">←</span> Back to archive</a>
+        <a className="digest-back" href={archiveHref}><span aria-hidden="true">←</span> Back to Archive</a>
         <h1>{files ? <><time dateTime={files.day}>{formatBriefingDate(files.day)}</time> Daily Briefing</> : "Daily Briefing"}</h1>
         {files && (
           <a className="digest-download" href={files.markdown} download={`daily-briefing-${files.day}.md`}>

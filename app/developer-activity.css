@@ -210,7 +210,7 @@
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
-.developer-activity + .today-telegram .telegram-summary-meta :is(h3, dt, dd) {
+.developer-activity + .today-telegram .telegram-summary-meta :is(h3, dt, dd, .telegram-latest) {
   font: inherit;
   letter-spacing: inherit;
   white-space: nowrap;
