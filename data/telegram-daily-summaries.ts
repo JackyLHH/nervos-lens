@@ -5,9 +5,18 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-17T02:10:58Z";
+export const telegramSummaryUpdatedAt = "2026-12-18T00:31:15.913Z";
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    date: "2026-12-17",
+    messageCount: 66,
+    participantCount: 27,
+    paragraphs: [
+      "Fiber hackathon teams compared test runs of payment links, conditional payouts and mobile wallets. Feedback led to fixes for passkey setup and payment links that failed in a fresh browser. Testers also flagged confusing payment flows and double-payment risks. Participants asked how to submit their work and give judges access to private repositories.",
+      "Community Fund DAO discussion covered two proposals moving into voting and continued questions about whether automated Nervos DAO withdrawals address a clear user need.",
+    ],
+  },
   {
     date: "2026-12-16",
     messageCount: 146,
