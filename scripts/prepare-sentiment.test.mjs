@@ -206,3 +206,39 @@ test('CLI accepts three production snapshots and 16 overlapping chat files, refu
     await rm(dir, { recursive: true });
   }
 });
+
+test('one private bundle shares counts and text across jobs and flags partial imports', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lens-bundle-'));
+  try {
+    const script = fileURLToPath(new URL('./prepare-sentiment.mjs', import.meta.url));
+    const file = join(dir, 'bundle.json');
+    const msg = { type: 'message', id: 1, date: '2020-12-16T23:59:59Z', text: 'A point', from_id: 'user23' };
+    const first = { id: 10, type: 'public_supergroup', messages: [msg, msg, { ...msg, id: 3, text: 'Nervos Lens test' }] };
+    const second = { id: 20, type: 'private_supergroup', messages: [msg, { ...msg, id: 2, text: '', media_type: 'photo' }] };
+    const input = { version: 1, end: '2020-12-16', partial: true, chats: [first, second] };
+    await writePrivate(file, input);
+    const args = ['--end', input.end, '--telegram-bundle', file];
+    const run = (out, extra) => spawnSync(process.execPath, [script, ...args, '--out', join(dir, out), ...extra], { encoding: 'utf8' });
+    const daily = run('daily.json', ['--telegram-only']);
+    assert.equal(daily.status, 0, daily.stderr);
+    const result = JSON.parse(await readFile(join(dir, 'daily.json')));
+    assert.deepEqual(result.telegramDay, { date: input.end, messageCount: 3, participantCount: 1, textCount: 2, missingSenderCount: 0 });
+    const paths = [];
+    for (const [flag, row] of [['x', x], ['forum', talk], ['reddit', reddit]]) {
+      const path = join(dir, flag + '.json');
+      await writeFile(path, JSON.stringify({ asOf: '2020-12-17T00:00:01Z', items: [{ ...row, publishedAt: msg.date }] }));
+      paths.push('--' + flag + '-snapshot', path);
+    }
+    const all = run('sentiment.json', paths);
+    assert.equal(all.status, 0, all.stderr);
+    const merged = JSON.parse(await readFile(join(dir, 'sentiment.json')));
+    assert.ok(merged.partial && merged.gaps.includes('telegram:partial'));
+    assert.equal(merged.items.filter(item => item.source === 'telegram').length, result.telegramDay.textCount);
+    assert.equal(JSON.stringify(merged).includes('user23'), false);
+    assert.equal(run('ambiguous.json', ['--telegram-only', '--telegram', file]).status, 1);
+    await writeFile(file, JSON.stringify({ ...input, end: '2020-12-15' }));
+    assert.match(run('wrong.json', ['--telegram-only']).stderr, /wrong reporting date/);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+});

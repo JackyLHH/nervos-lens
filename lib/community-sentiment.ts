@@ -4,6 +4,7 @@ export const coverageLabels = {
   "reddit:headline-only": "Some Reddit posts were available as headlines only.",
   "reddit:partial-comments": "Reddit replies were incomplete.",
   "telegram:pending": "Telegram was unavailable for the issue date.",
+  "telegram:partial": "Some Telegram groups or time periods were unavailable.",
   "nervos-talk:partial-stream": "Some forum replies were unavailable.",
   "nervos-talk:headline-only": "Some forum posts were available as titles only.",
   "partial": "Collection was incomplete.",

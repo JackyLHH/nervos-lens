@@ -17,9 +17,8 @@ export function formatSummaryGeneratedTime(generatedAt: string) {
 }
 
 export function getTodayContent(summary: PublishedDiscussionSummary | null, reportingDay?: string) {
-  const telegram = reportingDay === undefined
-    ? telegramSummaries[0]
-    : telegramSummaries.find(({ date }) => date === reportingDay);
+  const day = reportingDay ?? summary?.windowStart.slice(0, 10);
+  const telegram = telegramSummaries.find(({ date }) => date === day);
   return { summary, telegram: telegram ?? null };
 }
 

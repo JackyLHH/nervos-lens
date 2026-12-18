@@ -62,9 +62,9 @@ const platforms = [
   ["reddit", "Reddit", "00:00 & 12:00 UTC",
     "Tavily searches r/NervosNetwork and Reddit more broadly for Nervos and CKB. Searches for “Fiber Network” also require Nervos or CKB context. Each search overlaps the previous three days to catch late arrivals. We count each thread ID once.",
     "Some posts have only a headline or an estimated date. We exclude uncertain dates from sentiment analysis. Searches pause when the monthly free allowance runs out and resume when credits return."],
-  ["telegram", "Telegram", "Manual imports",
-    "We combine authorized group exports into a summary for each completed UTC day. We exclude identified bots, group verification prompts and service messages.",
-    "Only messages approved for analysis can contribute to sentiment. Readers see summaries and aggregate counts. Chat transcripts and individual mood labels stay private."],
+  ["telegram", "Telegram", "Daily export at 00:00 UTC",
+    "A local bot exports the previous UTC day’s messages from connected groups. Telegram Desktop exports can fill gaps and cover groups the bot has yet to join. We count overlapping messages once.",
+    "We use only authorized messages for AI summaries and sentiment analysis. We exclude identified bots, verification prompts and service messages. Readers see summaries and aggregate counts. The bot sends no transcripts to GitHub or Vercel."],
 ] as const;
 
 export function Methodology({ latest }: { latest: PublishedDiscussionSummary | null }) {
@@ -96,11 +96,11 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
         </nav>
         <div className="method-body">
           <Chapter index={0}>
-            <p>Each issue of <Link href="/">Nervos Today</Link> covers one complete UTC day. Codex starts preparing the issue at 00:30 UTC the following day. <strong>Reporting window (UTC)</strong> gives the date covered. <strong>Generated (UTC)</strong> tells you when the issue was prepared.</p>
+            <p>Each issue of <Link href="/">Nervos Today</Link> covers one complete UTC day. Codex is scheduled to start at 00:30 UTC the following day. Publication follows source checks, illustration and layout review. <strong>Reporting window (UTC)</strong> gives the date covered. <strong>Generated (UTC)</strong> tells you when the issue was prepared.</p>
             <dl className="method-definitions">
               <div><dt>Top Story</dt><dd>The lead covers a concrete development, such as a release, a proposal decision or a security update. The accompanying artwork is an AI-generated illustration.</dd></div>
               <div><dt>Ecosystem Digest</dt><dd>Codex selects up to {discussionSummaryHighlightLimit} stories from X, Nervos Talk and Reddit, including the lead. It combines reports about the same event and groups stories by what changed. A grant decision belongs under DAOs &amp; Funding. A product release from the same team goes under Apps &amp; Ecosystem Projects. Each story links to its sources.</dd></div>
-              <div><dt>Telegram Summary</dt><dd>The homepage shows the latest available summary, which can be older or newer than the issue. Archived editions include only a summary matching the reporting date.</dd></div>
+              <div><dt>Telegram Summary</dt><dd>Each edition includes only the summary for its reporting date. If some groups are missing, the summary covers the available discussions. If there is no usable text for that date, we leave the section out.</dd></div>
             </dl>
             <p><Link href="/?view=digest">Daily Briefing</Link> keeps {discussionSummaryArchiveDays} days of issues. Open a cover to read the edition or download a PDF, JPG or Markdown copy.</p>
           </Chapter>
@@ -115,7 +115,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
                 </section>
               ))}
             </div>
-            <p><strong>Last collection</strong> shows the latest recorded update. <strong>Next collection</strong> is the planned run. The feed displays these times in your browser’s local time zone. A dash means a value is unavailable or no run is scheduled.</p>
+            <p><strong>Last collection</strong> shows the latest recorded update. <strong>Next collection</strong> is the planned run. On the Telegram card, <strong>Last summary</strong> shows when the summary was updated and the next collection is the scheduled bot export. Summaries appear after review. The feed displays these times in your browser’s local time zone. A dash means a value is unavailable or no run is scheduled.</p>
           </Chapter>
           <Chapter index={2}>
             <p>The feed opens on the past seven days. Switching to 24 hours or 30 days filters posts by when they first appeared. The engagement numbers are totals at the last observation. A filter change leaves those totals intact.</p>
@@ -125,7 +125,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
               <div><dt>Replies &amp; reposts</dt><dd>Replies count responses or comments. Reposts count shares reported by X. These numbers can lag behind the original platform.</dd></div>
               <div><dt>Participants</dt><dd>Nervos Talk counts the author and each distinct person who replies. If one author starts a topic and two other people each reply three times, that makes six replies and three participants.</dd></div>
               <div><dt>Reddit score</dt><dd>Reddit’s displayed net vote score determines the default order. A missing score or reply count means the value was unavailable when collected.</dd></div>
-              <div><dt>Telegram counts</dt><dd>The card counts messages across completed UTC days ending on the most recent summary date. Each daily summary counts a sender once across all included groups, even if they wrote many messages.</dd></div>
+              <div><dt>Telegram counts</dt><dd>The card totals messages over 1, 7 and 30 UTC days ending on the latest summary date. Each daily summary counts a sender once across all included groups, even if they wrote many messages. Missing exports can lower the totals. Only text and captions contribute to sentiment.</dd></div>
             </dl>
           </Chapter>
           <Chapter index={3}>

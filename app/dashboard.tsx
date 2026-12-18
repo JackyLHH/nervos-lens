@@ -403,7 +403,7 @@ export default function Dashboard({ publishedIssues, activity }: {
                   nextCollectedAt={redditSnapshot?.nextCollectedAt ?? undefined}
                   nextCollectedLabel={redditState === "paused" ? "Next check" : "Next collection"} />
               )}
-              {isTelegram && <TelegramSourceStats />}
+              {isTelegram && <TelegramSourceStats now={now} />}
               {isTalk && (
                 <SourceStats counts={talkCounts}
                   countsArePartial={snapshot?.collection?.complete === false}
