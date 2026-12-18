@@ -2,15 +2,15 @@
 
 # Nervos Lens
 
-[**nervoslens.top**](https://nervoslens.top) · [Discussions](https://nervoslens.top/?view=feed) · [Daily Briefing](https://nervoslens.top/?view=digest) · [Methodology](https://nervoslens.top/?view=methodology)
+[**nervoslens.top**](https://nervoslens.top) · [Discussions](https://nervoslens.top/?view=feed) · [Archive](https://nervoslens.top/?view=digest) · [Methodology](https://nervoslens.top/?view=methodology)
 
 Nervos Lens is an independent English-language publication about the Nervos CKB ecosystem. Read the day's lead story, follow a proposal back to the forum, or see what developers and community members are discussing.
 
 ## Read the newspaper
 
-- **[Nervos Today](https://nervoslens.top)** opens with the top story and an illustrated front page. **[Community Sentiment](docs/community-sentiment.md)** compares hot topics and community mood for the issue date and the past seven days. The **Ecosystem Digest** groups updates by topic and links to the original posts. If the day’s **Telegram Summary** is missing, the homepage labels the most recent earlier summary **Latest available** and shows its date. Archived issues and downloads include only a matching summary.
+- **[Nervos Today](https://nervoslens.top)** opens with the top story and an illustrated front page. **[Community Sentiment](docs/community-sentiment.md)** compares hot topics and community mood for the issue date and the past seven days. The **Ecosystem Digest** groups updates by topic and links to the original posts. The homepage labels the newest **Telegram Summary** as **Latest available** and shows its own date. Archived issues and downloads include only a matching summary.
 - **[Discussions](https://nervoslens.top/?view=feed)** opens with the past seven days of posts from X, Nervos Talk and Reddit, newest first. Search the feed or switch to the past 24 hours or 30 days. Telegram has a separate summary page.
-- **[Daily Briefing](https://nervoslens.top/?view=digest)** keeps 100 days of issues. Open a cover to read that UTC day's edition in a new tab. Download a single-page A4 PDF, a high-resolution JPG or the Markdown text.
+- The **[Daily Briefing Archive](https://nervoslens.top/?view=digest)** keeps 100 days of issues, newest first. Each title uses the UTC reporting date, such as **Dec 17, 2026 Daily Briefing**. Open a cover to read the issue in a new tab or download a single-page A4 PDF, a high-resolution JPG or the Markdown text.
 
 Use **Share** to save a JPG or start a post on X. The draft includes the issue link. Attach the downloaded image before posting.
 

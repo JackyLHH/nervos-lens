@@ -9,6 +9,7 @@ test("public views map to distinct, bounded paths without raw search terms", () 
   assert.equal(audiencePath("today"), "/");
   assert.equal(audiencePath("feed"), "/discussions");
   assert.equal(audiencePath("nervos-talk"), "/discussions/nervos-talk");
+  assert.equal(audiencePath("digest"), "/daily-briefing");
   assert.equal(audiencePath("issue", "2026-12-16"), "/daily-briefing/2026-12-16");
   assert.equal(audiencePath("issue", "2026-12-16?query=private"), "/daily-briefing/issue");
   assert.equal(audiencePath("x", "irrelevant"), "/discussions/x");

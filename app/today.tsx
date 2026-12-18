@@ -211,9 +211,7 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
 }) {
   const { summary, telegram: matching } = getTodayContent(publishedSummary, reportingDay);
   // The print renderer also builds a homepage variant, but it is a dated edition.
-  const telegram = matching ?? (liveHomepage
-    ? telegramSummaries.find(item => !summary || item.date < summary.windowStart.slice(0, 10))
-    : null);
+  const telegram = liveHomepage ? telegramSummaries[0] : matching;
   return (
     <div className="today-content">
       <Nameplate archived={reportingDay !== undefined} />
@@ -222,7 +220,7 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
       {(activity !== undefined || telegram) && (
         <div className={activity && telegram ? "edition-pair" : undefined}>
           {activity !== undefined && <DeveloperActivity snapshot={activity} />}
-          {telegram && <TelegramSummarySection summary={telegram} fallback={!matching} />}
+          {telegram && <TelegramSummarySection summary={telegram} latest={liveHomepage} />}
         </div>
       )}
       <footer className="paper-domain">

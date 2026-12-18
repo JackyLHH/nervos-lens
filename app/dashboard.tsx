@@ -62,7 +62,7 @@ const feedTitles = {
 const navigation = [
   ["today", "Nervos Today"],
   ["feed", "Discussions"],
-  ["digest", "Daily Briefing"],
+  ["digest", "Archive"],
   ["methodology", "Methodology"],
 ] as const;
 
