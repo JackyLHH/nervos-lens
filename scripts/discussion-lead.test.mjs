@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { aggregateSentiment } from './community-sentiment.mjs';
 import { prepareDiscussionSummary } from './prepare-discussion-summary.mjs';
 
 const day = 86_400_000;
@@ -73,13 +74,20 @@ test('the CLI binds the first citation to the requested lead only in private evi
     const evidence = JSON.parse(result.stdout);
     assert.equal(evidence.leadUrl, leadUrl);
     const highlight = { category: 'DAOs & Funding', detail: 'A grant debate.', urls: [leadUrl] };
-    const issue = {
+    const incomplete = {
       windowStart: stamp(-day), windowEnd: stamp(0), generatedAt: stamp(0), sources: ['x', 'nervos-talk'],
       highlights: [highlight], featuredDiscussions: [], cover: { headline: 'Funding debate', alt: 'Two proposals.' },
     };
     const base = file('base', { issues: [] });
     const validate = (action, candidate) => run('validate-discussion-summary', action, base,
       file('candidate', candidate), file('evidence', evidence));
+    assert.match(validate('--append', incomplete).stderr, /Provide Community Sentiment/);
+    assert.match(validate('--compare-base', { issues: [incomplete] }).stderr, /Provide Community Sentiment/);
+    const reportingDay = incomplete.windowStart.slice(0, 10);
+    const sentiment = aggregateSentiment({ end: reportingDay, items: [
+      { source: 'nervos-talk', id: '1', day: reportingDay, topics: ['Funding'], sentiment: null, sentimentTarget: 'ecosystem' },
+    ] });
+    const issue = { ...incomplete, sentiment };
     const appended = validate('--append', issue);
     assert.equal(appended.status, 0, appended.stderr);
     assert.deepEqual(JSON.parse(appended.stdout), { issues: [issue] });

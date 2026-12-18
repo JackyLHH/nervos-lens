@@ -106,6 +106,8 @@ The selected post must qualify for the window even if it falls below the normal 
 
 Follow [the sentiment workflow](community-sentiment.md) before appending the issue. Use the full set of available discussions, including X price calls and complaints. Keep the analysis separate from editorial selection. Grok may attach private stance labels at collection time. The X feed only exposes the original public fields. The activated desktop job reads expressly approved local Telegram exports separately from private admin storage.
 
+Split the evidence into batches of up to 30 items per UTC date. Resolve any missing or invalid decisions before combining them. The publication checks require a same-day sample for news editions and Hot Topics in both nonempty windows. Insufficient reliable opinions still produce a null mood. Existing archived editions and retention-only changes remain valid.
+
 ### Write the issue
 
 Use the [archive](../data/discussion-summary.json) for the issue structure. Write the new issue as a single object in `$WORK/issue.json`. Include up to eight highlights, each with a `category`, a self-contained English `detail` and one to four original links in `urls`. Omit `overview` and leave `featuredDiscussions` empty for new issues.
@@ -137,12 +139,13 @@ Save the approved 1536 × 1024 PNG (up to 8 MiB) outside the checkout until vali
 
 ```sh
 archive=data/discussion-summary.json
-node scripts/validate-discussion-summary.mjs --append "$archive" "$WORK/issue.json" "$WORK/evidence.json" > "$WORK/candidate.json" &&
+node scripts/sentiment-batches.mjs finish "$WORK/input.json" "$WORK/batches" --issue "$WORK/issue.json" > "$WORK/ready.json" &&
+node scripts/validate-discussion-summary.mjs --append "$archive" "$WORK/ready.json" "$WORK/evidence.json" > "$WORK/candidate.json" &&
 node scripts/validate-discussion-summary.mjs --compare-base "$archive" "$WORK/candidate.json" "$WORK/evidence.json" &&
 node scripts/edition-artwork.mjs --plan "$archive" "$WORK/candidate.json"
 ```
 
-After validation, review the candidate and replace the archive with it. Both `--append` and `--prune` write to standard output. Always write to a separate file to avoid truncating the input. To remove expired dates without publishing a new issue, run `node scripts/validate-discussion-summary.mjs --prune data/discussion-summary.json` and review the result. The archive retains 100 reporting days.
+For a verified quiet day with no highlights or discussion inputs, validate the draft directly. After validation, review the candidate and replace the archive with it. Both `--append` and `--prune` write to standard output. Always write to a separate file to avoid truncating the input. To remove expired dates without publishing a new issue, run `node scripts/validate-discussion-summary.mjs --prune data/discussion-summary.json` and review the result. The archive retains 100 reporting days.
 
 Use one `codex/discussion-summary-YYYY-MM-DD` branch for the issue and its illustration. Stage the archive and exactly the PNG changes listed by `--plan`. Copy the new file to the `add` path. Delete only the dated files in `remove` when their issues expire. A retention-only change uses the same plan with the pruned archive and needs no new image.
 

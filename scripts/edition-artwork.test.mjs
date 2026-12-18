@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categories.ts";
 import { editionArtworkPath } from "../lib/edition-artwork.ts";
+import { aggregateSentiment } from "./community-sentiment.mjs";
 import { checkArtwork, checkPublication, illustrationPrompt, publicationFiles } from "./edition-artwork.mjs";
 
 const day = 86_400_000;
@@ -13,11 +14,16 @@ const today = Math.floor(Date.now() / day) * day;
 const midnight = daysAgo => new Date(today - daysAgo * day).toISOString();
 const url = "https://talk.nervos.org/t/123";
 const cover = { headline: "Fiber opens a channel", alt: "A red packet travels between two nodes." };
-const issue = {
+const legacyIssue = {
   windowStart: midnight(1), windowEnd: midnight(0), generatedAt: midnight(0), cover,
   sources: ["x", "nervos-talk"], featuredDiscussions: [],
   highlights: [{ category: "Protocol & Infrastructure", detail: "Fiber opened a test channel.", urls: [url] }],
 };
+const reportingDay = midnight(1).slice(0, 10);
+const sentiment = aggregateSentiment({ end: reportingDay, items: [
+  { source: "nervos-talk", id: "123", day: reportingDay, topics: ["Fiber"], sentiment: null, sentimentTarget: "ecosystem" },
+] });
+const issue = { ...legacyIssue, sentiment };
 const empty = { issues: [] };
 
 function validate(action, base, candidate, posts = [{ id: "nervos-talk:123", url }], error) {
@@ -27,7 +33,7 @@ function validate(action, base, candidate, posts = [{ id: "nervos-talk:123", url
   };
   const dir = mkdtempSync(join(tmpdir(), "edition-validation-"));
   try {
-    const files = [base, candidate, evidence].map((data, i) => {
+    const files = (posts === null ? [base, candidate] : [base, candidate, evidence]).map((data, i) => {
       const path = join(dir, i + ".json");
       writeFileSync(path, JSON.stringify(data));
       return path;
@@ -46,9 +52,9 @@ function validate(action, base, candidate, posts = [{ id: "nervos-talk:123", url
 }
 
 test("append a dated cover, preserve legacy issues and drop only expired issues", () => {
-  const legacy = { ...issue, windowStart: midnight(2), windowEnd: midnight(1) };
+  const legacy = { ...legacyIssue, windowStart: midnight(2), windowEnd: midnight(1) };
   delete legacy.cover;
-  const expired = { ...issue, windowStart: midnight(discussionSummaryArchiveDays + 1), windowEnd: midnight(discussionSummaryArchiveDays) };
+  const expired = { ...legacyIssue, windowStart: midnight(discussionSummaryArchiveDays + 1), windowEnd: midnight(discussionSummaryArchiveDays) };
   const base = { issues: [legacy, expired] };
   const archive = validate("--append", base, issue);
   assert.deepEqual(archive.issues, [issue, legacy]);
@@ -59,6 +65,38 @@ test("append a dated cover, preserve legacy issues and drop only expired issues"
   assert.deepEqual(publicationFiles(base, { issues: [legacy] }).add, []);
   assert.equal(editionArtworkPath(issue.windowStart), "/press/lead-" + midnight(1).slice(0, 10) + ".png");
   assert.equal(validate("--compare-base", base, archive).issues, 2);
+  assert.equal(validate("--compare-base", base, { issues: [legacy] }, null).issues, 1);
+});
+
+test("publication and CI require sentiment on new editions and corrections to legacy news", () => {
+  const incomplete = { ...legacyIssue, cover: { ...cover, headline: "Updated Fiber news" } };
+  for (const base of [empty, { issues: [legacyIssue] }]) {
+    validate("--append", base, incomplete, undefined, /Provide Community Sentiment/);
+    validate("--compare-base", base, { issues: [incomplete] }, null, /Provide Community Sentiment/);
+    const archive = validate("--append", base, issue);
+    assert.equal(validate("--compare-base", base, archive, null).issues, 1);
+  }
+});
+
+test("both nonempty periods require topics even when there is too little evidence for mood", () => {
+  const missingDay = { ...issue, sentiment: aggregateSentiment({ end: reportingDay, items: [
+    { source: "x", id: "1", day: midnight(2).slice(0, 10), topics: ["Fiber"], sentiment: null, sentimentTarget: "ecosystem" },
+  ] }) };
+  validate("--append", empty, missingDay, undefined, /reporting day/);
+  validate("--compare-base", empty, { issues: [missingDay] }, null, /reporting day/);
+  for (const key of ["today", "week"]) {
+    assert.equal(sentiment[key].mood, null);
+    const incomplete = { ...issue, sentiment: { ...sentiment, [key]: { ...sentiment[key], topics: [] } } };
+    validate("--append", empty, incomplete, undefined, /Hot Topics/);
+    validate("--compare-base", empty, { issues: [incomplete] }, null, /Hot Topics/);
+  }
+});
+
+test("a correction cannot strip sentiment even if it removes the lead", () => {
+  const base = { issues: [issue] };
+  const quiet = { ...legacyIssue, highlights: [], cover: undefined };
+  validate("--append", base, quiet, [], /cannot remove existing Community Sentiment/);
+  validate("--compare-base", base, { issues: [quiet] }, null, /cannot remove existing Community Sentiment/);
 });
 
 test("new stories require a valid cover and verified sources", () => {
@@ -72,7 +110,7 @@ test("new stories require a valid cover and verified sources", () => {
 });
 
 test("an issue without a lead cannot carry artwork", () => {
-  const quiet = { ...issue, highlights: [] };
+  const quiet = { ...legacyIssue, highlights: [] };
   validate("--append", empty, quiet, [], /cover needs/);
   const archive = validate("--append", empty, { ...quiet, cover: undefined }, []);
   assert.equal(validate("--compare-base", empty, archive, []).highlights, 0);
