@@ -1,6 +1,6 @@
 // Private evidence for the local Codex job. Never include this intermediate file in a publication.
 import { createHmac, randomBytes } from 'node:crypto';
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { lstat, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -39,7 +39,7 @@ function automated(message, text) {
 }
 
 // The same sender keeps one pseudonym across groups and days *within this run*.
-export function telegramItems(chats, window, key = randomBytes(32)) {
+function telegramRecords(chats, window, key = randomBytes(32)) {
   const hash = (value) => createHmac('sha256', key).update(value).digest('hex').slice(0, 24);
   const items = new Map();
   for (const chat of chats) {
@@ -53,8 +53,9 @@ export function telegramItems(chats, window, key = randomBytes(32)) {
       const time = when(ms, window);
       if (!time) continue;
       const text = plain(m.text) || plain(m.text_entities);
-      if (!text || automated(m, text)) continue;
+      if (automated(m, text) || !(text || m.photo || m.file || m.media_type || m.poll || m.location_information)) continue;
       const id = 'telegram:' + hash('message:' + chat.id + ':' + m.id);
+      if (!text && items.has(id)) continue;
       const author = m.from_id ? hash('author:' + m.from_id) : undefined;
       const replyTo = m.reply_to_message_id ? 'telegram:' + hash('message:' + chat.id + ':' + m.reply_to_message_id) : undefined;
       items.set(id, { id, source: 'telegram', ...time, author, replyTo, text });
@@ -63,8 +64,25 @@ export function telegramItems(chats, window, key = randomBytes(32)) {
   return [...items.values()].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
 }
 
+export function telegramItems(chats, window, key) {
+  return telegramRecords(chats, window, key).filter(item => item.text);
+}
+
+// The public day card counts media. Only available text can inform the analysis.
+export function telegramDayCounts(chats, end, now = Date.now()) {
+  const { stop } = range(end, false, now);
+  const records = telegramRecords(chats, { start: stop - dayMs, stop });
+  return {
+    date: end,
+    messageCount: records.length,
+    participantCount: new Set(records.map(item => item.author).filter(Boolean)).size,
+    textCount: records.filter(item => item.text).length,
+    missingSenderCount: records.filter(item => !item.author).length,
+  };
+}
+
 async function readChat(path) {
-  const file = await stat(path);
+  const file = await lstat(path);
   if (!file.isFile() || file.size > maxBytes) throw new Error('Expected one Telegram Desktop JSON file up to 8 MiB.');
   try {
     return JSON.parse(await readFile(path, 'utf8'));
@@ -291,7 +309,8 @@ async function main() {
   const chats = await Promise.all(values.telegram.map(readChat));
   const xRows = values['x-rows'] ? JSON.parse(await readFile(values['x-rows'], 'utf8')) : [];
   const data = values['telegram-only']
-    ? { end: values.end, items: telegramItems(chats, window), partial: true, gaps: ['telegram-only'] }
+    ? { end: values.end, items: telegramItems(chats, window), telegramDay: telegramDayCounts(chats, values.end),
+      partial: true, gaps: ['telegram-only'] }
     : await prepareSentiment({ end: values.end, prior: values.prior, chats, xRows, snapshots });
   await writePrivate(values.out, data);
   console.error(`Prepared ${data.items.length} private inputs. Gaps: ${data.gaps.join(', ') || 'none detected'}.`);

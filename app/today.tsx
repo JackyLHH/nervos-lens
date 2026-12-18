@@ -161,7 +161,7 @@ function PublishedSummary({ summary, onOpenFeed }: {
               Browse discussions <span aria-hidden="true">→</span>
             </button>}
           </article>}
-          {summary.sentiment && <SentimentColumn key={summary.sentiment.end} data={summary.sentiment} />}
+          {summary.sentiment && <SentimentColumn key={summary.sentiment.end} data={summary.sentiment} showHelp={Boolean(onOpenFeed)} />}
         </div>
       )}
       {(remaining.length > 0 || !lead) && (

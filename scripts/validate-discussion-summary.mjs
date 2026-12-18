@@ -147,6 +147,12 @@ function validateSummary(summary, evidence) {
       "The published source list must match the verified topic lists.");
     const pool = evidence.sources.flatMap((source) => source.evidence);
     const sources = new Set(pool.map(({ url }) => originalUrl(url)));
+    if (Object.hasOwn(evidence, "leadUrl")) {
+      const lead = pool.find(item => item.url === evidence.leadUrl);
+      const activity = summaryTime(lead?.kind === "thread-activity" ? lead.latestActivityAt : lead?.publishedAt);
+      requireValid(activity >= start && activity < end, "The requested Top Story needs verified evidence inside this UTC reporting window.");
+      requireValid(summary.highlights[0]?.urls[0] === evidence.leadUrl, "The first highlight must cite the requested Top Story first.");
+    }
     requireValid([...cited].every((url) => sources.has(url)), "A cited link is absent from the verified input.");
     requireValid(summary.highlights.length > 0 || sources.size === 0, "Include a sourced highlight when collected material is available.");
     validateFeaturedEvidence(summary.featuredDiscussions, pool);

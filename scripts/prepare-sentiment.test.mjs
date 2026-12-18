@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { prepareSentiment, telegramItems, writePrivate } from './prepare-sentiment.mjs';
+import { prepareSentiment, telegramDayCounts, telegramItems, writePrivate } from './prepare-sentiment.mjs';
 
 const end = '2026-12-16';
 const day = '2026-12-16T23:59:59Z';
@@ -101,6 +101,21 @@ test('Reddit captures available text and nested replies within the period', asyn
   const result = await prepareSentiment({ ...opts, end, now });
   assert.deepEqual(result.items.map(i => i.text), ['News\nFeedback', 'Agreed']);
   assert.ok(!result.gaps.includes('reddit:headline-only'));
+});
+
+test('Telegram day counts include media once, never use it for mood, and deduplicate authors across groups', () => {
+  const message = { type: 'message', id: 1, from_id: 'user1', date: end + 'T00:00:00Z', text: 'Hello' };
+  const media = { ...message, id: 2, from_id: 'user2', text: '', photo: 'photo.jpg' };
+  const group = { type: 'public_supergroup', id: 10, messages: [
+    message, media, { ...media, id: 3, from_is_bot: true }, { ...message, id: 4, type: 'service' },
+    { ...message, id: 5, date: '2026-12-15T23:59:59Z' }, { ...message, id: 6, date: '2026-12-17T00:00:00Z' },
+  ] };
+  const chats = [group, group, { ...group, id: 11, messages: [message] }];
+  assert.deepEqual(telegramDayCounts(chats, end, now), {
+    date: end, messageCount: 3, participantCount: 2, textCount: 2, missingSenderCount: 0,
+  });
+  assert.equal(telegramItems(chats, { start: Date.parse(message.date), stop: now }).length, 2);
+  assert.throws(() => telegramDayCounts(chats, end, now - 1), /completed UTC/);
 });
 
 test('consented local exports deduplicate per chat and pseudonymise across chats within a run', () => {
