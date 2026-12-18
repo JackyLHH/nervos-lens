@@ -6,6 +6,7 @@ import { readDiscussionSummaryArchive, type PublishedDiscussionSummary } from ".
 import { editionFiles, editionMarket } from "../lib/edition";
 import { siteOrigin } from "../lib/site-origins";
 import { getTodayContent } from "../lib/today-content";
+import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 
 function briefingJson(issue: PublishedDiscussionSummary) {
   const files = editionFiles(issue, false);
@@ -32,7 +33,7 @@ function briefingJson(issue: PublishedDiscussionSummary) {
   };
 }
 
-export function editions(now: number) {
+export function editions(now: number, activity?: DeveloperActivitySnapshot) {
   const issues = readDiscussionSummaryArchive(archive).filter(
     issue => isRetainedBriefingDate(issue.windowEnd.slice(0, 10), now),
   );
@@ -41,14 +42,15 @@ export function editions(now: number) {
     const lead = editionLead(issue);
     const archiveFiles = editionFiles(issue, false);
     const homeFiles = editionFiles(issue, true);
-    const variants = index === 0 && archiveFiles.pdf !== homeFiles.pdf ? [false, true] : [false];
+    const variants = index === 0 ? [false, true] : [false];
     return variants.map(home => ({
       files: home ? homeFiles : archiveFiles,
-      print: index === 0 && (home || archiveFiles.jpg === homeFiles.jpg) ? homeFiles.print : null,
+      print: home ? homeFiles.print : null,
       artworkLead: home || !lead ? undefined : { headline: lead.headline, detail: lead.item.detail },
       markup: renderToStaticMarkup(
         <div className="today-overview">
-          <TodayContent publishedSummary={issue} reportingDay={home ? undefined : day} />
+          <TodayContent publishedSummary={issue} reportingDay={home ? undefined : day}
+            activity={home ? activity : undefined} />
         </div>,
       ),
     }));
