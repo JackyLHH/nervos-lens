@@ -4,6 +4,54 @@
       "windowStart": "2026-12-17T00:00:00.000Z",
       "windowEnd": "2026-12-18T00:00:00.000Z",
       "generatedAt": "2026-12-18T00:33:19.244Z",
+      "discussionNotes": {
+        "topics": [
+          {
+            "name": "Fiber payments",
+            "comparison": "On X, TEX Labs shared a payment demo. On Nervos Talk, Fiber Studio released a testnet wallet. In a separate Telegram discussion, hackathon testers flagged the risk of paying twice.",
+            "sources": [
+              "https://x.com/texlabsorg/status/2133553142398881908",
+              "https://talk.nervos.org/t/11496",
+              "telegram:1"
+            ]
+          },
+          {
+            "name": "Fiber hackathon",
+            "sources": ["telegram:1"]
+          },
+          {
+            "name": "Quantum security",
+            "sources": ["https://x.com/nervosnetwork/status/2133520833448685972"]
+          },
+          {
+            "name": "Wallets & passkeys",
+            "comparison": "Bitcoin Light previewed Fiber support on X. Fiber Studio shared an Android build on Nervos Talk. In Telegram, hackathon teams discussed fixes to passkey setup.",
+            "sources": [
+              "https://x.com/bitcoinlightapp/status/2133563408121516340",
+              "https://talk.nervos.org/t/11496",
+              "telegram:1"
+            ]
+          },
+          {
+            "name": "Builder tools",
+            "sources": ["https://talk.nervos.org/t/11487"]
+          }
+        ],
+        "followUps": [
+          {
+            "id": "fiber-payment-confirmation",
+            "question": "How can Fiber testers tell whether a payment went through before retrying?",
+            "status": "open",
+            "sources": ["telegram:1"]
+          },
+          {
+            "id": "ckautomata-demand",
+            "question": "Which Nervos DAO depositors would use CKAutomata to automate withdrawals?",
+            "status": "open",
+            "sources": ["https://talk.nervos.org/t/11454", "telegram:2"]
+          }
+        ]
+      },
       "sources": [
         "x",
         "nervos-talk",
