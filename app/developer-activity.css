@@ -24,7 +24,7 @@
   text-transform: uppercase;
   letter-spacing: .085em;
 }
-.developer-activity h3 > :is(span, a) {
+.developer-activity h3 > span {
   color: var(--subtle);
   font: 550 .79rem/1 var(--font);
   white-space: nowrap;
@@ -113,13 +113,18 @@
 }
 .developer-activity .nl-empty { color: var(--subtle); font: italic 450 1rem/1.4 var(--serif); padding-block: .75rem; }
 .developer-activity footer {
-  text-align: right;
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .3em 1.4em;
+  white-space: nowrap;
   padding-block: .72rem;
   border-top: 1px solid var(--border);
   font: 500 .81rem/1.4 var(--font);
   color: var(--subtle);
 }
-.developer-activity :is(footer, h3) a { color: var(--ink); font-weight: 650; text-decoration: underline var(--accent); text-underline-offset: .2em; }
+.developer-activity footer a { color: var(--ink); font-weight: 650; text-decoration: underline var(--accent); text-underline-offset: .2em; }
 .developer-activity a:is(:hover,:focus-visible) { color: var(--accent-dark); text-decoration: underline; text-underline-offset: .2em; }
 
 @container edition (max-width: 50rem) {
@@ -142,11 +147,10 @@
   .developer-activity h3 { letter-spacing: .02em; gap: .25rem; text-wrap: balance; }
 }
 @media (pointer: coarse) {
-  .developer-activity h3 a { padding-block: .55rem; margin-block: -.55rem; }
   .developer-activity ol li { padding-block: .2rem; min-height: 2.75rem; }
   .developer-activity li a { display: inline-block; min-height: 2rem; align-content: center; max-width: 100%; }
   .developer-activity .nl-new li p { margin-top: .1rem; }
-  .developer-activity footer a { display: inline-flex; min-height: 2.75rem; align-items: center; }
+  .developer-activity footer a { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .25em; }
   .developer-activity footer { padding-block: .5rem; }
 }
 
@@ -283,7 +287,7 @@
     margin-bottom: .4mm;
     padding-bottom: .7mm;
   }
-  .edition-pair .developer-activity h3 > :is(span,a),
+  .edition-pair .developer-activity h3 > span,
   .edition-pair .developer-activity :is(small, li .nl-owner, footer) { font-size: 6.6pt; }
   .edition-pair .nl-layout { margin-bottom: .7mm; padding-top: 1.8mm; }
   .edition-pair .nl-rankings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
