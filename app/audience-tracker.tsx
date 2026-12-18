@@ -15,6 +15,8 @@ function report(measurement: Measurement) {
 }
 
 function actionFor(link: HTMLAnchorElement): Action | undefined {
+  const format = link.dataset.download;
+  if (format === "pdf" || format === "jpg" || format === "markdown") return format;
   if (link.matches(".pdf-tool")) return "pdf";
   if (link.matches(".share-download")) return "jpg";
   if (link.matches(".digest-download")) return "markdown";

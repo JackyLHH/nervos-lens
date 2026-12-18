@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
 import type { EditionFiles } from "../lib/edition";
 import { siteOrigin } from "../lib/site-origins";
@@ -20,7 +21,7 @@ export function LensMark() {
   );
 }
 
-function ToolIcon({ name }: { name: "share" | "download" | "close" }) {
+function ToolIcon({ name }: { name: "share" | "download" | "print" | "close" }) {
   return (
     <svg viewBox="0 0 24 24" height="20" width="20" fill="none" stroke="currentColor"
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -29,8 +30,86 @@ function ToolIcon({ name }: { name: "share" | "download" | "close" }) {
           <path d="m7.65 10.6 7.7-4.2M7.65 13.4l7.7 4.2" /></>
       ) : name === "download" ? (
         <path d="M12 2.5v12m-5-5 5 5 5-5M3 15v5.5h18V15" />
+      ) : name === "print" ? (
+        <path d="M6 8V3h12v5M6 17H3a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-3M6 14h12v7H6zM18 11h.5" />
       ) : <path d="M5 5l14 14M19 5 5 19" />}
     </svg>
+  );
+}
+
+function DownloadEdition({ files }: { files: EditionFiles }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const formats = [
+    { id: "markdown", label: "Markdown", detail: "Editable text and links", ext: "md", href: files.markdown },
+    { id: "jpg", label: "JPG", detail: "High-resolution image", ext: "jpg", href: files.jpg },
+    { id: "pdf", label: "PDF", detail: "Single-page A4 newspaper", ext: "pdf", href: files.pdf },
+  ];
+  return (
+    <>
+      <button type="button" aria-label="Download edition" title="Download edition" aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}>
+        <ToolIcon name="download" />
+      </button>
+      <dialog className="edition-dialog download-dialog" ref={dialog} aria-labelledby="download-heading"
+        onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+        <section className="download-sheet">
+          <button className="share-dismiss" type="button" aria-label="Close" onClick={() => dialog.current?.close()}>
+            <ToolIcon name="close" />
+          </button>
+          <p className="share-dateline">Nervos Today · {formatBriefingDate(files.day)}</p>
+          <h2 id="download-heading">Download this edition</h2>
+          {formats.map(({ id, label, detail, ext, href }) => (
+            <a key={id} className="download-format" data-download={id} href={href} download={files.name + "." + ext}
+              aria-label={"Download " + label} onClick={() => dialog.current?.close()}>
+              <strong>{label}</strong>
+              <span>{detail}</span>
+              <ToolIcon name="download" />
+            </a>
+          ))}
+        </section>
+      </dialog>
+    </>
+  );
+}
+
+function PrintEdition({ files }: { files: EditionFiles }) {
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const error = useRef<HTMLDialogElement>(null);
+  const loading = status === "loading";
+  function print() {
+    if (status === "ready") window.print();
+    else setStatus("loading");
+  }
+
+  return (
+    <>
+      <button type="button" className="print-tool" aria-label="Print edition" title={loading ? "Preparing print…" : "Print edition"}
+        aria-busy={loading} disabled={loading} onClick={print}>
+        <ToolIcon name="print" />
+      </button>
+      {(loading || status === "ready") && createPortal(
+        <Image className="edition-print" alt="" src={files.print} width={702} height={1027} unoptimized loading="eager"
+          onLoad={event => {
+            if (!event.currentTarget.isConnected) return;
+            setStatus("ready");
+            window.print();
+          }}
+          onError={() => { setStatus("error"); error.current?.showModal(); }} />,
+        document.body,
+      )}
+      <dialog className="edition-dialog download-dialog" ref={error} aria-labelledby="print-error"
+        onClick={event => { if (event.target === event.currentTarget) error.current?.close(); }}>
+        <section className="download-sheet">
+          <button className="share-dismiss" type="button" aria-label="Close" onClick={() => error.current?.close()}>
+            <ToolIcon name="close" />
+          </button>
+          <h2 id="print-error">Print view unavailable</h2>
+          <p>Open the single-page PDF to print this edition.</p>
+          <a className="share-action" href={files.pdf} target="_blank" rel="noopener noreferrer"
+            onClick={() => error.current?.close()}>Open PDF</a>
+        </section>
+      </dialog>
+    </>
   );
 }
 
@@ -109,9 +188,14 @@ export function ReadingTools({ files }: { files: EditionFiles | null }) {
         Aa
       </button>
       {files && <>
-        <a className="pdf-tool" download={files.name + ".pdf"} href={files.pdf} title="Download PDF" aria-label="Download PDF">
-          <ToolIcon name="download" />
-        </a>
+        {files.home ? <>
+          <DownloadEdition files={files} key={files.markdown} />
+          <PrintEdition files={files} key={files.print} />
+        </> : (
+          <a className="pdf-tool" download={files.name + ".pdf"} href={files.pdf} title="Download PDF" aria-label="Download PDF">
+            <ToolIcon name="download" />
+          </a>
+        )}
         <ShareEdition files={files} key={files.jpg} />
       </>}
     </div>

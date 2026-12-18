@@ -36,7 +36,9 @@ export function editionFiles(issue: PublishedDiscussionSummary, home: boolean) {
   const base = "/editions/" + name + (differentTelegram ? "-home" : "");
   const routeDay = issue.windowEnd.slice(0, 10);
   return {
-    day, name, pdf: base + ".pdf", jpg: base + ".jpg",
+    day, name, home, pdf: base + ".pdf", jpg: base + ".jpg",
+    markdown: "/api/briefings?day=" + routeDay + (home ? "&edition=home" : ""),
+    print: base + "-print.jpg",
     permalink: "/?view=digest&day=" + routeDay,
   };
 }
