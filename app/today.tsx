@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { SentimentColumn } from "./sentiment-column";
-import { Fragment } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
+import { balanceDigest } from "../lib/digest-layout";
 import { digestTitle, editionFigures } from "../lib/edition";
 import { editionArtworkPath } from "../lib/edition-artwork";
 import { briefingReportingDay, formatBriefingDate } from "../lib/daily-briefing-date";
@@ -139,8 +140,19 @@ function PublishedSummary({ summary, onOpenFeed }: {
   const lead = editionLead(summary);
   const groups = briefingHighlightGroups(summary).map(({ category, highlights }) => ({
     category, highlights: highlights.filter(item => item !== lead?.item),
-  }));
+  })).filter(group => group.highlights.length > 0);
   const remaining = summary.highlights.filter(item => item !== lead?.item);
+  const columns = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!columns.current) return;
+    const sections = Array.from(columns.current.querySelectorAll<HTMLElement>(".today-summary-group"));
+    const layout = () => balanceDigest(sections);
+    layout();
+    if (sections.length < 3 || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(layout);
+    sections.forEach(section => observer.observe(section, { box: "border-box" }));
+    return () => observer.disconnect();
+  }, [summary]);
   return (
     <>
       <Dateline summary={summary} />
@@ -168,8 +180,8 @@ function PublishedSummary({ summary, onOpenFeed }: {
         <section className="today-published-summary" aria-labelledby="today-published-summary-title">
           <h2 className="press-heading" id="today-published-summary-title">{digestTitle}</h2>
           {groups.length ? (
-            <div className="summary-columns">
-              {groups.map(({ category, highlights }, index) => highlights.length > 0 && (
+            <div className="summary-columns" ref={columns}>
+              {groups.map(({ category, highlights }, index) => (
                 <section className="today-summary-group" key={category} aria-labelledby={`today-summary-topic-${index}`}>
                   <h3 id={`today-summary-topic-${index}`} tabIndex={-1}>
                     <span aria-hidden="true">{sectionNumber(index)}</span>{category}

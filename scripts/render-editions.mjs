@@ -7,6 +7,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import { PDFDocument } from "pdf-lib";
 import { chromium } from "playwright-core";
+import { balanceDigest } from "../lib/digest-layout.ts";
 import { collectMarkets } from "./edition-markets.mjs";
 import { illustrationPrompt } from "./edition-artwork.mjs";
 
@@ -56,6 +57,7 @@ async function render(page, css, { files, markup }) {
     }
     if (document.body.scrollWidth > document.body.clientWidth + 1) throw new Error("Newspaper overflows");
   });
+  await page.locator(".today-summary-group").evaluateAll(balanceDigest);
   const pdf = await singlePage(page);
   await page.evaluate(() => document.documentElement.classList.add("jpg"));
   const jpg = await page.screenshot({ type: "jpeg", quality: 92, fullPage: true, animations: "disabled" });
