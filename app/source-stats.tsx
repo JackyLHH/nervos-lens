@@ -152,6 +152,10 @@ const telegramCounts = telegramLatestDay ? {
   last30Days: countTelegramMessages(30),
 } : null;
 
-export function TelegramSourceStats() {
-  return <SourceStats counts={telegramCounts} lastCollectedAt={telegramSummaryUpdatedAt} nextCollectedAt={null} />;
+export function TelegramSourceStats({ now }: { now: number | null }) {
+  const nextExport = now === null ? null : (Math.floor(now / day) + 1) * day;
+  return (
+    <SourceStats counts={telegramCounts} lastCollectedAt={telegramSummaryUpdatedAt}
+      lastCollectedLabel="Last summary" nextCollectedAt={nextExport} />
+  );
 }

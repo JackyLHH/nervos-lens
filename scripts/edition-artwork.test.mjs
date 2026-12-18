@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { crc32, deflateSync } from "node:zlib";
 import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categories.ts";
 import { editionArtworkPath } from "../lib/edition-artwork.ts";
 import { aggregateSentiment } from "./community-sentiment.mjs";
@@ -132,4 +133,73 @@ test("the daily diff cannot omit the asset or include unrelated files", async ()
   await assert.rejects(checkPublication(plan, [archive, "public/press/lead-2000-01-01.png"]), /Expected exactly/);
   await checkArtwork(join(import.meta.dirname, "../public/press/ckb-full-nodes.png"));
   await assert.rejects(checkArtwork(import.meta.filename), /PNG/);
+});
+
+function chunk(type, data = Buffer.alloc(0)) {
+  const bytes = Buffer.alloc(12 + data.length);
+  bytes.writeUInt32BE(data.length);
+  bytes.write(type, 4);
+  data.copy(bytes, 8);
+  bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
+  return bytes;
+}
+
+const signature = Buffer.from("89504e470d0a1a0a", "hex");
+const header = chunk("IHDR", Buffer.from("00000600000004000800000000", "hex"));
+const raster = Buffer.alloc(1537 * 1024);
+const idat = chunk("IDAT", deflateSync(raster));
+const end = chunk("IEND");
+
+function tempPng(t) {
+  const dir = mkdtempSync(join(tmpdir(), "lead-validation-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return join(dir, "new.png");
+}
+
+test("--verify returns the same blob id as git hash-object for a new PNG", t => {
+  const file = tempPng(t);
+  const data = deflateSync(raster);
+  const png = Buffer.concat([signature, header, chunk("IDAT", data.subarray(0, 5)), chunk("IDAT", data.subarray(5)), end]);
+  writeFileSync(file, png);
+  const expected = spawnSync("git", ["hash-object", file], { encoding: "utf8" });
+  assert.equal(expected.status, 0, expected.stderr);
+  const script = join(import.meta.dirname, "edition-artwork.mjs");
+  const result = spawnSync(process.execPath, [script, "--verify", file], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), { gitBlobSha: expected.stdout.trim(), bytes: png.length });
+});
+
+test("rejects bad CRCs, malformed chunk order, invalid compression and broken scanlines", async t => {
+  const file = tempPng(t);
+  const damaged = Buffer.from(idat);
+  damaged[10] ^= 1;
+  const badFilter = Buffer.from(raster);
+  badFilter[1537] = 5;
+  for (const [parts, error] of [
+    [[header, damaged, end], /CRC/],
+    [[header, idat, end.subarray(0, -1)], /Truncated/],
+    [[header, idat, end, end], /PNG end/],
+    [[header, header, idat, end], /critical/],
+    [[header, chunk("tEXt", Buffer.from("Title\0No raster")), end], /Incomplete/],
+    [[header, idat, chunk("tEXt"), idat, end], /IDAT order/],
+    [[header, chunk("IDAT", Buffer.from("bad deflate")), end], /compressed data/],
+    [[header, chunk("IDAT", deflateSync(raster.subarray(1))), end], /scanlines/],
+    [[header, chunk("IDAT", deflateSync(badFilter)), end], /filter/],
+  ]) {
+    writeFileSync(file, Buffer.concat([signature, ...parts]));
+    await assert.rejects(checkArtwork(file), error);
+  }
+});
+
+test("a press file is not its own duplicate, but a separate copy is rejected", async t => {
+  const file = tempPng(t);
+  const press = join(import.meta.dirname, "../public/press");
+  const lead = readdirSync(press).find(name => name.startsWith("lead-") && name.endsWith(".png"));
+  for (const name of ["ckb-full-nodes.png", lead].filter(Boolean)) {
+    const original = join(press, name);
+    await checkPublication({ add: [original], remove: [] }, ["data/discussion-summary.json", original]);
+    copyFileSync(original, file);
+    await assert.rejects(checkArtwork(file), /duplicates an existing PNG/);
+    await assert.rejects(checkPublication({ add: [file], remove: [] }, ["data/discussion-summary.json", file]), /duplicates/);
+  }
 });

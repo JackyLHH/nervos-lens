@@ -8,7 +8,7 @@ Nervos Lens is an independent English-language publication about the Nervos CKB 
 
 ## Read the newspaper
 
-- **[Nervos Today](https://nervoslens.top)** opens with the top story and an illustrated front page. **[Community Sentiment](docs/community-sentiment.md)** compares hot topics and community mood for the issue date and the past seven days. The **Ecosystem Digest** groups updates by topic and links to the original posts. The **Telegram Summary** covers the latest available day of community discussion.
+- **[Nervos Today](https://nervoslens.top)** opens with the top story and an illustrated front page. **[Community Sentiment](docs/community-sentiment.md)** compares hot topics and community mood for the issue date and the past seven days. The **Ecosystem Digest** groups updates by topic and links to the original posts. When available, the **Telegram Summary** covers the same UTC day as the issue.
 - **[Discussions](https://nervoslens.top/?view=feed)** opens with the past seven days of posts from X, Nervos Talk and Reddit, newest first. Search the feed or switch to the past 24 hours or 30 days. Telegram has a separate summary page.
 - **[Daily Briefing](https://nervoslens.top/?view=digest)** keeps 100 days of issues. Open a cover to read that UTC day's edition in a new tab. Download a single-page A4 PDF, a high-resolution JPG or the Markdown text.
 
@@ -27,9 +27,11 @@ The file includes numeric market figures, daily and weekly sentiment, the report
 | [X](https://nervoslens.top/?view=feed&source=x) | English summaries in List view and original-language X embeds in Cards view. Sort by views, replies, likes, reposts or date. | 00:00 and 12:00 |
 | [Nervos Talk](https://nervoslens.top/?view=feed&source=nervos-talk) | Forum topics with views, likes, replies and distinct participants. The author and each person who replies count once. | Hourly |
 | [Reddit](https://nervoslens.top/?view=feed&source=reddit) | Threads from r/NervosNetwork and across Reddit, ranked by score by default. Dates can be estimates and some engagement counts are unavailable. | 00:00 and 12:00 while free Tavily credits are available |
-| [Telegram](https://nervoslens.top/?view=feed&source=telegram) | One summary per completed UTC day across the included groups, with message and distinct user counts. Chat transcripts stay private. | When an editor publishes a summary |
+| [Telegram](https://nervoslens.top/?view=feed&source=telegram) | Daily summaries with message counts and distinct senders across the groups covered. | Local bot export at 00:00, supplemented by Telegram Desktop exports |
 
-The newspaper uses UTC for reporting dates and generation times. The discussion feed shows precise timestamps in your local time zone. The interface is in English. Original posts and forum titles retain their own language.
+The daily editorial task starts at 00:30 UTC for the previous UTC day. Publication follows source checks, illustration and layout review. The newspaper uses UTC for reporting dates and generation times. The discussion feed shows timestamps in your local time zone. Original posts and forum titles retain their own language.
+
+Only authorized Telegram messages contribute to AI summaries and sentiment analysis. The [local collection workflow](docs/operations.md#telegram) merges overlapping exports and counts each message once. Missing groups reduce coverage. The public site receives summaries and aggregate counts. The operator keeps raw bot exports off GitHub and Vercel.
 
 ## Run locally
 
@@ -62,7 +64,7 @@ node scripts/validate-discussion-summary.mjs
 npm run build
 ```
 
-Both development and production builds generate newspaper files. See the [maintainer guide](docs/operations.md) for deployment, scheduled collection, editorial checks, illustrations and Telegram imports. Keep credentials, private exports and unpublished drafts out of the repository.
+Both development and production builds generate newspaper files. See the [maintainer guide](docs/operations.md) for deployment, scheduled collection, editorial checks, illustrations and Telegram exports. Keep credentials, private exports and unpublished drafts out of the repository.
 
 ## License
 

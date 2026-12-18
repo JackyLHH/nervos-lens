@@ -33,6 +33,7 @@ function plain(value) {
 
 function automated(message, text) {
   return Boolean(message.from_is_bot || message.via_bot || message.is_bot || message.bot_id)
+    || /^Nervos\s+Lens\s+test$/i.test(text)
     || /(?:bot\b|机器人|群验证|Shieldy|Group Help|Miss Rose|Combot|Safeguard|Captcha|Join.?Guard)/i.test(clean(message.from))
     || /kindly move price\/trading discussion|if you receive a DM it is scam|to know more about the supply & issuance of \$CKB/i.test(text)
     || /(?:verify (?:you(?: are|'re)|that you|your identity)|prove you are human|click.*(?:verify|captcha)|will never (?:contact|message|dm) you first|^⚠.*(?:scam|诈骗)|请.*(?:完成|点击|进行).{0,8}验证|入群验证|谨防诈骗|管理员.{0,5}不会主动私聊)/i.test(text);
@@ -264,7 +265,7 @@ async function reddit(ctx) {
   }
 }
 
-export async function prepareSentiment({ end, prior = false, chats = [], xRows = [], snapshots = {}, fetcher = fetch, now = Date.now() }) {
+export async function prepareSentiment({ end, prior = false, chats = [], telegramPartial = false, xRows = [], snapshots = {}, fetcher = fetch, now = Date.now() }) {
   const window = range(end, prior, now);
   const ctx = { window, fetcher, snapshots, items: new Map(), gaps: new Set(), labels: xAnalysis(xRows) };
   await Promise.all(Object.keys(feeds).map(source => snapshot(source, ctx)));
@@ -274,6 +275,7 @@ export async function prepareSentiment({ end, prior = false, chats = [], xRows =
   if (snapshots.reddit) ctx.gaps.add('reddit:partial-comments');
   await Promise.all([!snapshots['nervos-talk'] && talk(ctx), !snapshots.reddit && reddit(ctx)]);
   const telegram = telegramItems(chats, window);
+  if (telegramPartial) ctx.gaps.add('telegram:partial');
   if (!telegram.some(item => item.day === end)) ctx.gaps.add('telegram:pending');
   const items = [...ctx.items.values(), ...telegram].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
   if (!items.length) throw new Error('No usable input for the requested reporting period.');
@@ -292,27 +294,47 @@ export async function writePrivate(path, data) {
   await writeFile(path, JSON.stringify(data) + '\n', { flag: 'wx', mode: 0o600 });
 }
 
+// A single frozen input for the daily count, summary and two sentiment periods.
+// Group IDs and the list of approved files belong to the operator's local job.
+export async function readTelegramBundle(path, end) {
+  const file = await lstat(path);
+  if (!file.isFile() || file.mode & 0o077 || file.size > 64 * 1024 * 1024) {
+    throw new Error('Expected a private, regular Telegram bundle of at most 64 MiB.');
+  }
+  const data = JSON.parse(await readFile(path, 'utf8'));
+  if (data?.version !== 1 || data.end !== end || typeof data.partial !== 'boolean'
+      || !Array.isArray(data.chats) || data.chats.length > 4
+      || new Set(data.chats.map(chat => chat?.id)).size !== data.chats.length) {
+    throw new Error('Invalid Telegram bundle or wrong reporting date.');
+  }
+  return data;
+}
+
 async function main() {
   const { values } = parseArgs({ options: {
     end: { type: 'string' }, prior: { type: 'boolean' }, out: { type: 'string' },
     telegram: { type: 'string', multiple: true, default: [] }, 'telegram-only': { type: 'boolean' }, 'x-rows': { type: 'string' },
+    'telegram-bundle': { type: 'string' },
     'x-snapshot': { type: 'string' }, 'forum-snapshot': { type: 'string' }, 'reddit-snapshot': { type: 'string' },
   } });
   const paths = { x: values['x-snapshot'], 'nervos-talk': values['forum-snapshot'], reddit: values['reddit-snapshot'] };
-  if (!values.out || values.telegram.length > 16 || (values['telegram-only'] && (!values.telegram.length || Object.values(paths).some(Boolean)))) {
-    throw new Error('Specify --end YYYY-MM-DD --out PRIVATE_FILE [--prior] [--telegram FILE (up to 16)] [--telegram-only] [--x-rows PRIVATE_FILE] [--x-snapshot FILE] [--forum-snapshot FILE] [--reddit-snapshot FILE].');
+  const bundlePath = values['telegram-bundle'];
+  if (!values.out || values.telegram.length > 16 || (bundlePath && values.telegram.length)
+      || (values['telegram-only'] && ((!values.telegram.length && !bundlePath) || Object.values(paths).some(Boolean)))) {
+    throw new Error('Specify --end YYYY-MM-DD --out PRIVATE_FILE [--prior] [--telegram FILE (up to 16) or --telegram-bundle FILE] [--telegram-only] [--x-rows PRIVATE_FILE] [--x-snapshot FILE] [--forum-snapshot FILE] [--reddit-snapshot FILE].');
   }
   const window = range(values.end, values.prior, Date.now());
   const snapshots = {};
   for (const [source, path] of Object.entries(paths)) {
     if (path) snapshots[source] = await readSnapshot(path, source);
   }
-  const chats = await Promise.all(values.telegram.map(readChat));
+  const bundle = bundlePath ? await readTelegramBundle(bundlePath, values.end) : null;
+  const chats = bundle?.chats ?? await Promise.all(values.telegram.map(readChat));
   const xRows = values['x-rows'] ? JSON.parse(await readFile(values['x-rows'], 'utf8')) : [];
   const data = values['telegram-only']
     ? { end: values.end, items: telegramItems(chats, window), telegramDay: telegramDayCounts(chats, values.end),
       partial: true, gaps: ['telegram-only'] }
-    : await prepareSentiment({ end: values.end, prior: values.prior, chats, xRows, snapshots });
+    : await prepareSentiment({ end: values.end, prior: values.prior, chats, telegramPartial: bundle?.partial, xRows, snapshots });
   await writePrivate(values.out, data);
   console.error(`Prepared ${data.items.length} private inputs. Gaps: ${data.gaps.join(', ') || 'none detected'}.`);
 }

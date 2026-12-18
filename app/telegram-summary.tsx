@@ -57,7 +57,7 @@ export function TelegramSummary() {
         ))}
       </ol>
       <p className="telegram-summary-scope">
-        Counts include text and media from the four imports. The statistics and summaries exclude messages from identified bots and Telegram service events. Each sender account is counted once per UTC day across the four chats.
+        Counts cover the available group exports for each UTC day. We count each message once and each identifiable sender once across groups. We exclude identified bots and service messages.
       </p>
     </section>
   );

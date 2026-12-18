@@ -14,7 +14,7 @@ Configure secrets on the server. Local read-only previews need none of these cre
 
 | Setting | Purpose |
 | --- | --- |
-| Private Vercel Blob store | Stores the published X and Reddit snapshots and private Telegram imports. The application checks for `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`. |
+| Private Vercel Blob store | Stores the X and Reddit snapshots and optional private admin imports. The local Telegram bot does not use Blob. The application checks for `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`. |
 | `CRON_SECRET` | Authenticates scheduled refresh, search and cleanup requests. |
 | `NERVOS_X_EXPORT_SECRET` | Shared only with the external X publisher. The receiver checks the `X-Nervos-Export-Key` header on snapshot uploads. |
 | `TAVILY_API_KEY` | Enables scheduled Reddit searches. The collector checks for the Researcher plan, available account and key credits, and disabled pay-as-you-go usage. |
@@ -70,19 +70,28 @@ Tavily-only dates are estimates in UTC. A missing score or reply count is unknow
 
 ### Telegram
 
-Sign in at `/admin` and upload one Telegram Desktop single-chat `result.json` at a time, up to 4 MiB. Check the import receipt against the expected message count and date range. Some exports contain only the exporting account's messages. See the [Telegram export schema](https://core.telegram.org/import-export#chat).
+The bot and its scheduler run on the operator’s Mac, outside this repository. The bot receives new messages from authorized groups after it joins and gains access. At 00:00 UTC the local export job writes one JSON file per connected group for the previous UTC day. Use the interval from 00:00 inclusive to the next 00:00 exclusive. A daily export can cover only the messages the bot received.
 
-Imports stay in private storage. Uploading a file does not publish a summary. The public site reads [daily summaries](../data/telegram-daily-summaries.ts) prepared separately from authorized material. Exclude bots and service messages. Count each sender once per completed UTC day across all included groups. The private import format omits sender IDs, so the receipt alone cannot establish distinct users.
+Before preparing the issue, check the export dates, group coverage and collector status. For groups awaiting an invitation, partial first days or collection gaps, add the authorized [Telegram Desktop JSON](https://core.telegram.org/import-export#chat) for the same dates to the private local input folder. Check that each export includes other participants’ messages. Keep the original files intact. Use the same group and sender ID format for both sources so overlaps count once.
 
-Publish only the summary and aggregate counts. The homepage uses the latest available summary. An archived issue includes the summary for its own reporting date when available. The Telegram source card counts messages over 1, 7 and 30 days ending on the latest summarized day.
+Use only messages approved for the intended AI analysis and public summary. For each completed day, record missing or partial groups privately and summarize the available material. If no approved text is available, omit that day’s Telegram section and continue with the other sources. A missing file is not evidence of a quiet day. If a late file changes coverage, rebuild the affected private inputs before any correction.
 
-For a day approved for public summary, run `node scripts/prepare-sentiment.mjs --telegram-only --end YYYY-MM-DD --out "$WORK/telegram.json"` with one `--telegram` argument per authorized export. The private output's `telegramDay` uses the completed UTC date passed to `--end`. It counts text and media, deduplicates messages within each group and counts each known sender once across groups. Check any missing senders and gaps in coverage. Use only the matching day's text in `items` for the summary. Media without captions contributes no opinion.
+For a day approved for public summary, set `REPORT_DAY` to the completed UTC date, `WORK` to a private temporary directory and `BUNDLE` to the local collector’s frozen input. A version 1 bundle is a private JSON file (mode 0600, up to 64 MiB) containing the inclusive `end` date, a boolean `partial` flag and a `chats` array with at most one consolidated entry per group. Include the previous 13 days for weekly comparisons. Use this same file for both commands.
 
-Publish the reviewed English paragraphs and the two public counts in `data/telegram-daily-summaries.ts` via a separate change before building the issue. Keep exports and intermediate files outside the checkout.
+```sh
+node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDLE" --telegram-only --out "$WORK/telegram.json"
+node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDLE" --prior --out "$WORK/input.json"
+```
+
+The first command prepares the private `telegramDay` counts. It counts text and available media, deduplicates messages within each group and counts each known sender once across groups. Check missing senders and coverage gaps. Use only the matching day’s text in `items` for the summary. Media without captions contributes no opinion. The second command prepares the full [sentiment input](community-sentiment.md). Use the same extra source options as for any other sentiment run.
+
+Publish the reviewed English paragraphs and the two public counts in [the daily summaries](../data/telegram-daily-summaries.ts) via a separate change before building the issue. Keep raw bot exports and intermediate files off GitHub and Vercel. The homepage and archived issues use only the summary for the issue’s reporting date. The Telegram card totals messages over 1, 7 and 30 UTC days ending on the latest summary date. **Last summary** records the update to the summaries. **Next collection** is the next scheduled bot export, shown in the reader’s local time.
+
+The optional `/admin` archive accepts one Telegram Desktop single-chat `result.json` at a time, up to 4 MiB. These uploads go to private Vercel Blob storage separately from local collection. They omit sender IDs and cannot establish distinct users. An upload neither authorizes AI processing nor publishes a summary.
 
 ## Publish a Daily Briefing
 
-The maintainer's Codex desktop task starts at 00:30 UTC and covers the previous UTC calendar day. The visible title and downloaded filenames use that day's date. The preparation script's `--date` option and the website's `day` query parameter use the **exclusive end date**, one day later.
+The maintainer's Codex desktop task is scheduled to start at 00:30 UTC and covers the previous UTC calendar day. Publication follows validation and deployment. The visible title and downloaded filenames use that day's date. The preparation script's `--date` option and the website's `day` query parameter use the **exclusive end date**, one day later.
 
 ### Prepare the evidence
 
@@ -133,7 +142,7 @@ node scripts/edition-artwork.mjs --prompt "$WORK/issue.json" > "$WORK/illustrati
 
 Generate a fresh **Nervos Today** illustration with the built-in image tool. The [template](../scripts/illustration-prompt.txt) receives just the headline and first highlight's text. Inspect an existing [engraving](../public/press/ckb-full-nodes.png) for style. Show the specific event or mechanism with dense crosshatching on white and one working part in vermilion. Check the image at full size and thumbnail size. Write `cover.alt` in English to describe the finished illustration (up to 240 characters).
 
-Save the approved 1536 × 1024 PNG (up to 8 MiB) outside the checkout until validation. Use the **UTC reporting date** from `windowStart` for the final filename, such as `public/press/lead-2026-12-17.png`. Never overwrite an earlier issue's art. If generation fails, keep the draft private and retry the same issue. For a verified day without any highlights, omit `cover` and skip image generation.
+Save the approved 1536 × 1024 PNG (up to 8 MiB) outside the checkout until validation. Run `node scripts/edition-artwork.mjs --verify "$WORK/lead.png"` on the original image. This checks the PNG data and rejects exact copies of earlier art. Keep the returned `gitBlobSha` to verify the bytes after upload. Use the **UTC reporting date** from `windowStart` for the final filename, such as `public/press/lead-2026-12-17.png`. Never overwrite an earlier issue's art. If generation fails, keep the draft private and retry the same issue. For a verified day without any highlights, omit `cover` and skip image generation.
 
 ### Validate and publish
 
@@ -155,7 +164,7 @@ git diff --cached --no-renames --name-only -z origin/main |
   node scripts/edition-artwork.mjs --check "$WORK/base.json" data/discussion-summary.json
 ```
 
-Review the [GitHub checks](../.github/workflows/discussion-summary.yml) and Vercel preview before merging. The renderer decodes the image when building the newspaper. Check the Top Story, archive preview, PDF and JPG. The Markdown download links to the same dated illustration. Leave evidence, prompts, temporary renders and market cache changes out of the daily commit.
+For a new illustration, compare its blob SHA at the proposed GitHub commit with the verified local `gitBlobSha`. If the bytes differ, stop and repeat the transfer from the verified file. Review the [GitHub checks](../.github/workflows/discussion-summary.yml) and Vercel preview before merging. The renderer decodes the image when building the newspaper. Check the Top Story, archive preview, PDF and JPG. The Markdown download links to the same dated illustration. Leave evidence, prompts, temporary renders and market cache changes out of the daily commit.
 
 ## Newspaper files
 
