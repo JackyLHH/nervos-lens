@@ -13,42 +13,44 @@ function state() {
   const projects = repos.map(({ name }, i) => [name, i]);
   return {
     now, repos,
-    leaders: {
-      day: { people, repos: projects },
-      week: { people: people.toReversed(), repos: projects.toReversed() },
-    },
+    leaders: { day: { people, repos: projects } },
     news: repos.map(repo => ({ ...repo, desc: "New on Fiber. Another sentence." })),
   };
 }
 
-test("retains Pulse order for both periods and distinguishes independent owners from organisations", () => {
+test("retains the 24-hour Pulse order and distinguishes independent owners from organisations", () => {
   const data = state();
   const result = parseDeveloperActivity(data);
   assert.equal(result.asOf, data.now);
   assert.deepEqual(result.day.people, ["user0", "user1", "user2", "user3", "user4"]);
-  assert.equal(result.week.people[0], "user6");
   assert.deepEqual(result.day.projects, [
     { repo: "alice/project", organisation: null },
     { repo: "nervosnetwork/fiber", organisation: "Nervos core" },
     { repo: "team/demo", organisation: "team" },
   ]);
-  assert.deepEqual(result.week.projects, result.day.projects.toReversed());
   assert.equal(result.news[0].organisation, null);
   assert.equal(result.news[0].description, "New on Fiber.");
   assert.doesNotMatch(JSON.stringify(result), /avatar/);
 });
 
-test("limits daily and weekly rankings to five, and shares one list of three recent projects", () => {
+test("returns only the daily top five and four newest distinct projects", () => {
   const data = state();
   const rows = Array.from({ length: 8 }, (_, index) => ["team/item-" + index, index]);
   data.leaders.day.repos = rows;
-  data.leaders.week.repos = rows.toReversed();
+  data.leaders.week = { repos: rows.toReversed(), people: [] };
   data.news = rows.map(([name]) => ({ name, group: "team" }));
+  data.news.splice(1, 0, null, { name: "invalid" }, { name: "Team/Item-0" });
   const result = parseDeveloperActivity(data);
   assert.equal(result.day.projects.length, 5);
-  assert.equal(result.week.projects.length, 5);
-  assert.deepEqual(result.news.map(item => item.repo), ["team/item-0", "team/item-1", "team/item-2"]);
+  assert.equal(Object.hasOwn(result, "week"), false);
+  assert.deepEqual(result.news.map(item => item.repo), ["team/item-0", "team/item-1", "team/item-2", "team/item-3"]);
   assert.equal(result.news[0].description, "");
+});
+
+test("keeps a short list without duplicating projects or merging different owners", () => {
+  const data = state();
+  data.news = [{ name: "alice/demo" }, { name: "bob/demo" }, { name: "alice/demo" }, {}];
+  assert.deepEqual(parseDeveloperActivity(data).news.map(item => item.repo), ["alice/demo", "bob/demo"]);
 });
 
 test("skips malformed names, allows quiet periods and rejects broken snapshots", () => {

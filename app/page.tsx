@@ -14,7 +14,7 @@ const getActivity = unstable_cache(async () => {
   });
   if (!response.ok) throw new Error(`CKB Pulse returned ${response.status}`);
   return parseDeveloperActivity(await response.json());
-}, ["ckb-pulse-activity-v1"], { revalidate });
+}, ["ckb-pulse-activity-v2"], { revalidate });
 
 export default async function Page() {
   const activity = await getActivity().catch(() => {

@@ -1,12 +1,18 @@
-"use client";
-
-import { useState } from "react";
 import type { DeveloperActivitySnapshot, PulseProject } from "../lib/developer-activity";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
 import "./developer-activity.css";
 
 const pulse = "https://pulse.lusocryptolabs.com/";
-const periods = { day: "Past 24 hours", week: "Past 7 days" } as const;
+
+function RankingHeading({ children }: { children: string }) {
+  return (
+    <h3>
+      {children}
+      <span className="nl-day">Past 24 hours</span>
+      <span className="nl-day-short" title="Past 24 hours">24h</span>
+    </h3>
+  );
+}
 
 function Project({ project }: { project: PulseProject }) {
   const { repo, organisation } = project;
@@ -23,31 +29,21 @@ function Project({ project }: { project: PulseProject }) {
 }
 
 export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySnapshot | null }) {
-  const [period, setPeriod] = useState<keyof typeof periods>("day");
-  const ranking = snapshot?.[period];
   return (
     <section className="developer-activity" aria-labelledby="developer-activity-heading">
       <h2 className="press-heading" id="developer-activity-heading">Developer Activity</h2>
-      {snapshot && ranking ? <>
-        <div className="nl-filter">
-          <div role="group" aria-label="Activity period">
-            {(["day", "week"] as const).map(id => (
-              <button key={id} type="button" aria-pressed={period === id}
-                onClick={() => setPeriod(id)}>{periods[id]}</button>
-            ))}
-          </div>
-        </div>
-        <div className="nl-rankings" aria-live="polite" aria-atomic="true">
+      {snapshot ? <div className="nl-layout">
+        <div className="nl-rankings">
           <section>
-            <h3>Most active projects</h3>
-            {ranking.projects.length ? <ol>
-              {ranking.projects.map(project => <li key={project.repo}><span><Project project={project} /></span></li>)}
+            <RankingHeading>Most active projects</RankingHeading>
+            {snapshot.day.projects.length ? <ol>
+              {snapshot.day.projects.map(project => <li key={project.repo}><span><Project project={project} /></span></li>)}
             </ol> : <p className="nl-empty">No projects ranked for this period.</p>}
           </section>
           <section>
-            <h3>Most active people</h3>
-            {ranking.people.length ? <ol>
-              {ranking.people.map(login => (
+            <RankingHeading>Most active people</RankingHeading>
+            {snapshot.day.people.length ? <ol>
+              {snapshot.day.people.map(login => (
                 <li key={login}><span>
                   <a href={pulse + "?person=" + encodeURIComponent(login) + "&lang=en"} target="_blank" rel="noopener noreferrer">
                     <span className="nl-at">@</span>{login}
@@ -68,9 +64,9 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
             ))}
           </ul>
         </section>}
-      </> : <p className="nl-empty">Rankings are temporarily unavailable. Visit CKB Pulse for the latest activity.</p>}
+      </div> : <p className="nl-empty">Rankings are temporarily unavailable. Visit CKB Pulse for the latest activity.</p>}
       <footer>
-        <span>Source <a href={pulse + "digest?p=" + period + "&lang=en"} target="_blank" rel="noopener noreferrer">
+        <span>Source <a href={pulse + "digest?p=day&lang=en"} target="_blank" rel="noopener noreferrer">
           CKB Pulse <span aria-hidden="true">↗</span>
         </a></span>
         {snapshot && <time dateTime={snapshot.asOf}>

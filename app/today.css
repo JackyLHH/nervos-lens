@@ -1,6 +1,9 @@
 .today-overview {
   min-width: 0;
   container: edition / inline-size;
+  --ranking-heading: 720 .76rem/1.55 var(--font);
+  --ranking-entry: 590 calc(1.08rem * var(--body-zoom))/1.25 var(--serif);
+  --ranking-number: 550 .76em/1 var(--mono);
   --column-gap: clamp(1.2rem, 2.25vw, 2.75rem);
   --article-size: calc(clamp(1.1rem, 1.37vw, 1.28rem) * var(--body-zoom));
 }
@@ -420,12 +423,12 @@
 }
 .sentiment-period h3 {
   margin-top: .83rem; color: var(--ink); border-bottom: 1px solid; padding-bottom: .2rem;
-  text-transform: uppercase; font: 720 .76rem/1.55 var(--font); letter-spacing: .085em;
+  text-transform: uppercase; font: var(--ranking-heading); letter-spacing: .085em;
 }
 .sentiment-period ol { padding: 0; margin: 0; list-style: none; }
-.sentiment-period li { display: flex; align-items: baseline; gap: .66em; font: 590 1.08rem/1.25 var(--serif); padding-block: .33rem; }
+.sentiment-period li { display: flex; align-items: baseline; gap: .66em; font: var(--ranking-entry); padding-block: .33rem; }
 .sentiment-period li + li { border-top: 1px dotted #a8a092; }
-.sentiment-period li span, .sentiment-period li b { font: 550 .76em/1 var(--mono); color: var(--accent-dark); }
+.sentiment-period li span, .sentiment-period li b { font: var(--ranking-number); color: var(--accent-dark); }
 .sentiment-period li b { margin-left: auto; }
 .sentiment-period dl, .sentiment-period dd { margin: 0; }
 .sentiment-scale > div { display: flex; gap: 0; margin-block: .55rem .4rem; }
