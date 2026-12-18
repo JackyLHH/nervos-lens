@@ -3,6 +3,7 @@ import { formatBriefingDate } from "../lib/daily-briefing-date";
 import "./developer-activity.css";
 
 const pulse = "https://pulse.lusocryptolabs.com/";
+const digest = pulse + "digest?p=day&lang=en";
 
 function RankingHeading({ children }: { children: string }) {
   return (
@@ -54,7 +55,12 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
           </section>
         </div>
         {snapshot.news.length > 0 && <section className="nl-new">
-          <h3>New projects <span>Past 14 days</span></h3>
+          <h3>
+            New projects
+            <a href={digest + "#:~:text=New%20CKB%20projects"} target="_blank" rel="noopener noreferrer">
+              More New Projects <span aria-hidden="true">↗</span>
+            </a>
+          </h3>
           <ul>
             {snapshot.news.map(project => (
               <li key={project.repo}>
@@ -66,7 +72,7 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
         </section>}
       </div> : <p className="nl-empty">Rankings are temporarily unavailable. Visit CKB Pulse for the latest activity.</p>}
       <footer>
-        <span>Source <a href={pulse + "digest?p=day&lang=en"} target="_blank" rel="noopener noreferrer">
+        <span>Source <a href={digest} target="_blank" rel="noopener noreferrer">
           CKB Pulse <span aria-hidden="true">↗</span>
         </a></span>
         {snapshot && <time dateTime={snapshot.asOf}>

@@ -25,7 +25,7 @@
   text-transform: uppercase;
   letter-spacing: .085em;
 }
-.developer-activity h3 span {
+.developer-activity h3 > :is(span, a) {
   color: var(--subtle);
   font: 550 .79rem/1 var(--font);
   white-space: nowrap;
@@ -124,7 +124,7 @@
   font: 500 .81rem/1.4 var(--font);
   color: var(--subtle);
 }
-.developer-activity footer a { color: var(--ink); font-weight: 650; text-decoration-color: var(--accent); text-underline-offset: .2em; }
+.developer-activity :is(footer, h3) a { color: var(--ink); font-weight: 650; text-decoration: underline var(--accent); text-underline-offset: .2em; }
 .developer-activity a:is(:hover,:focus-visible) { color: var(--accent-dark); text-decoration: underline; text-underline-offset: .2em; }
 
 @container edition (max-width: 50rem) {
@@ -147,6 +147,7 @@
   .developer-activity h3 { letter-spacing: .02em; gap: .25rem; text-wrap: balance; }
 }
 @media (pointer: coarse) {
+  .developer-activity h3 a { padding-block: .55rem; margin-block: -.55rem; }
   .developer-activity ol li { padding-block: .2rem; min-height: 2.75rem; }
   .developer-activity li a { display: inline-block; min-height: 2rem; align-content: center; max-width: 100%; }
   .developer-activity .nl-new li p { margin-top: .1rem; }
