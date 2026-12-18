@@ -1,0 +1,90 @@
+// Pulse ranks GitHub activity itself. Keep its order and project affiliations,
+// without forwarding counts, avatars, or the event history to the browser.
+export type PulseProject = { repo: string; organisation: string | null };
+type Rankings = { projects: PulseProject[]; people: string[] };
+export type DeveloperActivitySnapshot = {
+  asOf: string;
+  day: Rankings;
+  week: Rankings;
+  news: (PulseProject & { description: string })[];
+};
+
+const organisations = new Map([
+  ["nervosnetwork", "Nervos core"], ["ckb-devrel", "CKB DevRel"],
+  ["Nervos-Community-Catalyst", "Community Catalyst"], ["ckb-js", "CKB JS"],
+  ["cryptape", "Cryptape"], ["nervina-labs", "Nervina Labs"],
+  ["sporeprotocol", "Spore"], ["utxostack", "UTXO Stack"],
+]);
+
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function login(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z\d][a-z\d-]{0,38}$/i.test(value);
+}
+
+function project(repo: unknown, group: unknown): PulseProject | null {
+  if (typeof repo !== "string") return null;
+  const parts = repo.split("/");
+  if (parts.length !== 2 || !login(parts[0]) || !/^[\w.-]{1,100}$/.test(parts[1]) || /^\.+$/.test(parts[1])) return null;
+  const label = typeof group === "string" && group.trim() ? group.trim().slice(0, 80) : parts[0];
+  return { repo, organisation: label === "builders" ? null : organisations.get(label) ?? label };
+}
+
+// Keep the initial edition's edited copy while the same repositories are new.
+const introductions = new Map([
+  ["NSEVEjk0/vouch", "Uses Fiber hold invoices to guarantee paid replies."],
+  ["Supercoolkayy/fanrelay-fiber", "Rewards musicians and promoters separately for song campaigns."],
+  ["xElvolution/pulsepos", "Splits sales revenue at checkout and streams wages over Fiber."],
+]);
+
+function description(repo: string, value: unknown) {
+  const text = introductions.get(repo) ?? (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
+  const sentence = text.match(/^.{1,140}?[.!?](?=\s|$)/)?.[0];
+  if (sentence || text.length <= 140) return sentence ?? text;
+  return text.slice(0, 139).replace(/\s+\S*$/, "") + "…";
+}
+
+export function parseDeveloperActivity(data: unknown): DeveloperActivitySnapshot {
+  if (!record(data) || !record(data.leaders) || !Array.isArray(data.repos) || !Array.isArray(data.news)
+    || typeof data.now !== "string" || !Number.isFinite(Date.parse(data.now))) {
+    throw new Error("Invalid CKB Pulse snapshot");
+  }
+  const groups = new Map<string, unknown>();
+  for (const repo of data.repos) {
+    if (record(repo) && typeof repo.name === "string") groups.set(repo.name, repo.group);
+  }
+
+  function rankings(period: unknown): Rankings {
+    if (!record(period) || !Array.isArray(period.repos) || !Array.isArray(period.people)) {
+      throw new Error("Invalid CKB Pulse rankings");
+    }
+    const projects: PulseProject[] = [];
+    const people: string[] = [];
+    for (const row of period.repos) {
+      if (!Array.isArray(row)) continue;
+      const item = project(row[0], groups.get(row[0]));
+      if (item) projects.push(item);
+      if (projects.length === 5) break;
+    }
+    for (const row of period.people) {
+      if (Array.isArray(row) && login(row[0])) people.push(row[0]);
+      if (people.length === 5) break;
+    }
+    return { projects, people };
+  }
+
+  // Both periods share the same newest-first 14-day list.
+  const news: DeveloperActivitySnapshot["news"] = [];
+  for (const entry of data.news) {
+    if (!record(entry)) continue;
+    const item = project(entry.name, entry.group);
+    if (item) news.push({ ...item, description: description(item.repo, entry.desc) });
+    if (news.length === 3) break;
+  }
+  return {
+    asOf: new Date(data.now).toISOString(),
+    day: rankings(data.leaders.day), week: rankings(data.leaders.week), news,
+  };
+}

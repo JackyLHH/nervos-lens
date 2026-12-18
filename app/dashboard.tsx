@@ -7,6 +7,7 @@ import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, t
 import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
 import { editionFiles, telegramSummaryTitle } from "../lib/edition";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
+import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { Methodology } from "./methodology";
 import { DailyDigest } from "./daily-digest";
@@ -82,7 +83,10 @@ function countSourceTopics(items: readonly Topic[], source: SourceId, now: numbe
   return counts;
 }
 
-export default function Dashboard({ publishedIssues }: { publishedIssues: readonly PublishedDiscussionSummary[] }) {
+export default function Dashboard({ publishedIssues, activity }: {
+  publishedIssues: readonly PublishedDiscussionSummary[];
+  activity: DeveloperActivitySnapshot | null;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const [forumResult, setForumResult] = useState<ForumResult | null>(null);
@@ -455,7 +459,7 @@ export default function Dashboard({ publishedIssues }: { publishedIssues: readon
       <div className="workspace">
         <main id="main" tabIndex={-1} className="main-content newsprint" data-view={view} key={view}>
           {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
-            <TodayOverview publishedSummary={publishedSummary} onOpenFeed={() => openFeed()} />
+            <TodayOverview publishedSummary={publishedSummary} onOpenFeed={() => openFeed()} activity={activity} />
           )}
 
           {view === "methodology" && <Methodology latest={publishedSummary} />}

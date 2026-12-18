@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { MarketFigure } from "./market-figure";
 import { SentimentColumn } from "./sentiment-column";
+import { DeveloperActivity } from "./developer-activity";
+import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import { Fragment, useLayoutEffect, useRef } from "react";
 import { balanceDigest } from "../lib/digest-layout";
 import { digestTitle, editionFigures } from "../lib/edition";
@@ -16,6 +18,7 @@ type Highlight = PublishedDiscussionSummary["highlights"][number];
 type TodayOverviewProps = {
   publishedSummary?: PublishedDiscussionSummary | null;
   onOpenFeed: () => void;
+  activity: DeveloperActivitySnapshot | null;
 };
 
 const plates = {
@@ -195,10 +198,11 @@ function PublishedSummary({ summary, onOpenFeed }: {
   );
 }
 
-export function TodayContent({ publishedSummary, reportingDay, onOpenFeed }: {
+export function TodayContent({ publishedSummary, reportingDay, onOpenFeed, activity }: {
   publishedSummary: PublishedDiscussionSummary | null;
   reportingDay?: string;
   onOpenFeed?: () => void;
+  activity?: DeveloperActivitySnapshot | null;
 }) {
   const { summary, telegram } = getTodayContent(publishedSummary, reportingDay);
   return (
@@ -206,6 +210,7 @@ export function TodayContent({ publishedSummary, reportingDay, onOpenFeed }: {
       <Nameplate archived={reportingDay !== undefined} />
       {summary ? <PublishedSummary summary={summary} onOpenFeed={onOpenFeed} />
         : <p className="no-edition">No briefing is available yet.</p>}
+      {activity !== undefined && <DeveloperActivity snapshot={activity} />}
       {telegram && <TelegramSummarySection summary={telegram} />}
       <div className="paper-end" aria-hidden="true">✦ ✦ ✦</div>
       <footer className="paper-domain">{new URL(siteOrigin).hostname}</footer>
@@ -213,10 +218,10 @@ export function TodayContent({ publishedSummary, reportingDay, onOpenFeed }: {
   );
 }
 
-export function TodayOverview({ publishedSummary = null, onOpenFeed }: TodayOverviewProps) {
+export function TodayOverview({ publishedSummary = null, onOpenFeed, activity }: TodayOverviewProps) {
   return (
     <div className="today-overview">
-      <TodayContent publishedSummary={publishedSummary} onOpenFeed={onOpenFeed} />
+      <TodayContent publishedSummary={publishedSummary} onOpenFeed={onOpenFeed} activity={activity} />
     </div>
   );
 }
