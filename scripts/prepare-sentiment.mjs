@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { redditDiscussionUrl } from '../lib/discussion-summary-sources.ts';
 import { siteOrigin } from '../lib/site-origins.ts';
+import { isTalkTopicAuthor, resolveTalkPosts } from './talk-posts.mjs';
 
 const dayMs = 86_400_000;
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -163,15 +164,20 @@ async function snapshot(source, ctx) {
       || data.status && data.status !== 'active' || data.collection?.complete === false) gaps.add(source + ':stale');
     if (data.hasMore && !data.items.some(row => timestamp(row?.publishedAt) <= window.start)) gaps.add(source + ':truncated');
     for (const row of data.items) {
-      const time = when(timestamp(row?.publishedAt), window);
-      if (!time) continue;
+      const published = timestamp(row?.publishedAt);
+      const time = when(published, window);
+      // An old topic can identify the author of a new reply without casting a vote.
+      const olderTopic = source === 'nervos-talk' && published < window.start;
+      if (!time && !olderTopic) continue;
       const match = typeof row.url === 'string' && urlPattern.exec(row.url);
       const text = clean(row.title);
       if (!match || row.source !== source || row.id !== source + ':' + match.groups.id || !text || row.publishedAtEstimated) {
-        gaps.add(source + ':uncertain-records');
+        if (time) gaps.add(source + ':uncertain-records');
         continue;
       }
       const { id, url } = row;
+      if (source === 'nervos-talk') ctx.talkTopics.set(id, row);
+      if (!time) continue;
       const engagement = count(row.replyCount) + count(row.likeCount) + count(row.score) + count(row.repostCount);
       const xAnalysis = source === 'x' ? labels.get(id) : undefined;
       if (source === 'x' && !xAnalysis) gaps.add('x:summary-only');
@@ -182,39 +188,23 @@ async function snapshot(source, ctx) {
   }
 }
 
-// Discourse's chronological post stream includes new replies even to topics
-// that have aged out of the site's topic list. Never count a bumped topic twice.
-async function talk(ctx) {
-  const { fetcher, window, items, gaps } = ctx;
-  let before = Number.MAX_SAFE_INTEGER;
-  try {
-    for (let page = 0; page < 40; page++) {
-      const path = 'https://talk.nervos.org/posts.json' + (page ? '?before=' + before : '');
-      const { latest_posts: posts } = await json(fetcher, path);
-      if (!Array.isArray(posts)) break;
-      if (!posts.length) return;
-      for (const post of posts) {
-        const time = when(timestamp(post?.created_at), window);
-        if (!time || post.post_type !== 1 || post.hidden || post.deleted_at || post.user_deleted
-          || !count(post.id) || !count(post.topic_id) || !count(post.post_number)) continue;
-        const first = post.post_number === 1;
-        const id = first ? 'nervos-talk:' + post.topic_id : 'nervos-talk:post:' + post.id;
-        const context = clean(post.topic_title) || items.get(id)?.text || '';
-        const raw = (clean(post.raw) || clean(post.cooked).replace(/<[^>]+>/g, ' '))
-          .replace(/\[quote[^\]]*\][\s\S]*?\[\/quote\]/gi, ' ').trim();
-        if (!raw) continue;
-        const like = Array.isArray(post.actions_summary) ? post.actions_summary.find(a => a?.id === 2)?.count : 0;
-        const url = 'https://talk.nervos.org/t/' + post.topic_id + (first ? '' : '/' + post.post_number);
-        items.set(id, { id, source: 'nervos-talk', ...time, url, text: first ? context + '\n' + raw : raw, context,
-          author: clean(post.username) || undefined, engagement: count(post.reply_count) + count(like) });
-      }
-      const last = posts.at(-1);
-      if (timestamp(last?.created_at) < window.start) return;
-      if (!count(last?.id) || last.id >= before) break;
-      before = last.id;
-    }
-  } catch { /* Keep all successfully fetched replies and fallback titles. */ }
-  gaps.add('nervos-talk:partial-stream');
+async function talk(ctx, path, now) {
+  const { fetcher, window, items, gaps, snapshots, talkTopics } = ctx;
+  const { posts, complete } = await resolveTalkPosts({
+    path, fetcher, ...window, now, offline: Boolean(snapshots['nervos-talk']),
+  });
+  if (!complete) gaps.add('nervos-talk:partial-stream');
+  for (const post of posts) {
+    const { id, source, topicId, postNumber, url, publishedAt, engagement } = post;
+    const first = postNumber === 1;
+    const topic = talkTopics.get('nervos-talk:' + topicId);
+    const context = clean(post.context) || clean(topic?.title);
+    const author = clean(post.author) || (first && clean(topic?.author)) || undefined;
+    const isTopicAuthor = isTalkTopicAuthor(post, topic?.author);
+    // The first post replaces its headline. Each reply has its own ID and UTC day.
+    items.set(id, { id, source, topicId, postNumber, url, ...when(timestamp(publishedAt), window), engagement, context, author, isTopicAuthor,
+      text: first && context ? context + '\n' + post.text : post.text });
+  }
 }
 
 function redditText(value) {
@@ -265,15 +255,15 @@ async function reddit(ctx) {
   }
 }
 
-export async function prepareSentiment({ end, prior = false, chats = [], telegramPartial = false, xRows = [], snapshots = {}, fetcher = fetch, now = Date.now() }) {
+export async function prepareSentiment({ end, prior = false, chats = [], telegramPartial = false, xRows = [], snapshots = {},
+  talkPostsPath, fetcher = fetch, now = Date.now() }) {
   const window = range(end, prior, now);
-  const ctx = { window, fetcher, snapshots, items: new Map(), gaps: new Set(), labels: xAnalysis(xRows) };
+  const ctx = { window, fetcher, snapshots, items: new Map(), talkTopics: new Map(), gaps: new Set(), labels: xAnalysis(xRows) };
   await Promise.all(Object.keys(feeds).map(source => snapshot(source, ctx)));
   // A supplied snapshot replaces all network calls for its source. The three
   // snapshots together therefore also work on a completely offline machine.
-  if (snapshots['nervos-talk']) ctx.gaps.add('nervos-talk:partial-stream');
   if (snapshots.reddit) ctx.gaps.add('reddit:partial-comments');
-  await Promise.all([!snapshots['nervos-talk'] && talk(ctx), !snapshots.reddit && reddit(ctx)]);
+  await Promise.all([talk(ctx, talkPostsPath, now), !snapshots.reddit && reddit(ctx)]);
   const telegram = telegramItems(chats, window);
   if (telegramPartial) ctx.gaps.add('telegram:partial');
   if (!telegram.some(item => item.day === end)) ctx.gaps.add('telegram:pending');
@@ -314,14 +304,14 @@ async function main() {
   const { values } = parseArgs({ options: {
     end: { type: 'string' }, prior: { type: 'boolean' }, out: { type: 'string' },
     telegram: { type: 'string', multiple: true, default: [] }, 'telegram-only': { type: 'boolean' }, 'x-rows': { type: 'string' },
-    'telegram-bundle': { type: 'string' },
+    'telegram-bundle': { type: 'string' }, 'talk-posts': { type: 'string' },
     'x-snapshot': { type: 'string' }, 'forum-snapshot': { type: 'string' }, 'reddit-snapshot': { type: 'string' },
   } });
   const paths = { x: values['x-snapshot'], 'nervos-talk': values['forum-snapshot'], reddit: values['reddit-snapshot'] };
   const bundlePath = values['telegram-bundle'];
   if (!values.out || values.telegram.length > 16 || (bundlePath && values.telegram.length)
-      || (values['telegram-only'] && ((!values.telegram.length && !bundlePath) || Object.values(paths).some(Boolean)))) {
-    throw new Error('Specify --end YYYY-MM-DD --out PRIVATE_FILE [--prior] [--telegram FILE (up to 16) or --telegram-bundle FILE] [--telegram-only] [--x-rows PRIVATE_FILE] [--x-snapshot FILE] [--forum-snapshot FILE] [--reddit-snapshot FILE].');
+      || (values['telegram-only'] && ((!values.telegram.length && !bundlePath) || values['talk-posts'] || Object.values(paths).some(Boolean)))) {
+    throw new Error('Specify --end YYYY-MM-DD --out PRIVATE_FILE [--prior] [--telegram FILE (up to 16) or --telegram-bundle FILE] [--telegram-only] [--x-rows PRIVATE_FILE] [--x-snapshot FILE] [--forum-snapshot FILE] [--talk-posts FILE] [--reddit-snapshot FILE].');
   }
   const window = range(values.end, values.prior, Date.now());
   const snapshots = {};
@@ -334,7 +324,8 @@ async function main() {
   const data = values['telegram-only']
     ? { end: values.end, items: telegramItems(chats, window), telegramDay: telegramDayCounts(chats, values.end),
       partial: true, gaps: ['telegram-only'] }
-    : await prepareSentiment({ end: values.end, prior: values.prior, chats, telegramPartial: bundle?.partial, xRows, snapshots });
+    : await prepareSentiment({ end: values.end, prior: values.prior, chats, telegramPartial: bundle?.partial, xRows, snapshots,
+      talkPostsPath: values['talk-posts'] });
   await writePrivate(values.out, data);
   console.error(`Prepared ${data.items.length} private inputs. Gaps: ${data.gaps.join(', ') || 'none detected'}.`);
 }

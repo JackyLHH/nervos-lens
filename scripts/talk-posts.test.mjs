@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { refreshTalkPosts, resolveTalkPosts } from './talk-posts.mjs';
+import { verifyTalkInputs } from './verify-talk-inputs.mjs';
+
+const stop = Date.parse('2026-12-18T00:00:00Z');
+const day = 86_400_000;
+const start = stop - day;
+const now = stop + 180_000;
+const iso = t => new Date(t).toISOString();
+const post = (id, created, extra = {}) => ({
+  id, created_at: iso(created), post_number: id, topic_id: 41, topic_title: 'Older thread', post_type: 1,
+  username: 'member', user_id: 11, raw: 'Update', ...extra,
+});
+const old = post(2, stop - 21 * day);
+const page = (...latest_posts) => Response.json({ latest_posts });
+
+test('only original public speech, dated by creation with verified author and UTC boundary', async () => {
+  const fetcher = async url => url.includes('latest.json') ? Response.json({ topic_list: { topics: [
+    { id: 41, posters: [{ user_id: 11, description: 'Original Poster, Most Recent Poster' }] },
+  ] } }) : page(
+    post(16, stop), post(15, stop - 1, { raw: '[quote]a [quote]b[/quote]c[/quote]\n> old\nMy view.' }),
+    post(14, stop - 2, { user_id: 10, updated_at: iso(now) }), post(14, stop - 2),
+    post(13, stop - 3, { hidden: true }), post(12, stop - 4, { deleted_at: iso(now) }),
+    post(11, stop - 5, { post_type: 2 }), post(10, stop - 6, { user_deleted: true }),
+    post(9, stop - 7, { archetype: 'private_message' }), post(8, stop - 8, { raw: '[quote]only[/quote]' }),
+    post(7, start, { raw: '', cooked: '<aside class="quote">other words</aside><p>Answer</p>' }),
+    post(6, start - 1, { updated_at: iso(stop - 5) }), old);
+  const stream = await resolveTalkPosts({ start, stop, now, fetcher });
+  assert.equal(stream.complete, true);
+  assert.deepEqual(stream.posts.map(p => [p.postNumber, p.text, p.isTopicAuthor]),
+    [[15, 'My view.', true], [14, 'Update', false], [7, 'Answer', true]]);
+});
+
+test('hourly overlap drops a removed reply, preserves earlier days and refreshes after midnight', async () => {
+  const previous = await refreshTalkPosts({ now, fetcher: async url => url.includes('latest.json')
+    ? new Response(null, { status: 429 }) : page(post(9, start), post(8, start - day), old) });
+  assert.equal(previous.posts[0].isTopicAuthor, null);
+  const next = await refreshTalkPosts({ now, previous, fetcher: async () => page(post(11, stop), post(8, start - day)) });
+  assert.deepEqual(next.posts.map(p => p.postNumber), [11, 8]);
+  const later = await refreshTalkPosts({ now: now + day, previous: next, fetcher: async () => page(post(11, stop), old) });
+  assert.deepEqual(later.posts.map(p => p.postNumber), [11]);
+  assert.equal(later.from, iso(stop - 13 * day));
+  await assert.rejects(refreshTalkPosts({ now, previous, fetcher: async () => page() }), /Kept/);
+  await assert.rejects(refreshTalkPosts({ now, previous, fetcher: async () => new Response(null, { status: 429 }) }), /Kept/);
+});
+
+test('an interrupted page sequence retains available replies and cannot certify full coverage', async () => {
+  const previous = await refreshTalkPosts({ now, fetcher: async () => page(post(5, start), old) });
+  const result = await refreshTalkPosts({ now, previous, fetcher: async url => url.includes('before=')
+    ? new Response(null, { status: 429 }) : page(post(8, stop)) });
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.posts.map(p => p.postNumber), [8, 5]);
+  const loop = await resolveTalkPosts({ start, stop, now, fetcher: async () => page(post(9, start)) });
+  assert.equal(loop.complete, false);
+  assert.equal(loop.posts.length, 1);
+});
+
+test('verify both weeks and the daily evidence against the same file, reject mismatched content or forged links', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'talk-verify-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'talk.json');
+  const data = await refreshTalkPosts({ now, fetcher: async () => page(post(9, start), post(8, start - day), old) });
+  const write = () => writeFile(path, JSON.stringify(data), { mode: 0o600 });
+  await write();
+  const talk = { source: 'nervos-talk', repliesInWindow: 1, replyCoverage: 'complete', evidence: [{ ...data.posts[0], kind: 'reply' }] };
+  const evidence = { window: { startInclusive: iso(start), endExclusive: iso(stop) }, sources: [talk] };
+  const input = { end: '2026-12-17', items: data.posts.map(p => ({ ...p, day: p.publishedAt.slice(0, 10) })), gaps: [] };
+  const check = () => verifyTalkInputs(path, evidence, input);
+  assert.equal((await check()).repliesInBothWeeks, 2);
+  input.items.pop();
+  await assert.rejects(check(), /differ/);
+  data.posts[0].url = 'https://example.org/';
+  await write();
+  await assert.rejects(check(), /Invalid Talk/);
+});
