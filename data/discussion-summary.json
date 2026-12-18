@@ -72,6 +72,101 @@
       "cover": {
         "headline": "CKB Treasury debate weighs one-off grants and recurring funding",
         "alt": "An engraved cutaway of a treasury with a single vermilion lever between a direct coin chute and a clockwork chute that releases coins in sequence."
+      },
+      "sentiment": {
+        "end": "2026-12-17",
+        "partial": true,
+        "gaps": [
+          "nervos-talk:headline-only",
+          "nervos-talk:partial-stream",
+          "reddit:headline-only",
+          "reddit:partial-comments",
+          "x:summary-only",
+          "x:legacy"
+        ],
+        "today": {
+          "start": "2026-12-17",
+          "end": "2026-12-17",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 61,
+          "topics": [
+            {
+              "name": "Fiber payments",
+              "trend": null
+            },
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            },
+            {
+              "name": "Quantum security",
+              "trend": null
+            },
+            {
+              "name": "Wallets & passkeys",
+              "trend": null
+            },
+            {
+              "name": "Builder tools",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 38,
+            "neutral": 50,
+            "negative": 12
+          },
+          "market": "Limited data",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-11",
+          "end": "2026-12-17",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 415,
+          "topics": [
+            {
+              "name": "Quantum security",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            },
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            },
+            {
+              "name": "Wallets & passkeys",
+              "trend": null
+            },
+            {
+              "name": "CKB price",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 27,
+            "neutral": 59,
+            "negative": 14
+          },
+          "market": "Mixed",
+          "ecosystem": "Neutral",
+          "note": ""
+        }
       }
     },
     {
