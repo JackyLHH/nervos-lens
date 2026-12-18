@@ -40,7 +40,7 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
 .share-thumbnail img { display: block; width: 100%; height: auto; box-shadow: 0 1px 2px #2f281d38, 4px 8px 21px #30241433; }
 .share-options { padding: 2.9rem 1.8rem 1.8rem; display: flex; flex-direction: column; justify-content: center; gap: .72rem; }
 .share-dateline { text-transform: uppercase; font: 630 .73rem/1.25 var(--mono); letter-spacing: .045em; color: var(--accent-dark); }
-.share-options h2 {
+.share-options h2, .download-sheet h2 {
   padding-block: .1rem .75rem;
   border-bottom: 4px double;
   margin-bottom: .35rem;
@@ -66,16 +66,51 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
 .share-download:hover { color: var(--accent-dark); }
 .share-x:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
 .share-help { color: var(--subtle); font-size: .83rem; line-height: 1.45; }
+.download-dialog { width: min(28rem, calc(100vw - 2rem)); }
+.download-sheet { position: relative; padding: 1.8rem 1.8rem 1.4rem; }
+.download-sheet .share-dateline { padding-right: 1.45rem; margin-bottom: .55rem; }
+.download-sheet .share-action { margin-top: 1rem; }
+.download-format {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .16rem .75rem;
+  padding: .94rem .32rem;
+  text-decoration: none;
+}
+.download-format + .download-format { border-top: 1px solid var(--border); }
+.download-format strong { font: 660 1.35rem/1.15 var(--serif); letter-spacing: -.025em; }
+.download-format span { font: 450 .85rem/1.35 var(--font); color: var(--subtle); }
+.download-format svg { grid-area: 1 / 2 / 3 / 3; margin-inline-end: .3rem; }
+.download-format:is(:hover,:focus-visible) { color: var(--accent-dark); background: #b332200a; }
+.reading-tools button[aria-busy="true"] { cursor: progress; opacity: .5; }
+.edition-print { display: none; }
+@media print {
+  @page newspaper { size: A4 portrait; margin: 12mm; }
+  /* Keep the complete newspaper on one sheet regardless of screen size or text zoom. */
+  body:has(> .edition-print) { min-height: 0; page: newspaper; }
+  body:has(> .edition-print) > :not(.edition-print) { display: none !important; }
+  .edition-print {
+    display: block;
+    width: 100%;
+    height: min(271mm, 99vh);
+    object-fit: contain;
+    object-position: top center;
+  }
+}
 @media (max-width: 40rem) {
   .edition-dialog { width: min(23rem, calc(100vw - 1.6rem)); }
   .share-sheet { grid-template-columns: 1fr; }
   .share-options { padding: 1.25rem; gap: .6rem; }
   .share-thumbnail { padding-block: 1.3rem; border-right: none; border-bottom: 1px solid var(--border); }
   .share-thumbnail img { width: auto; max-height: 28dvh; max-width: 100%; }
-  .share-options h2 { font-size: 1.85rem; }
+  .share-options h2, .download-sheet h2 { font-size: 1.85rem; }
+  .download-sheet { padding: 1.65rem 1.2rem 1rem; }
 }
 @media (max-width: 23rem) {
   .reading-tools > :is(button, a) { min-width: 2.4rem; }
+  .topbar-inner:has(.print-tool) { column-gap: 0; }
+  .topbar-inner:has(.print-tool) .brand { font-size: 1rem; }
   .share-options { padding: 1rem; }
   .share-action { font-size: .8rem; gap: .34rem; }
 }

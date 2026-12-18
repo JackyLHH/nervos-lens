@@ -440,6 +440,7 @@
 @media screen {
   .with-sentiment { grid-template-columns: minmax(0, 1fr) max(30%, 19rem); }
   .front-story:has(.today-feed-button) .lead-plate { grid-row: 1 / 5; }
+  .sentiment-period h3 ~ h3 { margin-top: 2rem; }
   .sentiment-column:not(:has(input[value="week"]:checked)) .sentiment-period:last-child,
   .sentiment-column:has(input[value="week"]:checked) .sentiment-period:first-child { display: none; }
   @container edition (max-width: 67rem) {
@@ -457,11 +458,13 @@
   .sentiment-column { border: 0; border-top: 1px solid; margin-top: 2mm; padding: 1.4mm 0 0; }
   .sentiment-column h2 { font-size: 12pt; margin-bottom: 1mm; }
   .sentiment-switch { display: none; }
-  .sentiment-periods { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
-  .sentiment-period { position: relative; }
+  /* Align the two mood bars even when one topic list wraps to more lines. */
+  .sentiment-periods { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; }
+  .sentiment-period { position: relative; display: grid; grid-row: span 4; grid-template-rows: subgrid; }
   .sentiment-period + .sentiment-period::before { content: ""; position: absolute; inset: 0 auto 0 -3mm; border-left: 1px solid #aaa; }
   .sentiment-print-period { display: inline; color: var(--accent-dark); }
   .sentiment-period h3 { font-size: 6.9pt; line-height: 1.1; border: 0; margin: .9mm 0 .4mm; padding: 0; }
+  .sentiment-period h3 ~ h3 { margin-top: 3.5mm; }
   .sentiment-period ol { display: block; font-size: 8pt; line-height: 1.1; }
   .sentiment-period li { display: inline; font-size: 8pt; line-height: 1.1; padding: 0; }
   .sentiment-period li span { display: none; }

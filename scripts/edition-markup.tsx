@@ -17,6 +17,7 @@ export function editions(now: number) {
     const variants = index === 0 && archiveFiles.pdf !== homeFiles.pdf ? [false, true] : [false];
     return variants.map(home => ({
       files: home ? homeFiles : archiveFiles,
+      print: index === 0 && (home || archiveFiles.jpg === homeFiles.jpg) ? homeFiles.print : null,
       artworkLead: home || !lead ? undefined : { headline: lead.headline, detail: lead.item.detail },
       markup: renderToStaticMarkup(
         <div className="today-overview">

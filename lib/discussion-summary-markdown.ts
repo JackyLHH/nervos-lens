@@ -35,10 +35,10 @@ function highlightLine(highlight: PublishedDiscussionSummary["highlights"][numbe
   return `- ${text(highlight.detail)}${links.length ? ` ${links.join(" · ")}` : ""}`;
 }
 
-export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary): string {
+export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary, home = false): string {
   const reportingDay = briefingReportingDay(issue);
   const date = formatBriefingDate(reportingDay);
-  const { telegram } = getTodayContent(issue, reportingDay);
+  const { telegram } = getTodayContent(issue, home ? undefined : reportingDay);
   const lines = [
     `# ${date} Daily Briefing`, "",
     `Reporting window (UTC): ${date}`, "",

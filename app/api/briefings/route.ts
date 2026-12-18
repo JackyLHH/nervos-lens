@@ -13,7 +13,8 @@ function downloadError(message: string, status: number) {
 }
 
 export function GET(request: Request) {
-  const [day, ...duplicates] = new URL(request.url).searchParams.getAll("day");
+  const params = new URL(request.url).searchParams;
+  const [day, ...duplicates] = params.getAll("day");
   if (!day || duplicates.length > 0 || !isDailyBriefingDate(day)) {
     return downloadError("Enter a single briefing date in YYYY-MM-DD format.", 400);
   }
@@ -22,11 +23,13 @@ export function GET(request: Request) {
   const issue = issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === day);
   if (!issue) return downloadError("This briefing is unavailable.", 404);
 
-  return new Response(dailyBriefingMarkdown(issue), {
+  const home = params.get("edition") === "home" && issue === issues[0];
+  const filename = (home ? "Nervos-Today-" : "daily-briefing-") + briefingReportingDay(issue) + ".md";
+  return new Response(dailyBriefingMarkdown(issue, home), {
     headers: {
       ...cacheHeaders,
       "Content-Type": "text/markdown; charset=utf-8",
-      "Content-Disposition": `attachment; filename="daily-briefing-${briefingReportingDay(issue)}.md"`,
+      "Content-Disposition": `attachment; filename="${filename}"`,
       "X-Content-Type-Options": "nosniff",
     },
   });

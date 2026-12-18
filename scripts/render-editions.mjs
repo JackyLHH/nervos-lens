@@ -40,7 +40,7 @@ async function singlePage(page) {
   throw new Error("Unable to fit the full newspaper on A4.");
 }
 
-async function render(page, css, { files, markup }) {
+async function render(page, css, { files, markup, print }) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <base href="https://press.invalid/"><title>Nervos Today · ${files.day}</title>
     <style>${css}
@@ -59,6 +59,11 @@ async function render(page, css, { files, markup }) {
   });
   await page.locator(".today-summary-group").evaluateAll(balanceDigest);
   const pdf = await singlePage(page);
+  // The print button uses just the current front page, on white paper.
+  // Capture it before adding the paper texture and margins for sharing.
+  if (print) {
+    await page.locator(".today-content").screenshot({ path: "public" + print, type: "jpeg", quality: 95 });
+  }
   await page.evaluate(() => document.documentElement.classList.add("jpg"));
   const jpg = await page.screenshot({ type: "jpeg", quality: 92, fullPage: true, animations: "disabled" });
   await Promise.all([writeFile("public" + files.pdf, pdf), writeFile("public" + files.jpg, jpg)]);
@@ -107,9 +112,10 @@ if (editions.length) {
 }
 
 await writeFile(path.join(directory, "covers.json"), JSON.stringify(coverVersions));
-const current = new Set(editions.flatMap(({ files }) => [path.basename(files.pdf), path.basename(files.jpg)]));
+const current = new Set(editions.flatMap(({ files, print }) =>
+  [path.basename(files.pdf), path.basename(files.jpg), ...(print ? [path.basename(print)] : [])]));
 for (const name of await readdir(directory)) {
-  if (/^Nervos-Today-\d{4}-\d{2}-\d{2}(-home)?\.(pdf|jpg)$/.test(name) && !current.has(name)) {
+  if (/^Nervos-Today-\d{4}-\d{2}-\d{2}(-home)?(-print)?\.(pdf|jpg)$/.test(name) && !current.has(name)) {
     await unlink(path.join(directory, name));
   }
 }
