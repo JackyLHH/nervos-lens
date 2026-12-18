@@ -57,7 +57,7 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
           <h3>
             New projects
             <a href={digest + "#:~:text=New%20CKB%20projects"} target="_blank" rel="noopener noreferrer">
-              More New Projects <span aria-hidden="true">↗</span>
+              More New Projects <span className="source-arrow" aria-hidden="true" />
             </a>
           </h3>
           <ul>
@@ -72,7 +72,7 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
       </div> : <p className="nl-empty">Rankings are temporarily unavailable. Visit CKB Pulse for the latest activity.</p>}
       <footer>
         Source <a href={digest} target="_blank" rel="noopener noreferrer">
-          CKB Pulse <span aria-hidden="true">↗</span>
+          CKB Pulse <span className="source-arrow" aria-hidden="true" />
         </a>
       </footer>
     </section>

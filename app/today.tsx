@@ -77,7 +77,7 @@ function Story({ item }: { item: Highlight }) {
             <Fragment key={url}>
               {index > 0 && " "}
               <a className="today-summary-source" href={url} target="_blank" rel="noopener noreferrer"
-                aria-label={title ? `${source} for ${title}` : source}>{label}<span aria-hidden="true">↗</span></a>
+                aria-label={title ? `${source} for ${title}` : source}>{label}<span className="source-arrow" aria-hidden="true" /></a>
             </Fragment>
           );
         })}
@@ -118,7 +118,7 @@ function Dateline({ summary }: { summary: PublishedDiscussionSummary }) {
       <div className="edition-markets" role="group" aria-label="CKB market and network">
         {editionFigures(reportingDay).map((figure, index) => (
           <Fragment key={figure.label}>
-            {index > 0 && <b aria-hidden="true">✦</b>}
+            {index > 0 && <b aria-hidden="true" />}
             <MarketFigure day={reportingDay} figure={figure} newTab />
           </Fragment>
         ))}
