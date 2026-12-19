@@ -35,6 +35,7 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
   const partial = available.length < 4 || partialTelegram.some(day => day >= firstDay && day <= end)
     || telegramSummaries.filter(day => day.date >= firstDay && day.date <= end).length < days;
   const peak = rows.reduce((max, row) => Math.max(max, ...row.daily), 1);
+  const most = Math.max(1, ...visible.map(row => row.current.length));
   const dates = Array.from({ length: days }, (_, i) =>
     new Date(Date.parse(firstDay) + i * 86_400_000).toISOString().slice(0, 10));
   const prior = days === 7;
@@ -66,8 +67,8 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
         </>}
         {!visible.length ? <p>No projects match these filters. Try a different name or source.</p> : <div className="spot-table" data-prior={prior}>
           <div className="spot-row spot-labels" aria-hidden="true">
-            <span>Project &amp; sources</span><span>Daily mentions</span>
-            <span>{days} days</span>{prior && <span>Prior 7</span>}
+            <span>Project &amp; sources</span><span>{expanded ? "Daily mentions" : "Mentions"}</span>
+            <span>{expanded ? days + " days" : "Total"}</span>{prior && <span>Prior 7</span>}
           </div>
           <ol>
             {visible.map(row => {
@@ -83,9 +84,11 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
                       select({ name, start: firstDay, end, days: projectCoverage(row, issues, firstDay, end) });
                     }}>
                     <span className="spot-name"><span>{name}</span><small>{sources}</small></span>
-                    <span className="spot-bars" aria-hidden="true">
+                    {expanded ? <span className="spot-bars" aria-hidden="true">
                       {daily.map((n, i) => <i key={i} title={dates[i] + " · " + n} style={{ height: n / peak * 100 + "%" }} />)}
-                    </span>
+                    </span> : <span className="spot-share" aria-hidden="true">
+                      <i style={{ width: current.length / most * 100 + "%" }} />
+                    </span>}
                     <strong>{current.length || "—"}</strong>
                     {prior && <span className="spot-previous">{previous || "—"}</span>}
                   </button>
@@ -99,7 +102,7 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
           <ReportLink report="projects">Browse all {rows.length} {rows.length === 1 ? "project" : "projects"}</ReportLink>
         </div>}
         <div className="spot-note">
-          {!loading && partial && "Partial coverage. "}Counts use available titles, excerpts and public Telegram summaries. A dash means no recorded match.
+          {!loading && partial && "Partial coverage. "}We count each project once per post, reply or daily Telegram summary.
         </div>
       </>}
       {selection && <TopicDialog topic={selection} onClose={() => select(null)} />}

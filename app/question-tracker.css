@@ -1,4 +1,36 @@
 .question-tracker { min-width: 0; container: tracker / inline-size; }
+.question-tracker[data-expanded="false"] { display: flex; flex-direction: column; }
+.question-tracker[data-expanded="false"] .analysis-heading { min-height: calc(1.85rem + 1.2rem + 1px); }
+.question-tracker[data-expanded="false"] .tracker-intro {
+  margin: .72rem 0;
+  font: 480 .89rem/1.45 var(--font);
+}
+.question-tracker[data-expanded="false"] .tracker-questions {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  border-top: 1px dotted var(--border);
+}
+.question-tracker[data-expanded="false"] .tracker-questions li { display: flex; flex: auto; }
+.question-tracker[data-expanded="false"] .tracker-questions .question-open {
+  font: 620 calc(1.23rem * var(--body-zoom))/1.23 var(--serif);
+}
+.question-tracker[data-expanded="false"] .tracker-questions small {
+  color: var(--accent-dark);
+  font: 580 .84rem/1.4 var(--font);
+}
+.question-tracker[data-expanded="false"] .tracker-questions time { color: var(--subtle); }
+.tracker-questions .tracker-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: .28rem;
+  color: var(--subtle);
+  font: 450 calc(1.08rem * var(--body-zoom))/1.33 var(--serif);
+}
+.tracker-questions .question-open:is(:hover,:focus-visible) { text-decoration: none; }
+.tracker-questions .question-open:is(:hover,:focus-visible) small + span { text-decoration: underline; }
 .tracker-filters {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -12,13 +44,16 @@
   align-items: center;
   border: 0;
   background: transparent;
-  font: 560 .8rem/1.3 var(--font);
+  gap: .22rem;
+  font: 560 .84rem/1.3 var(--font);
   color: var(--subtle);
   padding: .25rem;
 }
 .tracker-filters button + button { border-left: 1px solid var(--border); }
 .tracker-filters strong { display: block; font: 650 1.9rem/1 var(--serif); }
-.tracker-filters button:is([aria-pressed="true"],:hover) span {
+.tracker-filters button:disabled { cursor: default; }
+.tracker-filters button:enabled:hover strong { color: var(--accent-dark); }
+.tracker-filters button:enabled:is([aria-pressed="true"],:hover) span {
   color: var(--accent-dark);
   text-decoration: underline;
   text-underline-offset: .25em;
@@ -43,10 +78,11 @@
   align-items: center;
   justify-content: space-between;
   gap: .25rem 1rem;
-  font: 530 .82rem/1.45 var(--font);
+  font: 530 .88rem/1.45 var(--font);
   color: var(--subtle);
   border-top: 1px solid var(--border);
-  padding-top: .7rem;
+  margin-top: auto;
+  padding-top: .4rem;
 }
 .tracker-entry { flex: 1; }
 .tracker-entry em {

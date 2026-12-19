@@ -512,7 +512,7 @@ export default function Dashboard({ publishedIssues, activity }: {
           )}
 
           {isAnalysis && <Analysis issues={issues} activity={activity} {...analysisSources} forumLoading={talkActivity?.visitKey !== visitKey}
-            loading={xLoading || redditLoading || talkActivity?.visitKey !== visitKey} />}
+            xLoading={xLoading} redditLoading={redditLoading} />}
           {view === "methodology" && <Methodology latest={publishedSummary} />}
 
           {view === "event" && event && (
