@@ -1,0 +1,95 @@
+.analysis {
+  container: analysis / inline-size;
+  --positive: #266755;
+  --neutral: #aba599;
+  --negative: var(--accent);
+  --rule: 1px solid var(--border);
+  --gutter: clamp(1.25rem, 3.5cqi, 3.5rem);
+  --caption: 600 .8rem/1.45 var(--mono);
+}
+.analysis-header, .analysis-heading, .mood-range {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .35rem 1rem;
+  flex-wrap: wrap;
+}
+.analysis-header {
+  border-bottom: 5px double;
+  padding-block: .25rem 1rem;
+}
+.analysis h1 { font: 700 clamp(2.6rem, 5.3cqi, 4.7rem)/1 var(--serif); letter-spacing: -.055em; }
+.analysis-header label, .analysis-header time, .analysis-heading > :is(span,a), .mood-range {
+  color: var(--accent-dark);
+  font: var(--caption);
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+.analysis-header select { background: transparent; font: inherit; color: var(--ink); border: 1px solid; padding: .5em; }
+.analysis a { text-underline-offset: .23em; }
+.analysis-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block: 1.4rem; }
+.analysis-columns > section:first-child { padding-right: var(--gutter); }
+.analysis-columns > section + section { padding-left: var(--gutter); border-left: var(--rule); }
+.analysis-heading { border-bottom: 1px solid; padding-block: .4rem .8rem; }
+.analysis h2 { font: 660 clamp(1.65rem, 2.8cqi, 2.7rem)/1 var(--serif); letter-spacing: -.045em; }
+.analysis-topics { margin: .3rem 0 0; padding: 0; }
+.analysis-topics li {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  min-height: 2.8rem;
+  padding-block: .6em;
+  font: 595 calc(clamp(1.16rem, 1.8cqi, 1.7rem) * var(--body-zoom))/1.15 var(--serif);
+}
+.analysis-topics li + li { border-top: 1px dotted var(--border); }
+.analysis-topics li > span, .analysis-topics small { color: var(--accent-dark); font: 620 .7em/1.2 var(--mono); }
+.analysis-topics strong { flex: 1; overflow-wrap: anywhere; font-weight: inherit; }
+.analysis-topics .topic-open { padding-block: .6em; margin-block: -.6em; }
+.analysis-distribution { display: grid; align-items: center; grid-template-columns: minmax(0, .85fr) 1.15fr; gap: var(--gutter); margin: 1.35rem 0; }
+.mood-wheel { display: flow-root; border-radius: 50%; aspect-ratio: 1; width: min(100%, 13rem); justify-self: center; }
+.mood-wheel::after { content: "✦"; margin: 17%; aspect-ratio: 1; display: grid; place-items: center; background: var(--grain), var(--surface); border-radius: 50%; font-size: 2rem; }
+.analysis-distribution dl { margin: 0; }
+.analysis-distribution dl > div { display: flex; align-items: center; justify-content: space-between; gap: .45rem; padding: .65rem 0; }
+.analysis-distribution dl > div + div { border-top: var(--rule); }
+.analysis-distribution dt { text-transform: capitalize; font: 560 calc(1rem * var(--body-zoom))/1.3 var(--font); }
+.analysis-distribution dd { margin: 0; font: 680 clamp(1.55rem, 2.7cqi, 2.5rem)/1 var(--serif); }
+.analysis-distribution i { display: inline-block; width: .66rem; height: .66rem; margin-right: .5rem; }
+.analysis .positive { background: var(--positive); }
+.analysis .neutral { background: var(--neutral); }
+.analysis .negative { background: var(--negative); }
+.analysis-coverage {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .6rem;
+  padding-top: .9rem;
+  border-top: var(--rule);
+  font: 500 .88rem/1.45 var(--font);
+  color: var(--subtle);
+}
+.analysis-coverage a { color: var(--accent-dark); font-weight: 650; }
+.mood-history { padding-block: 1.25rem; border-top: 5px double; }
+.analysis-columns > section > p, .mood-history > p {
+  margin-top: .8rem;
+  font: 460 calc(1.1rem * var(--body-zoom))/1.45 var(--serif);
+  color: var(--subtle);
+}
+.mood-progress, .mood-chart { display: grid; grid-template-columns: repeat(30, 1fr); gap: clamp(2px, .32cqi, 6px); margin: 1.2rem 0 .6rem; }
+.mood-progress i { height: .75rem; background: var(--border); opacity: .55; }
+.mood-progress .observed { background: var(--accent-dark); opacity: 1; }
+.mood-chart button { display: flex; flex-direction: column; border: 0; padding: 0; height: clamp(9rem, 20cqi, 14rem); background: transparent; }
+.mood-chart button:is(:hover,[aria-pressed="true"]) { outline: 2px solid; outline-offset: 1px; }
+.mood-chart i { width: 100%; }
+.analysis .no-mood { background: repeating-linear-gradient(135deg,transparent 0 4px,var(--border) 4px 6px); }
+.lead-changes { margin-top: 1rem; border-top: var(--rule); }
+.lead-changes h3 { margin: 1rem 0 .5rem; font: 630 1.32rem/1 var(--serif); }
+.lead-changes button { text-align: left; border: none; background: transparent; padding: .4rem 1rem .4rem 0; font-weight: 600; }
+.lead-changes button:hover { text-decoration: underline; }
+.lead-changes time { font: var(--caption); color: var(--accent-dark); }
+@container analysis (max-width: 54rem) {
+  .analysis-columns { display: block; }
+  .analysis-columns > section:first-child { padding-right: 0; }
+  .analysis-columns > section + section { border-left: 0; border-top: 5px double; padding: 1.25rem 0 0; margin-top: 1rem; }
+  .analysis-distribution { grid-template-columns: minmax(0, 1fr) minmax(10rem, 1.5fr); gap: 1rem; }
+  .mood-wheel::after { font-size: 1.1rem; }
+}

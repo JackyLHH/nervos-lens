@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { useState } from "react";
+import { analysisDays, analysisStart, type AnalysisDay } from "../lib/analysis";
+import { platformNames } from "../lib/community-sentiment";
+import { formatBriefingDate as formatDay } from "../lib/daily-briefing-date";
+import { discussionContext } from "../lib/discussion-notes";
+import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
+import { telegramSummaries } from "../lib/today-content";
+import { TopicDialog, type TopicSelection } from "./discussion-notes";
+import "./analysis.css";
+
+const tones = ["positive", "neutral", "negative"] as const;
+
+function moodLabel(day: AnalysisDay) {
+  const { mood } = day;
+  if (!day.issueDay) return "No edition";
+  return mood ? tones.map(t => mood[t] + "% " + t).join(", ") : "Insufficient evidence";
+}
+
+function MoodHistory({ days, selected, select }: {
+  days: AnalysisDay[]; selected: string; select: (day: string) => void;
+}) {
+  const ready = days.length === 30;
+  const changed = days.filter(day => day.previousAvailable && day.topics.length && day.topics[0].previousRank !== 1);
+  return (
+    <section className="mood-history" aria-labelledby="trend-title">
+      <div className="analysis-heading">
+        <h2 id="trend-title">30-Day Mood Trend</h2>
+        <span>{days.filter(day => day.mood).length} of 30 days with data</span>
+      </div>
+      {ready ? <>
+        <div className="mood-chart" role="group" aria-label="Community mood by UTC date">
+          {days.map(day => {
+            const label = [formatDay(day.date), moodLabel(day), day.topics[0]?.name, day.partial && day.issueDay && "Partial coverage"].filter(Boolean).join(" · ");
+            return (
+              <button key={day.date} type="button" title={label} aria-label={label} aria-pressed={day.date === selected}
+                className={day.mood ? "" : "no-mood"} onClick={() => select(day.date)}>
+                {day.mood && tones.map(t => <i key={t} className={t} style={{ height: day.mood![t] + "%" }} />)}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mood-range"><span>{formatDay(days[0].date)}</span><span>{formatDay(days[29].date)}</span></div>
+        <p>Choose a day to inspect its rankings and sources. Stripes mark missing estimates.</p>
+        {changed.length > 0 && <div className="lead-changes">
+          <h3>Changes at No. 1</h3>
+          {changed.map(day => <button type="button" key={day.date} onClick={() => select(day.date)}>
+            <time dateTime={day.date}>{formatDay(day.date)}</time> {day.topics[0].name}
+          </button>)}
+        </div>}
+      </> : <>
+        <div className="mood-progress" aria-hidden="true">
+          {Array.from({ length: 30 }, (_, i) => <i key={i} className={days[i] ? days[i].mood ? "observed" : "no-mood" : ""} />)}
+        </div>
+        <p>The three-group Telegram sample began on {formatDay(analysisStart)}. The chart will appear after 30 calendar days. Missing estimates will stay blank.</p>
+      </>}
+    </section>
+  );
+}
+
+export function Analysis({ issues }: { issues: readonly PublishedDiscussionSummary[] }) {
+  const days = analysisDays(issues);
+  const [selected, select] = useState("");
+  const [topic, open] = useState<TopicSelection | null>(null);
+  const day = days.find(d => d.date === selected) ?? days.at(-1);
+  if (!day) return <section className="analysis"><h1>Analysis</h1><p>No daily data is available yet.</p></section>;
+  const { date, mood } = day;
+  const context = discussionContext(issues, telegramSummaries, date);
+  const sources = day.sources.map(source => platformNames[source as keyof typeof platformNames]);
+  return (
+    <div className="analysis">
+      <header className="analysis-header">
+        <h1>Analysis</h1>
+        {days.length === 1 ? <time dateTime={date}>{formatDay(date)} · UTC</time> : (
+          <label>UTC date <select value={date} onChange={event => select(event.currentTarget.value)}>
+            {days.slice().reverse().map(d => <option key={d.date} value={d.date}>{formatDay(d.date)}</option>)}
+          </select></label>
+        )}
+      </header>
+      <div className="analysis-columns" aria-live="polite">
+        <section>
+          <div className="analysis-heading"><h2>Hot Topics</h2>{day.previousAvailable && <span>vs. previous day</span>}</div>
+          {day.topics.length ? <ol className="analysis-topics">
+            {day.topics.map(({ name, rank, previousRank }) => {
+              const coverage = context.forTopic(name, date);
+              const delta = previousRank === null ? null : previousRank - rank;
+              return <li key={name}>
+                <span>{String(rank).padStart(2, "0")}</span>
+                {coverage.length ? <button className="topic-open" type="button" aria-haspopup="dialog"
+                  onClick={e => { e.currentTarget.focus({ preventScroll: true }); open({ name, start: date, end: date, days: coverage }); }}>
+                  {name}
+                </button> : <strong>{name}</strong>}
+                {day.previousAvailable && <small>{delta === null ? "New" : delta === 0 ? "–" : (delta > 0 ? "↑ " : "↓ ") + Math.abs(delta)}</small>}
+              </li>;
+            })}
+          </ol> : <p>No topic ranking for this date.</p>}
+        </section>
+        <section>
+          <div className="analysis-heading"><h2>Community Mood</h2><Link href="/?view=methodology#mood">Methodology ↗</Link></div>
+          {mood ? <div className="analysis-distribution">
+            <div className="mood-wheel" aria-hidden="true" style={{ background: "conic-gradient(var(--positive) " + mood.positive +
+              "%, var(--neutral) 0 " + (100 - mood.negative) + "%, var(--negative) 0)" }} />
+            <dl>{tones.map(t => <div key={t}><dt><i className={t} />{t}</dt><dd>{mood[t]}%</dd></div>)}</dl>
+          </div> : <p>{moodLabel(day)} for {formatDay(date)}.</p>}
+          <div className="analysis-coverage">
+            {day.sample !== null && <span>{day.sample.toLocaleString("en-US")} items{day.partial && " · Partial coverage"}</span>}
+            {sources.length > 0 && <span>{sources.join(" · ")}</span>}
+            {day.issueDay && <a href={"/?view=digest&day=" + day.issueDay} target="_blank" rel="noopener noreferrer">Read the {formatDay(date)} briefing ↗</a>}
+          </div>
+        </section>
+      </div>
+      <MoodHistory days={days} selected={date} select={select} />
+      {topic && <TopicDialog topic={topic} onClose={() => open(null)} />}
+    </div>
+  );
+}

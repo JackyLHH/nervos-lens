@@ -15,14 +15,16 @@ test("public views map to distinct, bounded paths without raw search terms", () 
   assert.equal(audiencePath("x", "irrelevant"), "/discussions/x");
 });
 
-test("Methodology has a dedicated analytics path and accepts view and reading time", () => {
-  const page = { ...view, section: "methodology" };
-  const reading = { ...page, kind: "time", ms: 4200, first: true };
-  assert.equal(audiencePath(page.section, "2026-12-16"), "/methodology");
-  assert.deepEqual(parseMeasurement(page, now), page);
-  assert.deepEqual(parseMeasurement(reading, now), reading);
-  assert.equal(parseMeasurement({ ...page, section: "methodology?source=x" }, now), null);
-});
+for (const section of ["analysis", "methodology"]) {
+  test(`${section} has a dedicated analytics path and accepts view and reading time`, () => {
+    const page = { ...view, section };
+    const reading = { ...page, kind: "time", ms: 4200, first: true };
+    assert.equal(audiencePath(section, "2026-12-16"), "/" + section);
+    assert.deepEqual(parseMeasurement(page, now), page);
+    assert.deepEqual(parseMeasurement(reading, now), reading);
+    assert.equal(parseMeasurement({ ...page, section: section + "?source=x" }, now), null);
+  });
+}
 
 test("only supported actions and whitelisted fields are accepted", () => {
   for (const kind of ["view", "pdf", "jpg", "markdown", "shareX", "originals"]) {

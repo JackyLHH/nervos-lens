@@ -561,20 +561,24 @@ a.topic-title:hover { color: var(--accent); text-decoration: underline; text-und
 .admin-shell + .site-footer .back-to-top { display: none; }
 @media (max-width: 58rem) {
   :root { --page-gutter: 2.4vw; }
+}
+@media (max-width: 64rem) {
   .topbar-inner { display: flex; justify-content: space-between; column-gap: 1rem; }
   .section-navigation { gap: clamp(.8rem, 1.8vw, 1.2rem); }
   .brand { font-size: 1.12rem; }
   .section-button { font-size: .89rem; }
 }
-@media (max-width: 50rem) {
+@media (max-width: 53rem) {
   .topbar-inner { display: grid; grid-template-columns: 1fr auto; padding: .3rem .35rem .42rem; }
   .side-rail { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
   .section-navigation { justify-content: space-between; gap: .25rem; }
-  .section-button { font-size: clamp(.78rem, 3.26vw, .95rem); min-height: 2.75rem; }
+  .section-button { font-size: clamp(.78rem, 3.15vw, .95rem); min-height: 2.75rem; }
 }
-@media (max-width: 23rem) {
-  .section-navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
-  .section-button { font-size: .85rem; }
+@media (max-width: 24rem) {
+  /* Three primary tabs above two evenly spaced reference tabs. */
+  .side-rail .section-navigation { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+  .side-rail .section-button { grid-column: span 2; font-size: .85rem; }
+  .side-rail .section-button:nth-child(n+4) { grid-column: span 3; }
 }
 @media (max-width: 42rem) {
   :root { --page-gutter: .55rem; --sheet-padding: clamp(.9rem, 4.4vw, 1.25rem); }

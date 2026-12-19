@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { analysisDays, analysisStart } from "../lib/analysis.ts";
+
+const utc = offset => new Date(Date.parse("2026-12-18") + offset * 86_400_000).toISOString();
+const issue = (offset, names = ["Fiber payments"], options = {}) => ({
+  windowStart: utc(offset),
+  windowEnd: utc(offset + 1),
+  sentiment: {
+    partial: true,
+    today: {
+      sample: 8,
+      sources: ["x", "telegram"],
+      mood: { positive: 50, neutral: 50, negative: 0 },
+      topics: names.map(name => ({ name, trend: "down" })),
+      ...options,
+    },
+    week: { sample: 900, sources: ["reddit"], topics: [{ name: "Weekly only" }] },
+  },
+});
+
+test("the first comparable day excludes earlier editions and keeps the archive route date", () => {
+  assert.equal(analysisStart, "2026-12-18");
+  assert.deepEqual(analysisDays([]), []);
+  assert.deepEqual(analysisDays([issue(-1)]), []);
+  assert.deepEqual(analysisDays([issue(-1), issue(0)]), [{
+    date: "2026-12-18", issueDay: "2026-12-19", sample: 8, partial: true,
+    sources: ["x", "telegram"], mood: { positive: 50, neutral: 50, negative: 0 },
+    topics: [{ name: "Fiber payments", rank: 1, previousRank: null }], previousAvailable: false,
+  }]);
+});
+
+test("sort by UTC day, compare adjacent ranks by name, and ignore the weekly trend", () => {
+  const latest = issue(1, ["FIBER  Payments", "CKB DAO", "Pockets"]);
+  latest.sentiment.partial = false;
+  const [before, after] = analysisDays([latest, issue(0, ["ckbdao", "Fiber payments"])]);
+  assert.equal(before.date, "2026-12-18");
+  assert.equal(after.date, "2026-12-19");
+  assert.equal(after.previousAvailable, true);
+  assert.equal(after.partial, false);
+  assert.deepEqual(after.topics, [
+    { name: "FIBER  Payments", rank: 1, previousRank: 2 },
+    { name: "CKB DAO", rank: 2, previousRank: 1 },
+    { name: "Pockets", rank: 3, previousRank: null },
+  ]);
+});
+
+test("missing issues, absent sentiment and explicit zero samples stay distinct", () => {
+  const noAnalysis = { ...issue(3), sentiment: undefined };
+  const zero = issue(5, [], { mood: null, sources: [], sample: 0 });
+  const days = analysisDays([issue(0), issue(2), noAnalysis, issue(4), zero, issue(6)]);
+  assert.equal(days.length, 7);
+  assert.equal(days[1].date, "2026-12-19");
+  assert.equal(days[1].issueDay, null);
+  assert.equal(days[3].issueDay, "2026-12-22");
+  assert.equal(days[5].sample, 0);
+  for (const i of [1, 3]) {
+    assert.equal(days[i].sample, null);
+    assert.equal(days[i].mood, null);
+    assert.deepEqual(days[i].sources, []);
+    assert.deepEqual(days[i].topics, []);
+  }
+  for (const i of [2, 4, 6]) {
+    assert.equal(days[i].previousAvailable, false);
+    assert.equal(days[i].topics[0].previousRank, null);
+  }
+});
+
+test("a day with no mood can still provide a ranking, but a missing ranking cannot", () => {
+  const days = analysisDays([issue(0, ["Fiber payments"], { sample: 3, mood: null }), issue(1), issue(2, []), issue(3)]);
+  assert.equal(days[0].mood, null);
+  assert.equal(days[1].topics[0].previousRank, 1);
+  assert.equal(days[3].previousAvailable, false);
+});
+
+test("show up to 30 consecutive days ending on the newest issue, independent of the clock", () => {
+  const days = analysisDays([issue(30), issue(0), issue(1)]);
+  assert.equal(days.length, 30);
+  assert.equal(days[0].date, "2026-12-19");
+  assert.equal(days[0].topics[0].previousRank, 1);
+  assert.equal(days.at(-1).date, "2027-01-17");
+  assert.equal(days.at(-1).previousAvailable, false);
+  assert.equal(analysisDays([issue(2)]).length, 3);
+});

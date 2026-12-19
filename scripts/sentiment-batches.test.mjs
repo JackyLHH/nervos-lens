@@ -180,3 +180,89 @@ test("detects changed evidence or batch size, altered input, orphan decisions an
   chmodSync(f.dir, 0o755);
   f.fails(/private directory/, "split");
 });
+
+test("only an explicit --issue DRAFT --link-topics request can add links", t => {
+  const f = fixture(t, []);
+  f.ok("split");
+  for (const args of [
+    ["status", "--link-topics"], ["split", "--link-topics"], ["finish", "--link-topics"],
+    ["finish", "--issue", "--link-topics"], ["finish", "--link-topics", "--issue", "draft.json"],
+    ["finish", "--issue", "draft.json", "--other"], ["finish", "--issue", "draft.json", "--link-topics", "--link-topics"],
+  ]) f.fails(/Usage/, ...args);
+});
+
+test("opt-in links only reviewed, cited same-day material and respects editorial overrides", t => {
+  const url = "https://x.com/example/status/123";
+  const other = "https://talk.nervos.org/t/111/2";
+  const rows = [
+    { ...row(1), id: "x:123", source: "x", url, xAnalysis: { ...label(row(1)), confidence: "high" } },
+    { ...row(2), id: "x:456", source: "x", url: "https://x.com/example/status/456" },
+    { ...row(3, earlier), source: "nervos-talk", url: other },
+    { ...row(4), url: other },
+    { ...row(5), id: "nervos-talk:5", source: "nervos-talk", url: other },
+    { ...row(6), id: "nervos-talk:6", source: "nervos-talk", url: other },
+    { ...row(7), id: "nervos-talk:7", source: "nervos-talk", url: "https://talk.nervos.org/t/123" },
+  ];
+  const f = fixture(t, rows);
+  for (const batch of f.ok("split").batches) {
+    const items = f.read(batch.input).items.map(r => {
+      if (r.xAnalysis) return { id: r.id, useGrok: true };
+      if (r.id === "nervos-talk:6") return { id: r.id, skip: true };
+      if (r.id === "nervos-talk:7") return { ...label(r), topics: ["Wallets"] };
+      return { ...label(r), confidence: r.id === "nervos-talk:5" ? 0 : 1 };
+    });
+    f.write(batch.decisions, { end, items });
+  }
+  const draft = { windowStart: end + "T00:00:00.000Z", windowEnd: "2026-12-18T00:00:00.000Z",
+    highlights: [{ urls: [url, other, rows[6].url] }] };
+  const base = ["finish", "--issue", f.path("draft.json")];
+  const link = [...base, "--link-topics"];
+  const finish = (issue, args = link) => {
+    f.write("draft.json", issue);
+    return f.ok(...args);
+  };
+  const sentiment = f.ok("finish");
+  assert.deepEqual(finish(draft, base), { ...draft, sentiment });
+  const attached = finish(draft);
+  const wallets = { name: "Wallets", sources: [rows[6].url] };
+  assert.deepEqual(attached.discussionNotes, { topics: [{ name: "Fiber", sources: [url] }, wallets], followUps: [] });
+  assert.deepEqual(finish(attached), attached);
+  const manual = {
+    topics: [{ name: "FIBER", sources: ["telegram:0123456789abcdef"] }],
+    followUps: [{ id: "review", question: "Is the fix ready?", status: "open", sources: [other] }],
+  };
+  const edited = { ...draft, discussionNotes: manual };
+  assert.deepEqual(finish(edited, base), { ...edited, sentiment });
+  assert.deepEqual(finish(edited), { ...edited, sentiment, discussionNotes: { ...manual, topics: [...manual.topics, wallets] } });
+  for (const [name, ref, pattern] of [
+    ["Unknown", url, /ranked topic/], ["Fiber", other, /reviewed same-day/],
+    ["Fiber", rows[1].url, /cited same-day/], ["Fiber", "telegram:1", /public Telegram/],
+  ]) {
+    f.write("draft.json", { ...draft, discussionNotes: { ...manual, topics: [{ name, sources: [ref] }] } });
+    f.fails(pattern, ...link);
+  }
+});
+
+test("no automatic matches means no invented entries, and a cited question need not rank", t => {
+  const f = fixture(t, [row(1, earlier)]);
+  f.ok("split");
+  f.write("001.decisions.json", { end, items: [label(row(1))] });
+  const url = "https://talk.nervos.org/t/999";
+  const draft = { windowStart: end + "T00:00:00.000Z", windowEnd: "2026-12-18T00:00:00.000Z",
+    highlights: [{ urls: [url] }] };
+  const args = ["finish", "--issue", f.path("draft.json"), "--link-topics"];
+  const sentiment = f.ok("finish");
+  f.write("draft.json", draft);
+  assert.deepEqual(f.ok(...args), { ...draft, sentiment });
+  const notes = { topics: [], followUps: [
+    { id: "technical", question: "Has the patch been tested?", status: "open", sources: [url] },
+  ] };
+  f.write("draft.json", { ...draft, discussionNotes: notes });
+  assert.deepEqual(f.ok(...args).discussionNotes, notes);
+  notes.topics.push({ name: "Fiber", sources: ["telegram:0123456789abcdef"] });
+  f.write("draft.json", { ...draft, discussionNotes: notes });
+  assert.deepEqual(f.ok(...args).discussionNotes, notes);
+  notes.followUps[0].sources = ["https://talk.nervos.org/t/123"];
+  f.write("draft.json", { ...draft, discussionNotes: notes });
+  f.fails(/cited same-day/, ...args);
+});

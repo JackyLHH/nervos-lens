@@ -9,7 +9,9 @@ Nervos Lens is an independent English-language publication about the Nervos CKB 
 ## Read the newspaper
 
 - **[Nervos Today](https://nervoslens.top)** opens with the top story and an illustrated front page. **[Community Sentiment](docs/community-sentiment.md)** compares hot topics and community mood for the issue date and the past seven days. The **Ecosystem Digest** groups updates by topic and links to the original posts. The homepage labels the newest **Telegram Summary** as **Latest available** and shows its own date. Archived issues and downloads include only a matching summary.
+- Select a **Hot Topic** marked › to see coverage from Today or the past seven days. Below Telegram Summary, **Open Questions** tracks recent questions about projects, funding and the network. Expand one to see dated evidence, responses and resolutions. These interactive features appear on the web only.
 - **[Discussions](https://nervoslens.top/?view=feed)** opens on **All sources**, with X posts, new Nervos Talk topics and Reddit threads in order of publication, newest first. The default window is seven days. Switch to the past 24 hours or 30 days, or select a source to explore it. Telegram has a separate summary page.
+- **[Analysis](https://nervoslens.top/?view=analysis)** shows daily topic rankings, changes since the preceding UTC day and community mood. Its 30-day chart starts once the three-group reporting period spans 30 calendar days. Gaps stay visible.
 - The **[Daily Briefing Archive](https://nervoslens.top/?view=digest)** keeps 100 days of issues, newest first. Each title uses the UTC reporting date, such as **Dec 17, 2026 Daily Briefing**. Open a cover to read the issue in a new tab or download a single-page A4 PDF, a high-resolution JPG or the Markdown text.
 
 Use **Share** to save a JPG or start a post on X. The draft includes the issue link. Attach the downloaded image before posting.

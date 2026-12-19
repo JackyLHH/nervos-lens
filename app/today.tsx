@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { MarketFigure } from "./market-figure";
 import { SentimentColumn } from "./sentiment-column";
+import { FollowUps } from "./discussion-notes";
+import { discussionContext, type DiscussionContext } from "../lib/discussion-notes";
 import { DeveloperActivity } from "./developer-activity";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import { Fragment, type CSSProperties } from "react";
@@ -16,7 +18,7 @@ import "./today.css";
 
 type Highlight = PublishedDiscussionSummary["highlights"][number];
 type TodayOverviewProps = {
-  publishedSummary?: PublishedDiscussionSummary | null;
+  issues: readonly PublishedDiscussionSummary[];
   activity: DeveloperActivitySnapshot | null;
 };
 
@@ -134,8 +136,9 @@ function Dateline({ summary }: { summary: PublishedDiscussionSummary }) {
 const sectionNumber = (index: number) => String(index + 1).padStart(2, "0");
 const printedLayouts: Record<string, DigestLayout> = JSON.parse(process.env.EDITION_DIGEST_LAYOUTS ?? "{}");
 
-function PublishedSummary({ summary, showHelp, digestLayout }: {
+function PublishedSummary({ summary, showHelp, digestLayout, context }: {
   summary: PublishedDiscussionSummary;
+  context?: DiscussionContext;
   showHelp: boolean;
   digestLayout?: DigestLayout;
 }) {
@@ -169,7 +172,7 @@ function PublishedSummary({ summary, showHelp, digestLayout }: {
             </div>
             <Story item={lead.item} />
           </article>}
-          {summary.sentiment && <SentimentColumn key={summary.sentiment.end} data={summary.sentiment} showHelp={showHelp} />}
+          {summary.sentiment && <SentimentColumn key={summary.sentiment.end} data={summary.sentiment} showHelp={showHelp} context={context} />}
         </div>
       )}
       {(remaining.length > 0 || !lead) && (
@@ -201,8 +204,9 @@ function PublishedSummary({ summary, showHelp, digestLayout }: {
   );
 }
 
-export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity, digestLayout, liveHomepage = false }: {
+export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity, digestLayout, liveHomepage = false, issues }: {
   publishedSummary: PublishedDiscussionSummary | null;
+  issues?: readonly PublishedDiscussionSummary[];
   reportingDay?: string;
   showHelp?: boolean;
   activity?: DeveloperActivitySnapshot | null;
@@ -212,15 +216,23 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
   const { summary, telegram: matching } = getTodayContent(publishedSummary, reportingDay);
   // The print renderer also builds a homepage variant, but it is a dated edition.
   const telegram = liveHomepage ? telegramSummaries[0] : matching;
+  const context = summary && issues ? discussionContext(issues, telegramSummaries, briefingReportingDay(summary)) : undefined;
+  const telegramSection = telegram && <TelegramSummarySection summary={telegram} latest={liveHomepage} />;
+  const community = context?.threads.length ? (
+    <div className="edition-community">
+      {telegramSection}
+      <FollowUps threads={context.threads} />
+    </div>
+  ) : telegramSection;
   return (
     <div className="today-content">
       <Nameplate archived={reportingDay !== undefined} />
-      {summary ? <PublishedSummary summary={summary} showHelp={showHelp} digestLayout={digestLayout} />
+      {summary ? <PublishedSummary summary={summary} showHelp={showHelp} digestLayout={digestLayout} context={context} />
         : <p className="no-edition">No briefing is available yet.</p>}
-      {(activity !== undefined || telegram) && (
-        <div className={activity && telegram ? "edition-pair" : undefined}>
+      {(activity !== undefined || community) && (
+        <div className={activity && community ? "edition-pair" : undefined}>
           {activity !== undefined && <DeveloperActivity snapshot={activity} />}
-          {telegram && <TelegramSummarySection summary={telegram} latest={liveHomepage} />}
+          {community}
         </div>
       )}
       <footer className="paper-domain">
@@ -237,10 +249,10 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
   );
 }
 
-export function TodayOverview({ publishedSummary = null, activity }: TodayOverviewProps) {
+export function TodayOverview({ issues, activity }: TodayOverviewProps) {
   return (
     <div className="today-overview">
-      <TodayContent publishedSummary={publishedSummary} showHelp activity={activity} liveHomepage />
+      <TodayContent publishedSummary={issues[0] ?? null} issues={issues} showHelp activity={activity} liveHomepage />
     </div>
   );
 }

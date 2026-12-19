@@ -132,6 +132,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
           </Chapter>
           <Chapter index={3}>
             <p>Hot Topics ranks up to five subjects from the wider discussion sample. A topic can rank highly without becoming a news story. For example, price predictions count toward discussion even when the digest has no price story.</p>
+            <p>On the web, select a topic marked › to compare coverage for Today or Past 7 days. Links open the original posts. Telegram entries come from published anonymous summaries. Topics without matching coverage stay in the ranking as plain text.</p>
             <p>AI groups different names for the same topic across languages and merges repeated claims. For each topic, an author contributes at most one mention per UTC day. Each factor is scaled against the strongest topic for that factor.</p>
             <dl className="method-weights">
               {ranking.map(([name, weight, description]) => <div key={name}>
@@ -139,8 +140,12 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
               </div>)}
             </dl>
             <p>Arrows compare a topic’s share of mentions with the preceding seven days. An increase of at least 25% earns ↑ and a decrease of at least 20% earns ↓. Smaller changes, including any shift under two percentage points, get →. We omit arrows when coverage is incomplete or there is too little evidence for comparison.</p>
+            <p><strong>Open Questions</strong> tracks technical problems developers report, concerns about DAO proposals, community questions awaiting an official reply, and reports of product defects or security risks. Each day, Codex checks for new questions and updates supported by posts cited in the briefing or published anonymous Telegram summaries.</p>
+            <p>The web edition shows up to five questions updated in the seven days ending on the issue date. The section disappears when none qualify. Expand a question to see its sources and history through that date. <strong>Response received</strong> means someone answered. <strong>Resolved</strong> requires evidence that the issue was settled.</p>
           </Chapter>
           <Chapter index={4}>
+            <p><Link href="/?view=analysis">Analysis</Link> compares the daily rankings and mood estimates published since Dec 18, 2026, when Telegram coverage changed to three groups. A rank change compares consecutive UTC days. “New” means a topic did not appear in the previous day’s top five. We show no change marker without a previous ranking.</p>
+            <p>The 30-day chart appears once the reporting window spans 30 calendar days. Each column shows that day’s weighted percentages. Stripes indicate a missing issue or too little evidence. Partial coverage means some inputs to the published analysis were incomplete.</p>
             <p><strong>Today</strong> refers to the issue’s UTC date. <strong>Past 7 days</strong> includes that day and the six preceding dates. We calculate the weekly result from the underlying discussions, so a quiet day and a busy day can have different weights.</p>
             {latest && day && data?.today.mood && (
               <aside className="method-example">

@@ -1,4 +1,4 @@
-const sections = ["today", "feed", "x", "nervos-talk", "reddit", "telegram", "digest", "issue", "event", "methodology"] as const;
+const sections = ["today", "feed", "x", "nervos-talk", "reddit", "telegram", "analysis", "digest", "issue", "event", "methodology"] as const;
 export type Section = typeof sections[number];
 export type Action = "pdf" | "jpg" | "markdown" | "shareX" | "originals";
 const kinds = ["view", "time", "pdf", "jpg", "markdown", "shareX", "originals"] as const;
@@ -18,6 +18,7 @@ export function isSection(value: unknown): value is Section {
 export function audiencePath(section: Section, reportingDay?: string) {
   if (section === "today") return "/";
   if (section === "feed") return "/discussions";
+  if (section === "analysis") return "/analysis";
   if (section === "digest") return "/daily-briefing";
   if (section === "methodology") return "/methodology";
   if (section === "event") return "/event";

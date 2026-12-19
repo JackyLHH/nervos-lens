@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { isCommunitySentiment } from "../lib/community-sentiment.ts";
+import { isDiscussionNotes, telegramRef } from "../lib/discussion-notes.ts";
+import { telegramDailySummaries } from "../data/telegram-daily-summaries.ts";
 import { isEditionCover } from "../lib/edition-artwork.ts";
 import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory,
@@ -10,7 +12,7 @@ import { readDiscussionSummarySources, redditDiscussionUrl } from "../lib/discus
 const dayMs = 86_400_000;
 const retentionMs = discussionSummaryArchiveDays * dayMs;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "highlights", "featuredDiscussions"];
-const optionalSummaryFields = ["overview", "cover", "sentiment"];
+const optionalSummaryFields = ["overview", "cover", "sentiment", "discussionNotes"];
 const highlightFields = ["category", "detail", "urls"];
 const featuredFields = ["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount"];
 const optionalFeaturedFields = ["viewCount", "likeCount"];
@@ -106,7 +108,7 @@ function validateFeaturedEvidence(discussions, pool) {
   }
 }
 
-function validateSummary(summary, evidence) {
+function validateSummary(summary, evidence, checkTelegram = false) {
   requireValid(hasFields(summary, summaryFields, optionalSummaryFields), "Expected only the public discussion summary fields.");
   const start = summaryTime(summary.windowStart);
   const end = summaryTime(summary.windowEnd);
@@ -137,6 +139,14 @@ function validateSummary(summary, evidence) {
       requireValid(!redditDiscussionUrl.test(url) || summarySources.includes("reddit"), "A Reddit link requires Reddit as a source.");
       cited.add(url);
     }
+  }
+  if (Object.hasOwn(summary, "discussionNotes")) {
+    const day = new Date(start).toISOString().slice(0, 10);
+    const allowed = checkTelegram
+      ? new Set(telegramDailySummaries.find(item => item.date === day)?.paragraphs.map(telegramRef) ?? [])
+      : undefined;
+    requireValid(isDiscussionNotes(summary.discussionNotes, cited, allowed),
+      "Check discussion notes, follow-up IDs and references to this day's highlights or public Telegram paragraphs.");
   }
   validateFeaturedDiscussions(summary.featuredDiscussions, summarySources, start, end);
   if (evidence !== undefined) {
@@ -171,7 +181,7 @@ function validateSummary(summary, evidence) {
   };
 }
 
-function validateArchive(archive, evidence) {
+function validateArchive(archive, evidence, checkNewest = false) {
   requireValid(hasFields(archive, ["issues"]) && Array.isArray(archive.issues)
     && archive.issues.length <= discussionSummaryArchiveDays,
     `Expected a discussion summary archive with up to ${discussionSummaryArchiveDays} daily issues.`);
@@ -179,7 +189,7 @@ function validateArchive(archive, evidence) {
   let cutoff = -Infinity;
   let newest;
   for (const [index, issue] of archive.issues.entries()) {
-    const issueResult = validateSummary(issue, index === 0 ? evidence : undefined);
+    const issueResult = validateSummary(issue, index === 0 ? evidence : undefined, index === 0 && checkNewest);
     const end = summaryTime(issueResult.windowEnd);
     if (index === 0) {
       newest = issueResult;
@@ -195,9 +205,12 @@ function validateArchive(archive, evidence) {
 
 function archiveWithIssue(base, issue, evidence) {
   validateArchive(base);
-  const { windowEnd } = validateSummary(issue, evidence);
-  const end = summaryTime(windowEnd);
   const latest = base.issues[0];
+  // A Telegram correction must not block an unrelated sentiment-only repair.
+  const checkTelegram = latest?.windowStart !== issue?.windowStart
+    || !isDeepStrictEqual(latest?.discussionNotes, issue?.discussionNotes);
+  const { windowEnd } = validateSummary(issue, evidence, checkTelegram);
+  const end = summaryTime(windowEnd);
   requireValid(!issue.highlights.length || issue.cover || (latest?.windowEnd === windowEnd && !latest.cover),
     "Provide a cover for the first highlight of each new issue.");
   // Check publication completeness here so unchanged history can still be read and pruned.
@@ -275,7 +288,7 @@ async function main(args) {
   requireValid(args.length <= 2 && !args[0]?.startsWith("--"), "Expected an archive path and optional verified input.");
   const [archivePath = "data/discussion-summary.json", evidencePath] = args;
   const [archive, evidence] = await Promise.all([readJson(archivePath), evidencePath ? readJson(evidencePath) : undefined]);
-  console.log(JSON.stringify(validateArchive(archive, evidence)));
+  console.log(JSON.stringify(validateArchive(archive, evidence, evidence !== undefined)));
 }
 
 try {
