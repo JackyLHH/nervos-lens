@@ -1,8 +1,7 @@
 import type { PublishedDiscussionSummary } from "./discussion-summary";
 import type { TelegramDailySummary } from "./today-content";
 
-// References point into the same day's already published material. A Telegram
-// reference is a one-based paragraph number in the anonymous public summary.
+// References point into the same day's already published material.
 type TopicSources = { name: string; sources: string[]; comparison?: string };
 type FollowUp = {
   id: string;
@@ -31,11 +30,23 @@ function publicText(value: unknown, limit: number): value is string {
     && !/[<>@\p{Cc}\p{Cf}]|:\/\/|\b(?:www\.|t\.me\/)|\d{10}/iu.test(value);
 }
 
-export function isDiscussionNotes(value: unknown, urls: Set<string>, paragraphs: number): value is DiscussionNotes {
+// FNV-1a over the public paragraph gives Node and the reader the same content
+// key. Moving a paragraph preserves it. Editing it invalidates old references.
+export function telegramRef(text: string) {
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(text)) {
+    hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n);
+  }
+  return "telegram:" + hash.toString(16).padStart(16, "0");
+}
+
+// Supply the set of published paragraphs for new notes. An archive can outlive
+// a corrected or withdrawn paragraph, so readers resolve each reference below.
+export function isDiscussionNotes(value: unknown, urls: Set<string>, telegramRefs?: Set<string>): value is DiscussionNotes {
   function validSources(refs: unknown): refs is string[] {
     return Array.isArray(refs) && refs.length > 0 && refs.length <= 12 && new Set(refs).size === refs.length
       && refs.every(ref => typeof ref === "string" && (urls.has(ref)
-        || (/^telegram:[1-9]\d*$/.test(ref) && Number(ref.slice(9)) <= paragraphs)));
+        || (/^telegram:[0-9a-f]{16}$/.test(ref) && (!telegramRefs || telegramRefs.has(ref)))));
   }
   return exact(value, ["topics", "followUps"])
     && Array.isArray(value.topics) && value.topics.length <= 10
@@ -45,7 +56,7 @@ export function isDiscussionNotes(value: unknown, urls: Set<string>, paragraphs:
     && new Set(value.topics.map(t => t.name.toLowerCase())).size === value.topics.length
     && Array.isArray(value.followUps) && value.followUps.length <= 5
     && value.followUps.every(item => exact(item, ["id", "question", "status", "sources"])
-      && typeof item.id === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(item.id)
+      && publicText(item.id, 64) && /^[a-z][a-z0-9-]*$/.test(item.id)
       && publicText(item.question, 160) && validSources(item.sources)
       && (item.status === "open" || item.status === "responded" || item.status === "resolved"))
     && new Set(value.followUps.map(f => f.id)).size === value.followUps.length;
@@ -63,15 +74,20 @@ export function discussionContext(issues: readonly Issue[], telegram: readonly T
     const date = issue.windowStart.slice(0, 10);
     const notes = issue.discussionNotes;
     if (!notes || date > end) continue;
-    const bySource = new Map<string, DiscussionStory>();
+    const bySource = new Map<string, DiscussionStory[]>();
     for (const { detail, urls } of issue.highlights) {
       const story = { detail, urls };
-      for (const url of urls) bySource.set(url, story);
+      for (const url of urls) {
+        const entries = bySource.get(url) ?? [];
+        entries.push(story);
+        bySource.set(url, entries);
+      }
     }
-    telegram.find(day => day.date === date)?.paragraphs.forEach((detail, i) =>
-      bySource.set("telegram:" + (i + 1), { detail, urls: [] }));
-    const resolve = (refs: string[]) => [...new Set(refs.map(ref => bySource.get(ref))
-      .filter((story): story is DiscussionStory => !!story))];
+    for (const detail of telegram.find(day => day.date === date)?.paragraphs ?? []) {
+      bySource.set(telegramRef(detail), [{ detail, urls: [] }]);
+    }
+    // Two URLs can cite the same highlight and one URL can support several.
+    const resolve = (refs: string[]) => [...new Set(refs.flatMap(ref => bySource.get(ref) ?? []))];
 
     if (date >= weekStart) {
       for (const { name, sources, comparison } of notes.topics) {
@@ -79,7 +95,7 @@ export function discussionContext(issues: readonly Issue[], telegram: readonly T
         if (!stories.length) continue;
         const key = name.toLowerCase();
         const days = topics.get(key) ?? [];
-        days.push({ date, comparison, stories });
+        days.push({ date, comparison: sources.every(ref => bySource.has(ref)) ? comparison : undefined, stories });
         topics.set(key, days);
       }
     }

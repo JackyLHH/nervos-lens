@@ -217,16 +217,22 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
   // The print renderer also builds a homepage variant, but it is a dated edition.
   const telegram = liveHomepage ? telegramSummaries[0] : matching;
   const context = summary && issues ? discussionContext(issues, telegramSummaries, briefingReportingDay(summary)) : undefined;
+  const telegramSection = telegram && <TelegramSummarySection summary={telegram} latest={liveHomepage} />;
+  const community = context?.threads.length ? (
+    <div className="edition-community">
+      {telegramSection}
+      <FollowUps threads={context.threads} />
+    </div>
+  ) : telegramSection;
   return (
     <div className="today-content">
       <Nameplate archived={reportingDay !== undefined} />
       {summary ? <PublishedSummary summary={summary} showHelp={showHelp} digestLayout={digestLayout} context={context} />
         : <p className="no-edition">No briefing is available yet.</p>}
-      {context && <FollowUps threads={context.threads} />}
-      {(activity !== undefined || telegram) && (
-        <div className={activity && telegram ? "edition-pair" : undefined}>
+      {(activity !== undefined || community) && (
+        <div className={activity && community ? "edition-pair" : undefined}>
           {activity !== undefined && <DeveloperActivity snapshot={activity} />}
-          {telegram && <TelegramSummarySection summary={telegram} latest={liveHomepage} />}
+          {community}
         </div>
       )}
       <footer className="paper-domain">

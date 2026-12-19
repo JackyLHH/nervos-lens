@@ -161,6 +161,64 @@
           "ecosystem": "Mixed",
           "note": ""
         }
+      },
+      "discussionNotes": {
+        "topics": [
+          {
+            "name": "Ecosystem funding",
+            "sources": [
+              "https://talk.nervos.org/t/8752/13",
+              "https://x.com/ckbdaoupdates/status/2133820625978376479",
+              "https://x.com/ckbdaoupdates/status/2133822975145017777",
+              "telegram:9830350bfde3a8ae"
+            ]
+          },
+          {
+            "name": "DAO governance",
+            "sources": [
+              "https://x.com/ckbdaoupdates/status/2133820625978376479",
+              "https://x.com/ckbdaoupdates/status/2133822975145017777",
+              "https://talk.nervos.org/t/11489/11",
+              "https://talk.nervos.org/t/11489/13",
+              "https://talk.nervos.org/t/11258/28",
+              "https://x.com/ckbdaoupdates/status/2133967923660062934"
+            ]
+          },
+          {
+            "name": "Treasury design",
+            "sources": [
+              "https://talk.nervos.org/t/11489/11",
+              "https://talk.nervos.org/t/11489/13"
+            ]
+          },
+          {
+            "name": "Fiber payments",
+            "comparison": "Proba pays people for completed tasks. Vowd uses a Fiber hold invoice to reserve a place at an event and cancels the hold at check-in.",
+            "sources": [
+              "https://talk.nervos.org/t/11510",
+              "https://talk.nervos.org/t/11512"
+            ]
+          }
+        ],
+        "followUps": [
+          {
+            "id": "spark-applications",
+            "question": "When will Spark reopen applications, and how will the committee assess proposals?",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/8752/13"
+            ]
+          },
+          {
+            "id": "treasury-activation",
+            "question": "How widely should CKB apps be used before the on-chain treasury is activated?",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11489/11",
+              "https://talk.nervos.org/t/11489/13"
+            ]
+          }
+        ]
       }
     },
     {

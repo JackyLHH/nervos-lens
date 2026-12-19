@@ -158,14 +158,22 @@ Combine reports of the same event and cite the relevant original posts. Classify
 
 ### Link topics and track questions
 
-The web edition supports an optional `discussionNotes` object in `$WORK/issue.json`. See the [Dec 17 issue](../data/discussion-summary.json) for a worked example. Use an empty array for either list when needed.
+Each morning Codex reviews the same verified material as the briefing. Before preparing a **new** issue, save the latest main archive and prepare the question history and same-day public Telegram references. Set `D` to the UTC reporting date, for example `2026-12-18`.
 
-- `topics` holds up to ten entries with a ranked `name` and `sources`. The `finish --issue` step matches reviewed labels to that day's cited posts. An explicit entry overrides automatic matches for that name. When two or more sources offer different perspectives, add a short `comparison` (up to 240 characters). Keep observations about separate projects distinct.
-- `followUps` holds up to five entries with a stable lowercase `id` such as `fiber-payment-confirmation`, a short `question` (up to 160 characters), `status` and `sources`. Start with `open`. When a later issue has new evidence, reuse the ID with that day's sources. Use `responded` for a reply and `resolved` only when the evidence supports closing the question. Leave the entry out on days without news.
+```sh
+git show origin/main:data/discussion-summary.json > "$WORK/base.json"
+node scripts/open-questions.mjs "$D" "$WORK/base.json" > "$WORK/questions.json"
+```
 
-Each `sources` list accepts 1–12 distinct references. Use an exact URL from that day's highlights or a paragraph in that day's **published anonymous** Telegram summary. For example, `telegram:1` refers to the first paragraph. Check the paragraph order before publication and after any corrections. Keep names of Telegram participants, handles, message IDs, quotations and private links out of all fields.
+In the public draft, an optional `discussionNotes` object contains `topics` and `followUps` arrays. Use empty arrays when appropriate. Keep the private review file out of the issue.
 
-The weekly view combines matching topic names across the selected dates. Issues to Follow Up shows the five most recently updated questions from those seven days, with earlier updates from the retained archive. Readers of older issues see only what was available at the time. Downloads and print keep their existing layouts.
+- **Hot Topics.** For new editions, `--link-topics` matches reviewed same-day labels to URLs already cited in the highlights. Each of up to ten editorial entries has a ranked `name` and `sources`. Explicit choices take precedence. Only add a `comparison` (up to 240 characters) when at least two references support it. Check whether separate projects are being described. Leave topics without published coverage as plain text.
+- **Open Questions.** Check technical blockers, substantive objections to DAO proposals, questions awaiting an official reply, product defects and safety concerns. Prioritize potential harm, affected users and decisions readers can verify. Exclude routine requests for help, price calls, unverified accusations and sensitive technical details. No quota applies. Omit entries without new evidence.
+- Reuse a stable lowercase `id` across updates, even after a week outside the panel. Write one specific English `question` of at most 160 characters. Use `status` of `open` for a new issue, `responded` for a substantive reply and `resolved` only for a verified outcome. Silence never resolves an issue. For a verified recurrence, reuse its ID and reopen it. Put the most important updates first, up to five per day.
+- Each `sources` list holds 1–12 distinct references. Use exact URLs in that day's highlights or the content keys returned by the helper for that day's **published anonymous** Telegram paragraphs. A key follows a paragraph if it moves. Corrections or withdrawals remove the obsolete reference from the reader. Never include a Telegram name, handle, message ID, quotation, private link or raw chat. The helper exposes no private export.
+- Check each source after the new draft is assembled. If optional notes cannot be verified, remove the affected entry, report the gap and validate again. Never bypass the issue, evidence, artwork or sentiment checks. For a same-day sentiment repair, omit `--link-topics`, preserve the published notes and all other fields, and skip new-question generation. Recheck the visible sources if a public Telegram paragraph changed.
+
+The web edition displays up to five questions with updates in the seven days ending on the reporting date. Earlier updates appear in each question's history while retained. Archived editions exclude later developments. The panel sits under Telegram Summary, or stands alone when a summary is missing. The PDF, JPG, print view, Markdown and latest JSON retain their existing formats.
 
 ### Illustrate the Top Story
 
@@ -183,7 +191,8 @@ Save the approved 1536 × 1024 PNG (up to 8 MiB) outside the checkout until vali
 
 ```sh
 archive=data/discussion-summary.json
-node scripts/sentiment-batches.mjs finish "$WORK/input.json" "$WORK/batches" --issue "$WORK/issue.json" > "$WORK/ready.json" &&
+node scripts/sentiment-batches.mjs finish "$WORK/input.json" "$WORK/batches" --issue "$WORK/issue.json" --link-topics > "$WORK/ready.json" &&
+node scripts/open-questions.mjs "$D" "$archive" "$WORK/ready.json" &&
 node scripts/validate-discussion-summary.mjs --append "$archive" "$WORK/ready.json" "$WORK/evidence.json" > "$WORK/candidate.json" &&
 node scripts/validate-discussion-summary.mjs --compare-base "$archive" "$WORK/candidate.json" "$WORK/evidence.json" &&
 node scripts/edition-artwork.mjs --plan "$archive" "$WORK/candidate.json"

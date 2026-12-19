@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { discussionContext, isDiscussionNotes } from "../lib/discussion-notes.ts";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { discussionContext, isDiscussionNotes, telegramRef } from "../lib/discussion-notes.ts";
 
 const x = "https://x.com/example/status/1";
 const talk = "https://talk.nervos.org/t/321/2";
 const cited = new Set([x, talk]);
-const topic = { name: "Fiber payments", sources: [x, talk, "telegram:1"], comparison: "Posts shared demos. Testers discussed retries." };
+const paragraph = "Anonymous summary";
+const ref = telegramRef(paragraph);
+const topic = { name: "Fiber payments", sources: [x, talk, ref], comparison: "Posts shared demos. Testers discussed retries." };
 const followUp = { id: "payment-status", status: "open", question: "Was the retry tested?", sources: [talk] };
 const notes = { topics: [topic], followUps: [followUp] };
 const issue = (day, status = "open") => ({
@@ -15,17 +21,23 @@ const issue = (day, status = "open") => ({
 });
 
 test("only references to published highlights and same-day anonymous paragraphs are accepted", () => {
-  const valid = n => isDiscussionNotes(n, cited, 1);
+  const valid = n => isDiscussionNotes(n, cited, new Set([ref]));
+  assert.equal(telegramRef("跨平台 Fiber"), "telegram:99a6d59eb0dbee93");
   assert.ok(valid(notes));
-  assert.ok(!isDiscussionNotes(notes, cited, 0));
-  for (const ref of ["https://x.com/example/status/2", "https://t.me/sample/1", "telegram:0", "telegram:2", "telegram:012", 1]) {
-    assert.ok(!valid({ ...notes, topics: [{ ...topic, sources: [ref] }] }));
+  assert.ok(isDiscussionNotes(notes, cited));
+  assert.ok(!isDiscussionNotes(notes, cited, new Set()));
+  assert.ok(!isDiscussionNotes(notes, cited, new Set([telegramRef("Another day")])));
+  for (const bad of ["https://x.com/example/status/2", "https://t.me/sample/1", "telegram:0", "telegram:1", "telegram:012", 1]) {
+    const invalid = { ...notes, topics: [{ ...topic, sources: [x, bad] }] };
+    assert.ok(!valid(invalid));
+    assert.ok(!isDiscussionNotes(invalid, cited));
   }
   assert.ok(!valid({ ...notes, topics: [topic, { ...topic, name: "FIBER PAYMENTS" }] }));
   assert.ok(!valid({ ...notes, topics: [{ ...topic, comparison: "@someone" }] }));
   assert.ok(!valid({ ...notes, topics: [{ ...topic, sources: [talk] }] }));
   assert.ok(!valid({ ...notes, followUps: [followUp, followUp] }));
-  for (const patch of [{ status: "fixed" }, { question: "@someone" }, { message: "private" }, { id: "" }, { sources: [] }]) {
+  for (const patch of [{ status: "fixed" }, { question: "@someone" }, { message: "private" }, { id: "" },
+    { id: "user-1234567890" }, { sources: [] }, { sources: [x, x] }]) {
     assert.ok(!valid({ ...notes, followUps: [{ ...followUp, ...patch }] }));
   }
 });
@@ -33,7 +45,7 @@ test("only references to published highlights and same-day anonymous paragraphs 
 test("topic windows use UTC reporting dates, combine shared citations once and never substitute newer Telegram text", () => {
   const days = ["2026-12-18", "2026-12-17", "2026-12-11", "2026-12-10"];
   const archive = days.map(day => issue(day));
-  const telegram = [{ date: days[0], paragraphs: ["Future"] }, { date: days[1], paragraphs: ["Anonymous summary"] }];
+  const telegram = [{ date: days[0], paragraphs: ["Future"] }, { date: days[1], paragraphs: [paragraph] }];
   const { forTopic } = discussionContext(archive, telegram, days[1]);
   const today = forTopic("FIBER PAYMENTS", days[1]);
   assert.deepEqual(today, [{ date: days[1], comparison: topic.comparison, stories: [
@@ -41,6 +53,76 @@ test("topic windows use UTC reporting dates, combine shared citations once and n
   ] }]);
   assert.deepEqual(forTopic(topic.name, days[2]).map(s => s.date), [days[1], days[2]]);
   assert.deepEqual(forTopic("Fiber", days[2]), []);
+});
+
+test("reordering Telegram paragraphs preserves links and corrections remove only unsupported material", () => {
+  const date = "2026-12-17";
+  const input = issue(date);
+  input.discussionNotes.followUps.push({ ...followUp, id: "telegram-only", sources: [ref] });
+  const context = paragraphs => discussionContext([input], [
+    { date: "2026-12-16", paragraphs: [paragraph] }, { date, paragraphs },
+  ], date);
+  const before = context([paragraph, "Another subject"]);
+  const moved = context(["Another subject", paragraph]);
+  assert.deepEqual(moved.threads, before.threads);
+  assert.deepEqual(moved.forTopic(topic.name, date), before.forTopic(topic.name, date));
+  assert.equal(moved.threads[1].updates[0].stories[0].detail, paragraph);
+  for (const corrected of [context(["Another subject", "Edited"]), context([])]) {
+    assert.deepEqual(corrected.threads.map(thread => thread.id), [followUp.id]);
+    const [day] = corrected.forTopic(topic.name, date);
+    assert.equal(day.comparison, undefined);
+    assert.deepEqual(day.stories, input.highlights);
+  }
+});
+
+test("a source shared by several stories preserves each story once for topics and questions", () => {
+  const date = "2026-12-17";
+  const input = issue(date);
+  input.highlights.push({ detail: "A separate development", urls: [talk] });
+  const context = discussionContext([input], [], date);
+  assert.deepEqual(context.forTopic(topic.name, date)[0].stories, input.highlights);
+  assert.deepEqual(context.threads[0].updates[0].stories, input.highlights);
+});
+
+test("stale Telegram references do not block retention or a new issue, but drafts need current evidence", t => {
+  const dir = mkdtempSync(join(tmpdir(), "notes-validation-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const day = 86_400_000;
+  const date = n => new Date((Math.floor(Date.now() / day) - n) * day).toISOString();
+  const empty = n => ({
+    windowStart: date(n), windowEnd: date(n - 1), generatedAt: date(n - 1),
+    sources: ["x", "nervos-talk"], highlights: [], featuredDiscussions: [],
+  });
+  const oldNotes = { topics: [], followUps: [{ ...followUp, sources: [ref] }] };
+  const base = { issues: [{ ...empty(2), discussionNotes: oldNotes }] };
+  const current = empty(1);
+  const evidence = {
+    window: { startInclusive: current.windowStart, endExclusive: current.windowEnd },
+    sources: current.sources.map(source => ({ source, evidence: [] })),
+  };
+  function run(mode, ...inputs) {
+    const paths = inputs.map((input, i) => {
+      const path = join(dir, i + ".json");
+      writeFileSync(path, JSON.stringify(input));
+      return path;
+    });
+    return spawnSync(process.execPath, [join(import.meta.dirname, "validate-discussion-summary.mjs"), mode, ...paths], { encoding: "utf8" });
+  }
+  const pruned = run("--prune", base);
+  assert.equal(pruned.status, 0, pruned.stderr);
+  assert.deepEqual(JSON.parse(pruned.stdout), base);
+  const appended = run("--append", base, current, evidence);
+  assert.equal(appended.status, 0, appended.stderr);
+  const next = JSON.parse(appended.stdout);
+  assert.deepEqual(next.issues, [current, ...base.issues]);
+  assert.equal(run("--compare-base", base, next).status, 0);
+  const bad = { ...current, discussionNotes: oldNotes };
+  for (const failure of [run("--append", base, bad, evidence),
+    run("--compare-base", base, { issues: [bad, ...base.issues] }),
+    run("--compare-base", next, { issues: [bad, ...base.issues] })]) {
+    assert.equal(failure.status, 1);
+    assert.match(failure.stderr, /discussion notes/);
+  }
 });
 
 test("stable IDs attach the earlier history to recent updates without leaking later resolutions into archives", () => {

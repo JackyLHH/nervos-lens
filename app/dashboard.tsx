@@ -10,6 +10,7 @@ import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { countTalkActivity, selectTalkTopics, type TalkMode } from "../lib/talk-feed";
+import { Analysis } from "./analysis";
 import { Methodology } from "./methodology";
 import { DailyDigest } from "./daily-digest";
 import { AudienceTracker } from "./audience-tracker";
@@ -25,7 +26,7 @@ import "./discussions-preview.css";
 
 const platforms = ["x", "nervos-talk", "reddit", "telegram"] as const;
 const allFeedSources = new Set<SourceId>(["x", "nervos-talk", "reddit"]);
-type View = "today" | "feed" | "digest" | "event" | "methodology";
+type View = typeof navigation[number][0] | "event";
 type FeedSource = SourceId | "all";
 type Snapshot = {
   sources: { id: SourceId; status: "active" | "degraded" }[];
@@ -63,6 +64,7 @@ const feedTitles = {
 const navigation = [
   ["today", "Nervos Today"],
   ["feed", "Discussions"],
+  ["analysis", "Analysis"],
   ["digest", "Archive"],
   ["methodology", "Methodology"],
 ] as const;
@@ -482,6 +484,7 @@ export default function Dashboard({ publishedIssues, activity }: {
             <TodayOverview issues={issues} activity={activity} />
           )}
 
+          {view === "analysis" && <Analysis issues={issues} />}
           {view === "methodology" && <Methodology latest={publishedSummary} />}
 
           {view === "event" && event && (

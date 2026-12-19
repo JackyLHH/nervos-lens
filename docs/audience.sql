@@ -8,7 +8,7 @@ grant usage on schema lens_stats to anon;
 create table lens_stats.days (
   day date not null,
   section text not null check (section in
-    ('today','feed','x','nervos-talk','reddit','telegram','digest','issue','event','methodology')),
+    ('today','feed','x','nervos-talk','reddit','telegram','analysis','digest','issue','event','methodology')),
   views bigint not null default 0,
   measured bigint not null default 0,
   active_ms bigint not null default 0,

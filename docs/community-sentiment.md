@@ -63,10 +63,10 @@ Keep the directory private (mode 0700). To resume, check that consent still appl
 After writing and illustrating the issue, attach the same aggregate directly to the matching UTC draft.
 
 ```sh
-node scripts/sentiment-batches.mjs finish "$WORK/input.json" "$B" --issue "$WORK/issue.json" > "$WORK/ready.json"
+node scripts/sentiment-batches.mjs finish "$WORK/input.json" "$B" --issue "$WORK/issue.json" --link-topics > "$WORK/ready.json"
 ```
 
-Only the public aggregate belongs in the issue's `sentiment` field. With `--issue`, the script also links ranked labels to same-day posts already cited in the highlights. Review those matches in [discussion notes](operations.md#link-topics-and-track-questions) before using `ready.json` for [validation and release](operations.md#validate-and-publish). This step does not change the rankings or publish additional posts.
+Only the public aggregate belongs in the issue's `sentiment` field. On new editions, `--issue` with `--link-topics` also links ranked labels to same-day posts already cited in the highlights. Review those matches in [discussion notes](operations.md#link-topics-and-track-questions) before using `ready.json` for [validation and release](operations.md#validate-and-publish). Codex selects Open Questions separately using the same public sources and the question history. For a sentiment-only correction, use `--issue` without `--link-topics` to preserve the original links and questions. Verify that all fields except `sentiment` are unchanged.
 
 Never reuse a previous period's results. Report counts and gaps privately in the job result. Keep dates, coverage counts and collection status out of the panels. Delete temporary evidence, codebooks and decisions after verification. Keep the original user exports intact.
 

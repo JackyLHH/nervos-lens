@@ -5,6 +5,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { compileSentiment } from "./compile-sentiment.mjs";
+import { isDiscussionNotes } from "../lib/discussion-notes.ts";
 
 class BatchError extends Error {}
 function check(ok, message) {
@@ -120,19 +121,34 @@ function review(dir, batch, evidence, files, split) {
 function linkTopics(issue, sentiment, evidence, labels) {
   const cited = new Set(issue.highlights.flatMap(h => h.urls));
   const byId = new Map(evidence.items.map(row => [row.id, row]));
+  const reviewed = new Set();
   const matches = new Map();
   for (const choice of labels) {
     const row = byId.get(choice.id);
     if (choice.skip || choice.confidence === 0 || row.day !== evidence.end
-      || row.source === "telegram" || !cited.has(row.url)) continue;
+      || row.source === "telegram" || typeof row.url !== "string" || !cited.has(row.url)) continue;
+    reviewed.add(row.url);
     for (const tag of choice.useGrok ? row.xAnalysis.topics : choice.topics) {
       const key = tag.trim().replace(/ +/g, " ").toLowerCase();
       if (!matches.has(key)) matches.set(key, new Set());
       matches.get(key).add(row.url);
     }
   }
+  // Questions need a public source but need not appear in the sentiment sample.
+  // The archive validator resolves Telegram keys against that day's public summary.
+  const ranked = [...sentiment.today.topics, ...sentiment.week.topics];
+  if (Object.hasOwn(issue, "discussionNotes")) {
+    check(isDiscussionNotes(issue.discussionNotes, cited),
+      "Use valid discussion notes with cited same-day sources or public Telegram references.");
+    for (const topic of issue.discussionNotes.topics) {
+      check(ranked.some(r => r.name.toLowerCase() === topic.name.toLowerCase()),
+        "Each editorial topic must match a ranked topic for Today or Past 7 days.");
+      check(topic.sources.every(ref => reviewed.has(ref) || ref.startsWith("telegram:")),
+        "Each topic link must be a reviewed same-day source.");
+    }
+  }
   const topics = [...(issue.discussionNotes?.topics ?? [])];
-  for (const { name } of [...sentiment.today.topics, ...sentiment.week.topics]) {
+  for (const { name } of ranked) {
     const key = name.toLowerCase();
     if (!matches.has(key) || topics.some(t => t.name.toLowerCase() === key)) continue;
     topics.push({ name, sources: [...matches.get(key)].slice(0, 12) });
@@ -142,10 +158,12 @@ function linkTopics(issue, sentiment, evidence, labels) {
 
 function main([action, input, dir, requested, ...rest]) {
   const split = action === "split";
-  const attach = action === "finish" && requested === "--issue" && rest.length === 1;
+  const link = rest.length === 2 && rest[1] === "--link-topics";
+  const attach = action === "finish" && requested === "--issue" && rest[0]
+    && !rest[0].startsWith("--") && (rest.length === 1 || link);
   check((split || action === "status" || action === "finish") && input && dir
     && (attach || (!rest.length && (requested === undefined || (split && /^[1-9]\d*$/.test(requested))))),
-    "Usage: split INPUT PRIVATE_DIR [SIZE] | status INPUT PRIVATE_DIR | finish INPUT PRIVATE_DIR [--issue DRAFT]");
+    "Usage: split INPUT PRIVATE_DIR [SIZE] | status INPUT PRIVATE_DIR | finish INPUT PRIVATE_DIR [--issue DRAFT [--link-topics]]");
   const raw = read(input);
   const evidence = JSON.parse(raw);
   privateDirectory(dir, split);
@@ -184,6 +202,8 @@ function main([action, input, dir, requested, ...rest]) {
       "The draft must cover the reviewed UTC day.");
     check(!Object.hasOwn(issue, "sentiment") || isDeepStrictEqual(issue.sentiment, sentiment),
       "The draft already contains a different sentiment snapshot.");
+    // Corrections must be able to replace only the sentiment snapshot.
+    if (!link) return { ...issue, sentiment };
     const topics = linkTopics(issue, sentiment, evidence, labels);
     if (!topics.length) return { ...issue, sentiment };
     return { ...issue, sentiment, discussionNotes: { followUps: [], ...issue.discussionNotes, topics } };

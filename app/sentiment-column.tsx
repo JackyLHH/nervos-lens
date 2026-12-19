@@ -33,7 +33,12 @@ function Period({ period, label, showHelp, context, openTopic }: {
           return (
             <li key={index}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
               {days?.length ? <button type="button" className="topic-open" aria-haspopup="dialog"
-                onClick={() => openTopic({ name, start: period.start, end: period.end, days })}>{name}</button> : name}
+                onClick={event => {
+                  // Safari may leave focus on the previous control after a pointer click.
+                  // Make this button the native dialog's return target.
+                  event.currentTarget.focus({ preventScroll: true });
+                  openTopic({ name, start: period.start, end: period.end, days });
+                }}>{name}</button> : name}
               {trend && <b aria-label={trend} title={trend}>{trendMark[trend]}</b>}
             </li>
           );
