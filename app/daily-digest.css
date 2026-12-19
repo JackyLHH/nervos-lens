@@ -9,7 +9,7 @@
   padding-bottom: 1rem;
 }
 .digest-header h1 {
-  font: 700 clamp(2.3rem, 5.2cqi, 4.4rem)/1.08 var(--serif);
+  font: 700 clamp(1.625rem, 1.125rem + 3.2cqi, 3.5rem)/1.08 var(--serif);
   letter-spacing: -.05em;
 }
 .archive-count {
@@ -20,16 +20,17 @@
 }
 .digest-issues {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(1.6rem, 3.2cqi, 3.2rem) clamp(1rem, 3cqi, 2.8rem);
-  padding: clamp(1.25rem, 2.5cqi, 2.5rem) 0 0;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(1.2rem, 2cqi, 2rem) clamp(.75rem, 1.5cqi, 1.5rem);
+  padding: clamp(1rem, 1.9cqi, 1.8rem) 0 0;
   margin: 0;
   list-style: none;
 }
 .digest-issues li { container-type: inline-size; }
 .digest-issues a {
   display: grid;
-  gap: clamp(.8rem, 4.5cqi, 1.35rem);
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(.55rem, 5.5cqi, .8rem);
   text-align: center;
   text-decoration: none;
 }
@@ -45,12 +46,11 @@
 }
 .digest-cover img { object-fit: contain; object-position: top center; }
 .digest-issue-title {
-  font: 640 calc(clamp(1rem, 6.4cqi, 1.75rem) * var(--body-zoom))/1.15 var(--serif);
-  letter-spacing: -.035em;
-  text-wrap: balance;
+  font: 600 calc(clamp(.88rem, 10cqi, 1.15rem) * var(--body-zoom))/1.2 var(--serif);
+  letter-spacing: -.02em;
 }
 .digest-issue-title span {
-  margin-left: .4em;
+  margin-left: .25em;
   color: var(--accent);
   font: 500 .74em/1 var(--font);
 }
@@ -59,13 +59,26 @@
   transform: translateY(-4px);
   box-shadow: 0 2px 3px #3d30192b, 3px 10px 20px #695b3f38;
 }
-@container edition (max-width: 54rem) {
+/* Leave room for the full date even with the larger reading size. */
+@container (width < 7.65rem) {
+  .digest-issue-title span { display: none; }
+}
+@container edition (width < 52rem) {
+  .digest-issues { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container edition (width < 44rem) {
+  .digest-issues { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container edition (width < 36.5rem) {
+  .digest-issues { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container edition (width < 29rem) {
   .digest-issues { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@container edition (max-width: 42rem) {
+@container edition (width < 23rem) {
   .digest-issues { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@container edition (max-width: 31rem) {
+@container edition (width < 15rem) {
   .digest-issues { grid-template-columns: minmax(0, 1fr); }
 }
 .issue-actions {
