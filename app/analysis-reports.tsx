@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { editionBreakdown, priceSeries, type AnalysisDay } from "../lib/analysis";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
-import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
+import type { DeveloperActivitySnapshot, PulseMonth } from "../lib/developer-activity";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { discussionSummaryCategories as categories } from "../lib/discussion-summary-categories";
 import { editionMarket } from "../lib/edition";
@@ -15,12 +15,37 @@ const digest = pulse + "digest?p=month&lang=en";
 const shortDay = (date: string) => formatBriefingDate(date).split(",")[0];
 const number = (n: number) => n.toLocaleString("en-US");
 
+function MomentumRanking({ ranking, list, peak }: {
+  ranking: PulseMonth["repos"];
+  list: "repos" | "contributors";
+  peak: number;
+}) {
+  const project = list === "repos";
+  return <div className="momentum-board">
+    <div className="momentum-labels">
+      <h3>{project ? "Projects" : "People"}</h3>
+      <span>Updates</span>
+    </div>
+    {ranking.length ? <ol className="momentum-ranking" data-list={list} aria-label={project ? "Most active projects" : "Most active people"}>
+      {ranking.map(({ name, updates }, i) => {
+        const [owner, repo] = name.split("/");
+        const href = pulse + (project ? "?repo=" : "?person=") + encodeURIComponent(name) + "&lang=en";
+        return <li key={name}>
+          <a href={href} target="_blank" rel="noopener noreferrer">
+            <span className="momentum-rank" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+            <span className="momentum-name">{project ? <>{repo} <small>@{owner}</small></> : "@" + name}</span>
+            <span className="momentum-track" aria-hidden="true"><i style={{ width: 100 * updates / peak + "%" }} /></span>
+            <b>{number(updates)}<span className="sr-only"> updates on CKB Pulse (opens in a new tab)</span></b>
+          </a>
+        </li>;
+      })}
+    </ol> : <p>No activity ranked in this period.</p>}
+  </div>;
+}
+
 export function DeveloperMomentum({ activity }: { activity: DeveloperActivitySnapshot | null }) {
   const month = activity?.month;
-  const [list, setList] = useState<"repos" | "contributors">("repos");
-  const project = list === "repos";
-  const ranking = month?.[list] ?? [];
-  const peak = Math.max(1, ...ranking.map(row => row.updates));
+  const peak = month ? Math.max(1, ...month.repos.concat(month.contributors).map(row => row.updates)) : 1;
   return (
     <section className="analysis-panel developer-momentum">
       <div className="analysis-heading"><h2>Developer Momentum</h2><span>Rolling 30 days</span></div>
@@ -30,28 +55,10 @@ export function DeveloperMomentum({ activity }: { activity: DeveloperActivitySna
             <div key={key}><dt>{key === "updates" ? "GitHub updates" : key === "projects" ? "Projects" : "People"}</dt>
               <dd>{number(month[key])}</dd></div>)}
         </dl>
-        <div className="momentum-options">
-          <div role="group" aria-label="GitHub activity rankings">
-            <button type="button" aria-pressed={project} onClick={() => setList("repos")}>Projects</button>
-            <button type="button" aria-pressed={!project} onClick={() => setList("contributors")}>People</button>
-          </div>
-          <span>Updates</span>
+        <div className="momentum-boards">
+          <MomentumRanking list="repos" ranking={month.repos} peak={peak} />
+          <MomentumRanking list="contributors" ranking={month.contributors} peak={peak} />
         </div>
-        <ol className="momentum-ranking" data-list={list} aria-label={project ? "Most active projects" : "Most active people"}>
-          {ranking.map(({ name, updates }, i) => {
-            const [owner, repo] = name.split("/");
-            const href = pulse + (project ? "?repo=" : "?person=") + encodeURIComponent(name) + "&lang=en";
-            return <li key={name}>
-              <a href={href} target="_blank" rel="noopener noreferrer">
-                <span className="momentum-rank" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-                <span className="momentum-name">{project ? <>{repo} <small>@{owner}</small></> : "@" + name}</span>
-                <span className="momentum-track" aria-hidden="true"><i style={{ width: 100 * updates / peak + "%" }} /></span>
-                <b>{number(updates)}<span className="sr-only"> updates on CKB Pulse (opens in a new tab)</span></b>
-              </a>
-            </li>;
-          })}
-        </ol>
-        {!ranking.length && <p>No activity ranked in this period.</p>}
       </> : <p>Monthly rankings are unavailable. Check the latest figures on CKB Pulse.</p>}
       <footer className="analysis-footnote">
         {month && <span className="momentum-description">Updates include public GitHub commits, pull requests, reviews and comments.</span>}
