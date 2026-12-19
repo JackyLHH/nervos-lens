@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analysisDays, analysisStart, analysisWindowDays } from "../lib/analysis.ts";
+import { analysisDays, analysisStart, analysisWindowDays, snapshotForDate } from "../lib/analysis.ts";
 import { discussionRetentionDays } from "../lib/discussion-window.ts";
 import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categories.ts";
 
@@ -113,4 +113,37 @@ test("price and net sentiment match on UTC day and retain independent gaps and a
   const series = priceSeries(dates, history, d => d === dates[1] ? null : {closeUsd: .002});
   assert.deepEqual(series.map(s => s.balance), [null, 50, null, 0]);
   assert.deepEqual(series.map(s => s.close), [.002, null, .002, .002]);
+});
+
+test("an activity date selects only that day's edition, including pre-comparison snapshots", () => {
+  const issues = [issue(1, ["Today"]), issue(0, ["First"]), issue(-1, ["Old scope"]), { ...issue(-2), sentiment: undefined }];
+  const trend = analysisDays(issues);
+  const snapshot = date => snapshotForDate(date, trend, issues);
+  assert.deepEqual(trend.map(day => day.date), ["2026-12-18", "2026-12-19"]);
+  const older = snapshot("2026-12-17");
+  assert.equal(older.issueDay, "2026-12-18");
+  assert.equal(older.topics[0].name, "Old scope");
+  assert.equal(older.sample, 8);
+  assert.equal(older.previousAvailable, false);
+  assert.equal(snapshot("2026-12-18").previousAvailable, false);
+  assert.equal(snapshot("2026-12-19").previousAvailable, true);
+  assert.equal(snapshot("2026-12-16").issueDay, "2026-12-17");
+  for (const date of ["2026-12-16", "2026-12-15"]) {
+    assert.equal(snapshot(date).date, date);
+    assert.equal(snapshot(date).mood, null);
+    assert.deepEqual(snapshot(date).topics, []);
+  }
+  assert.equal(snapshot("2026-12-15").issueDay, null);
+});
+
+test("a chart gap cannot pull in the newest edition or a weekly summary", () => {
+  const issues = [issue(4), issue(2, ["Limited"], { sample: 3, mood: null }), issue(0)];
+  const trend = analysisDays(issues);
+  const limited = snapshotForDate("2026-12-20", trend, issues);
+  assert.equal(limited.mood, null);
+  assert.equal(limited.topics[0].name, "Limited");
+  const gap = snapshotForDate("2026-12-19", trend, issues);
+  assert.equal(gap.issueDay, null);
+  assert.equal(gap.sample, null);
+  assert.deepEqual(gap.topics, []);
 });
