@@ -1,4 +1,5 @@
 import type { SourceId, Topic } from "./briefing";
+import type { AnalysisWindow } from "./analysis";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
 import type { TelegramDailySummary } from "./today-content";
 import type { TopicDay } from "./discussion-notes";
@@ -71,11 +72,11 @@ const dayMs = 86_400_000;
 
 export function projectSpotlight(
   items: readonly Topic[], telegram: readonly Pick<TelegramDailySummary, "date" | "paragraphs">[],
-  end: string, days: 7 | 30 | 100, issues: readonly Report[] = [],
+  end: string, days: AnalysisWindow, issues: readonly Report[] = [],
 ) {
   const stop = Date.parse(end) + dayMs;
   const start = stop - days * dayMs;
-  // The public feeds retain 100 days. A full window has no comparable prior period.
+  // A full feed window has no comparable prior period.
   const earliest = days === 7 ? start - 7 * dayMs : start;
   const projects = new Map<string, Map<string, Match>>();
   const seen = new Set<string>();

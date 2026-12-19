@@ -58,6 +58,16 @@ test("only matching anonymous Telegram summary paragraphs are shown, limited to 
   ]);
 });
 
+test("the directory and project detail cover the same 60 UTC days, including day 60", () => {
+  const input = [post(1, "PagePay old", "2026-10-19"), post(2, "PagePay start", "2026-10-20"),
+    post(3, "PagePay latest"), post(4, "PagePay next", "2026-12-19")];
+  const { rows, firstDay } = projectSpotlight(input, [], day, 60);
+  assert.equal(firstDay, "2026-10-20");
+  assert.equal(rows[0].daily.length, 60);
+  assert.equal(rows[0].current.length, 2);
+  assert.deepEqual(projectCoverage(rows[0], [], firstDay, day).map(item => item.date), [day, firstDay]);
+});
+
 test("feedback requires a project named by the cited article and an explicit same-day review", () => {
   const input = [post(1, "A QuotaCell report")];
   const { rows, firstDay } = projectSpotlight(input, [], day, 7);

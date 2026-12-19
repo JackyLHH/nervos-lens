@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
+import { siteArchiveIssues } from "../lib/briefing-archive";
 import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
 import { editionFiles, telegramSummaryTitle } from "../lib/edition";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
@@ -255,6 +256,7 @@ export default function Dashboard({ publishedIssues, activity }: {
     if (now === null) return publishedIssues;
     return publishedIssues.filter(({ windowEnd }) => isRetainedBriefingDate(windowEnd.slice(0, 10), now));
   }, [now, publishedIssues]);
+  const siteIssues = useMemo(() => siteArchiveIssues(issues), [issues]);
   const publishedSummary = issues[0] ?? null;
   const analysisSources = useMemo(() => {
     const available: SourceId[] = [];
@@ -269,7 +271,7 @@ export default function Dashboard({ publishedIssues, activity }: {
   }, [isAnalysis, talkActivity, redditResult, xSnapshot, xFailed]);
   const readingHome = view === "today";
   const readingIssue = readingHome ? publishedSummary : isDigest && requestedDay
-    ? issues.find(issue => issue.windowEnd.slice(0, 10) === requestedDay) : null;
+    ? siteIssues.find(issue => issue.windowEnd.slice(0, 10) === requestedDay) : null;
   const overviewTopics = useMemo(
     () => [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])],
     [snapshot, xSnapshot],
@@ -280,7 +282,7 @@ export default function Dashboard({ publishedIssues, activity }: {
   );
   const eventId = params.get("id");
   const eventIssue = isArchivedEvent
-    ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === requestedDay)
+    ? siteIssues.find(({ windowEnd }) => windowEnd.slice(0, 10) === requestedDay)
     : undefined;
   const eventHighlights = eventIssue ? publishedDiscussionEvents(eventIssue.featuredDiscussions, eventIssue.windowEnd) : isArchivedEvent ? [] : highlights;
   const event = view === "event" && eventId

@@ -1,4 +1,5 @@
 import archivedBriefings from "../../../data/discussion-summary.json";
+import { archiveFileUrl, briefingArchive } from "../../../lib/briefing-archive";
 import { briefingReportingDay, isDailyBriefingDate, isRetainedBriefingDate } from "../../../lib/daily-briefing-date";
 import { dailyBriefingMarkdown } from "../../../lib/discussion-summary-markdown";
 import { readDiscussionSummaryArchive } from "../../../lib/discussion-summary";
@@ -19,11 +20,16 @@ export function GET(request: Request) {
     return downloadError("Enter a single briefing date in YYYY-MM-DD format.", 400);
   }
 
-  if (!isRetainedBriefingDate(day, Date.now())) return downloadError("This briefing is unavailable.", 404);
-  const issue = issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === day);
+  const now = Date.now();
+  const archive = briefingArchive(issues.filter(issue => isRetainedBriefingDate(issue.windowEnd.slice(0, 10), now)));
+  const moved = archive.externalDay(day);
+  if (moved) {
+    return new Response(null, { status: 307, headers: { ...cacheHeaders, Location: archiveFileUrl(moved, "md") } });
+  }
+  const issue = archive.local.get(day);
   if (!issue) return downloadError("This briefing is unavailable.", 404);
 
-  const home = params.get("edition") === "home" && issue === issues[0];
+  const home = params.get("edition") === "home" && issue === archive.recent[0];
   const filename = (home ? "Nervos-Today-" : "daily-briefing-") + briefingReportingDay(issue) + ".md";
   return new Response(dailyBriefingMarkdown(issue, home), {
     headers: {

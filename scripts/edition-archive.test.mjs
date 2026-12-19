@@ -25,10 +25,11 @@ function edition(age, illustration) {
 }
 const index = (...entries) => ({ version: 1, entries });
 
-test('keep the last 100 completed UTC reporting days and require a nonempty archive', () => {
-  const current = Array.from({ length: 100 }, (_, i) => edition(i + 1));
-  assert.deepEqual(readArchiveIndex(index(...current, edition(101)), now), index(...current));
-  for (const value of [index(), index(edition(101)), index(edition(0)), index(edition(-1)),
+test('limit website media to 17 issues, including gaps between reporting dates', () => {
+  const current = Array.from({ length: 17 }, (_, i) => edition(i === 16 ? 60 : i + 1));
+  assert.deepEqual(readArchiveIndex(index(...current, edition(61)), now), index(...current));
+  assert.throws(() => readArchiveIndex(index(...current, edition(31)), now), /Too many/);
+  for (const value of [index(), index(edition(61)), index(edition(0)), index(edition(-1)),
     index(edition(1), edition(1)), index({ ...edition(1), day: '2026-11-31' })]) {
     assert.throws(() => readArchiveIndex(value, now));
   }
@@ -91,8 +92,8 @@ async function fixture(t, entries) {
 }
 
 test('the Pages artifact contains only validated files and a trimmed index, never home or private files', async t => {
-  const retained = [edition(1, 'ckb-signing-gear'), edition(2, 'ckb-signing-gear'), edition(100)];
-  const { root, dir, out } = await fixture(t, [...retained, edition(101, 'lead-' + day(101))]);
+  const retained = [edition(1, 'ckb-signing-gear'), edition(2, 'ckb-signing-gear'), edition(60)];
+  const { root, dir, out } = await fixture(t, [...retained, edition(61, 'lead-' + day(61))]);
   await writeFile(join(dir, 'editions/latest.json'), '{}');
   await writeFile(join(dir, 'editions/Nervos-Today-' + day(1) + '-home.pdf'), samples.pdf);
   await writeFile(join(dir, 'press/private.png'), samples.png);

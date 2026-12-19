@@ -137,7 +137,7 @@ test("stable IDs attach the earlier history to recent updates without leaking la
   assert.deepEqual(discussionContext([legacy], [], "2026-12-18").threads, []);
 });
 
-test("the tracker retains quiet questions for 100 UTC days, without treating silence as a resolution", () => {
+test("the tracker retains quiet questions for 60 UTC days, without treating silence as a resolution", () => {
   const end = "2026-12-18";
   function older(days, id) {
     const date = new Date(Date.parse(end) - days * 86400000).toISOString().slice(0, 10);
@@ -145,12 +145,12 @@ test("the tracker retains quiet questions for 100 UTC days, without treating sil
     row.discussionNotes.followUps[0].id = id;
     return row;
   }
-  const archive = [0, 1, 2, 3, 4, 5, 6, 7, 99, 100].map(n => older(n, "question-" + n));
+  const archive = [0, 1, 2, 3, 4, 5, 6, 7, 59, 60].map(n => older(n, "question-" + n));
   assert.equal(discussionContext(archive, [], end).threads.length, 5);
   const history = questionHistory(archive, [], end, discussionSummaryArchiveDays);
-  assert.deepEqual(history.map(t => t.daysSinceUpdate), [0, 1, 2, 3, 4, 5, 6, 7, 99]);
+  assert.deepEqual(history.map(t => t.daysSinceUpdate), [0, 1, 2, 3, 4, 5, 6, 7, 59]);
   assert.ok(history.every(t => t.status === "open"));
-  assert.equal(history.at(-1).thread.id, "question-99");
+  assert.equal(history.at(-1).thread.id, "question-59");
 });
 
 test("first response and resolution use recorded dates, even after another response or reopening", () => {

@@ -13,7 +13,7 @@ export function illustrationPrompt(template, headline, detail) {
   return template.replace("{{LEAD}}", () => JSON.stringify({ headline, detail })).trim();
 }
 
-// Run after --compare-base, which verifies the full history and the 100-day cutoff.
+// Run after --compare-base, which verifies the full history and the 60-day cutoff.
 // The date determines the path. An issue never gets to supply a filename or URL.
 export function publicationFiles(base, candidate) {
   const files = { add: [], remove: [] };

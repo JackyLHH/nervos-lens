@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { sourceLabels, type SourceId, type Topic } from "../lib/briefing";
+import type { AnalysisWindow } from "../lib/analysis";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { ReportLink, ReportTools, useAnalysisControls } from "./analysis-navigation";
 import { filterProjects, projectCoverage, projectSpotlight } from "../lib/project-spotlight";
@@ -11,7 +12,7 @@ type Props = {
   items: readonly Topic[];
   issues: readonly PublishedDiscussionSummary[];
   end: string;
-  days: 7 | 30 | 100;
+  days: AnalysisWindow;
   loading: boolean;
   expanded?: boolean;
   available: readonly SourceId[];

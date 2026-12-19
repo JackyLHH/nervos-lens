@@ -64,7 +64,7 @@ hooks.deregister();
 
 const now = Date.parse("2027-01-04T12:00:00Z");
 const day = 86_400_000;
-const cutoff = 100 * day;
+const cutoff = 60 * day;
 const ago = age => new Date(now - age).toISOString();
 const local = "https://example.invalid/";
 const cron = { "x-vercel-cron-schedule": "test", Authorization: "Bearer local-test" };
@@ -98,8 +98,8 @@ test.beforeEach(t => {
   t.after(() => { process.env = saved; });
 });
 
-test("X import, public read and scheduled cleanup use 100 days while cards use 1, 7 and 30", async t => {
-  const ages = [day, 7 * day, 30 * day, 31 * day, 99 * day, cutoff, cutoff + 1];
+test("X import, public read and scheduled cleanup use 60 days while cards use 1, 7 and 30", async t => {
+  const ages = [day, 7 * day, 30 * day, 31 * day, 59 * day, cutoff, cutoff + 1, 99 * day];
   const result = await publish(snapshot(ages.map((age, i) => xPost(i + 1, age))));
   assert.equal((await result.json()).receivedCount, 6);
   assert.equal((await stored(xPath)).items.length, 6);
@@ -114,8 +114,9 @@ test("X import, public read and scheduled cleanup use 100 days while cards use 1
 });
 
 test("X accepts a multi-batch snapshot and a newer authoritative replacement can remove older posts", async t => {
-  const large = Array.from({ length: 6000 }, (_, i) => xPost(i + 1, (1 + i % 95) * day));
+  const large = Array.from({ length: 6000 }, (_, i) => xPost(i + 1, (1 + i % 59) * day));
   assert.equal((await publish(snapshot(large))).status, 200);
+  assert.equal((await stored(xPath)).items.length, 6000);
   assert.equal((await publish(snapshot([...large, xPost(6001, day)]))).status, 400);
   t.mock.timers.tick(1);
   assert.equal((await publish(snapshot([large[0]], ago(-1)))).status, 200);
@@ -154,6 +155,31 @@ test("Reddit backfill and legacy snapshots expire on the same rolling boundary, 
   assert.equal((await stored(redditPath)).items.length, 0);
 });
 
+test("legacy 100-day snapshots remain readable and are pruned on authenticated cleanup", async () => {
+  const { items } = await (await reddit.GET(new Request(local))).json();
+  const runs = Array.from({ length: 200 }, (_, i) => {
+    const time = ago((200 - i) * day / 2);
+    return { status: "success", startedAt: time, finishedAt: time };
+  });
+  const previous = { ...items[0], publishedAt: ago(90 * day), updatedAt: ago(90 * day) };
+  await store.put(redditPath, JSON.stringify({ items: [items[1], previous], runs }));
+  await store.put(xPath, JSON.stringify(snapshot([xPost(1, day), xPost(2, 90 * day)])));
+  assert.deepEqual((await readX()).items.map(item => item.id), ["x:1"]);
+  const feed = await readReddit();
+  assert.equal(feed.status, "active");
+  assert.deepEqual(feed.items.map(item => item.id), [items[1].id]);
+  assert.equal((await stored(xPath)).items.length, 2);
+  assert.equal((await stored(redditPath)).items.length, 2);
+  assert.equal((await x.GET(new Request(local, { headers: cron }))).status, 200);
+  assert.equal((await reddit.GET(new Request(local, { headers: cron }))).status, 200);
+  assert.equal((await stored(xPath)).items.length, 1);
+  const saved = await stored(redditPath);
+  assert.equal(saved.items.length, 1);
+  assert.equal(saved.runs.length, 120);
+  assert.equal(saved.pilotStartedAt, runs[0].startedAt);
+  assert.equal(saved.lastCollectedAt, runs.at(-1).finishedAt);
+});
+
 test("Reddit resumes after a long pause without extra queries or reintroducing expired dates", async t => {
   const start = ago(105 * day);
   await store.put(redditPath, JSON.stringify({
@@ -166,7 +192,7 @@ test("Reddit resumes after a long pause without extra queries or reintroducing e
       account: { current_plan: "Researcher", plan_limit: 100, plan_usage: 1 }, key: { limit: null, usage: 1 },
     });
     searches.push(JSON.parse(init.body).start_date);
-    return Response.json({ results: [99, 100].map(age => ({
+    return Response.json({ results: [59, 60, 99].map(age => ({
       url: "https://www.reddit.com/r/NervosNetwork/comments/ab" + age + "/",
       title: "Nervos Network Fiber Network blockchain", published_date: ago(age * day),
     })) });
@@ -174,7 +200,7 @@ test("Reddit resumes after a long pause without extra queries or reintroducing e
   const result = await reddit.GET(new Request(local, { headers: cron }));
   assert.equal((await result.json()).status, "success");
   assert.deepEqual(searches, Array(4).fill(ago(cutoff).slice(0, 10)));
-  assert.deepEqual((await stored(redditPath)).items.map(row => row.id), ["reddit:ab99"]);
+  assert.deepEqual((await stored(redditPath)).items.map(row => row.id), ["reddit:ab59"]);
 });
 
 const readX = async () => (await x.GET(new Request(local))).json();
