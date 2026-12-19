@@ -57,7 +57,7 @@ export function TopicDialog({ topic, onClose }: { topic: TopicSelection; onClose
   );
 }
 
-const statusLabel = { open: "Open", responded: "Response received", resolved: "Resolved" };
+const statusLabel = { open: null, responded: "Response received", resolved: "Resolved" };
 
 export function FollowUps({ threads }: { threads: IssueThread[] }) {
   const heading = useId();
@@ -65,21 +65,28 @@ export function FollowUps({ threads }: { threads: IssueThread[] }) {
   return (
     <section className="follow-ups" aria-labelledby={heading}>
       <h2 className="press-heading" id={heading}>Open Questions</h2>
-      {threads.map(({ id, question, updates }) => (
-        <details key={id}>
-          <summary>
-            <span className="follow-status" data-status={updates[0].status}>{statusLabel[updates[0].status]}</span>
-            <span className="follow-question">{question}</span>
-            <time dateTime={updates[0].date}>{formatBriefingDate(updates[0].date)}</time>
-          </summary>
-          {updates.map(({ date, status, stories }) => (
-            <div className="follow-update" key={date}>
-              {updates.length > 1 && <h3>{statusLabel[status]} · <time dateTime={date}>{formatBriefingDate(date)}</time></h3>}
-              <SourceNotes date={date} stories={stories} />
-            </div>
-          ))}
-        </details>
-      ))}
+      <ul className="today-summary-items" role="list">
+        {threads.map(({ id, question, updates }) => (
+          <li key={id}>
+            <details>
+              <summary>
+                <span>{question}{updates[0].status !== "open" && (
+                  <span className="follow-status"> {statusLabel[updates[0].status]}</span>
+                )}</span>
+              </summary>
+              {updates.map(({ date, status, stories }) => (
+                <div className="follow-update" key={date}>
+                  <h3>
+                    <time dateTime={date}>{formatBriefingDate(date)}</time>
+                    {updates.length > 1 && status !== "open" && ` · ${statusLabel[status]}`}
+                  </h3>
+                  <SourceNotes date={date} stories={stories} />
+                </div>
+              ))}
+            </details>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
