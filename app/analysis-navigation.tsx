@@ -47,6 +47,21 @@ export function ReportLink({ report, metric, children }: {
   </a>;
 }
 
+function ReportTitle({ id }: { id: Report }) {
+  const icon = {
+    projects: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    forum: "M3 4h18v13H10l-5 4v-4H3z M7 9h10 M7 12.5h6",
+    watch: "M2 12Q12 -3 22 12Q12 27 2 12z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
+    daily: "M3 4h18v16H3z M3 9h18 M3 14.5h18 M9 9v11 M15 9v11",
+  }[id];
+  return <>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+      <path d={icon} />
+    </svg>
+    {reports[id]}
+  </>;
+}
+
 export function ReportNav({ report }: { report: Report | null }) {
   const params = useSearchParams();
   const nav = useRef<HTMLElement>(null);
@@ -68,8 +83,8 @@ export function ReportNav({ report }: { report: Report | null }) {
     {report ? <a data-origin="overview" href={analysisHref(params, null)} onClick={navigate}>← Analysis</a>
       : <span>Full reports</span>}
     {(Object.keys(reports) as Report[]).map(id => report === id
-      ? <span key={id} aria-current="page">{reports[id]}</span>
-      : <a key={id} href={analysisHref(params, id)} data-origin={"nav-" + id} onClick={navigate}>{reports[id]}</a>)}
+      ? <span key={id} aria-current="page"><ReportTitle id={id} /></span>
+      : <a key={id} href={analysisHref(params, id)} data-origin={"nav-" + id} onClick={navigate}><ReportTitle id={id} /></a>)}
     {report && <select className="report-switch" data-origin="switch" aria-label="Switch report" value=""
       onChange={e => openReport(analysisHref(params, readReport(e.currentTarget.value)), "switch")}>
       <option value="" disabled>Switch report</option>

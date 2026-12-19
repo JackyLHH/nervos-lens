@@ -6,7 +6,7 @@ import { TopicDialog, type TopicSelection } from "./discussion-notes";
 const trendMark = { up: "↑", down: "↓", steady: "→" };
 const tones = ["positive", "neutral", "negative"] as const;
 
-function MethodHelp({ section }: { section: "topics" | "mood" }) {
+export function MethodHelp({ section }: { section: "topics" | "mood" }) {
   const description = section === "topics" ? "How Hot Topics are ranked" : "How Community Mood is calculated";
   return (
     <a className="sentiment-help" href={`/?view=methodology#${section}`} aria-label={description} title={description}>
