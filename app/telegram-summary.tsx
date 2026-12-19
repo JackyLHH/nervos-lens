@@ -5,7 +5,11 @@ import { telegramSummaryTitle } from "../lib/edition";
 import { telegramSummaries, type TelegramDailySummary } from "../lib/today-content";
 import "./telegram-summary.css";
 
-function TelegramDailyCard({ summary, latest }: { summary: TelegramDailySummary; latest?: boolean }) {
+function TelegramDailyCard({ summary, latest, edition = false }: {
+  summary: TelegramDailySummary;
+  latest?: boolean;
+  edition?: boolean;
+}) {
   const headingId = useId();
   const { date, messageCount, participantCount, paragraphs } = summary;
 
@@ -27,9 +31,15 @@ function TelegramDailyCard({ summary, latest }: { summary: TelegramDailySummary;
           </div>
         </dl>
       </header>
-      <div className="telegram-summary-text">
-        {paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-      </div>
+      {edition ? (
+        <ul className="today-summary-items" role="list">
+          {paragraphs.map(paragraph => <li key={paragraph}><p>{paragraph}</p></li>)}
+        </ul>
+      ) : (
+        <div className="telegram-summary-text">
+          {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+        </div>
+      )}
     </article>
   );
 }
@@ -40,7 +50,7 @@ export function TelegramSummarySection({ summary, latest }: { summary: TelegramD
       <header className="today-events-heading">
         <h2 id="today-telegram-title" tabIndex={-1}>{telegramSummaryTitle}</h2>
       </header>
-      <TelegramDailyCard summary={summary} latest={latest} />
+      <TelegramDailyCard summary={summary} latest={latest} edition />
     </section>
   );
 }

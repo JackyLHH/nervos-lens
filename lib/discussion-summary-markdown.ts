@@ -79,7 +79,7 @@ export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary, home = 
     lines.push("", `## ${telegramSummaryTitle}`, "", `### ${formatBriefingDate(telegram.date)}`, "",
       `- Messages: ${topicCountFormat.format(telegram.messageCount)}`,
       `- Distinct users: ${topicCountFormat.format(telegram.participantCount)}`);
-    for (const paragraph of telegram.paragraphs) lines.push("", text(paragraph));
+    lines.push("", ...telegram.paragraphs.map(paragraph => `- ${text(paragraph)}`));
   }
   return `${lines.join("\n")}\n`;
 }

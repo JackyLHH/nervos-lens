@@ -124,7 +124,7 @@
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
-.front-story p, .today-summary-items > li > p, .today-telegram .telegram-summary-text {
+.front-story p, .today-summary-items > li > p {
   font: 430 var(--article-size)/1.48 var(--serif);
   overflow-wrap: anywhere;
   text-wrap: pretty;
@@ -237,7 +237,7 @@
 .today-telegram .telegram-summary-meta h3 { font: 650 clamp(1.4rem, 2.05cqi, 2rem)/1.1 var(--serif); letter-spacing: -.03em; }
 .today-telegram .telegram-summary-stats { width: 100%; }
 .today-telegram .telegram-summary-stats :is(dt,dd) { font-size: .92rem; }
-.today-telegram .telegram-summary-text { max-width: 81ch; }
+.today-telegram .today-summary-items { max-width: 81ch; }
 .paper-domain {
   display: grid;
   place-items: center end;
@@ -347,7 +347,7 @@
   .today-summary-metadata > div:not(.edition-markets) { flex-direction: column; gap: .5mm; white-space: nowrap; }
   .today-summary-metadata > div:first-child { align-items: flex-start; }
   .today-summary-metadata > div:last-child { align-items: flex-end; }
-  .front-story p, .today-summary-items p, .today-telegram .telegram-summary-text { line-height: 1.24; }
+  .front-story p, .today-summary-items p { line-height: 1.24; }
   .summary-columns { --section-space: 3mm; }
   .today-summary-group { break-inside: avoid; }
   .today-summary-items { row-gap: 2mm; }
