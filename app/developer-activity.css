@@ -243,21 +243,10 @@
   gap: .3em 1.15em;
 }
 .edition-pair .telegram-summary-stats > div { gap: .45em; }
-.edition-pair .telegram-summary-text { gap: .9em; }
 
 @media screen {
   @container edition (width > 50rem) {
     .edition-pair .nl-rankings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .edition-pair .telegram-summary-text {
-      font-size: calc(var(--article-size) * 1.08);
-      line-height: 1.52;
-    }
-    .edition-pair .telegram-summary-text p:first-child::first-letter {
-      float: left;
-      margin: .05em .08em 0 0;
-      font: 670 3.5em/.9 var(--serif);
-      color: var(--accent-dark);
-    }
   }
   @container telegram-day (width < 26rem) {
     .edition-pair .today-telegram .telegram-summary-meta { letter-spacing: .04em; }
@@ -311,5 +300,4 @@
   .edition-pair .today-telegram .telegram-summary-day { padding-top: 1.8mm; gap: 2mm; }
   .edition-pair .today-telegram .telegram-summary-meta { padding-bottom: .7mm; letter-spacing: .015em; }
   .edition-pair .today-telegram .telegram-summary-stats { gap: 2.5mm; }
-  .edition-pair .today-telegram .telegram-summary-text { font-size: 9.65pt; line-height: 1.3; }
 }
