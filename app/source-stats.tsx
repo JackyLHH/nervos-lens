@@ -1,6 +1,7 @@
 "use client";
 
-import { telegramDailySummaries, telegramSummaryUpdatedAt } from "../data/telegram-daily-summaries";
+import { telegramSummaryUpdatedAt } from "../data/telegram-daily-summaries";
+import { telegramSummaries } from "../lib/today-content";
 import type { SourceId } from "../lib/briefing";
 import { isInDiscussionWindow } from "../lib/discussion-window";
 import { useLocalTimeFormatter } from "./local-time";
@@ -155,9 +156,9 @@ export function XSourceStats({ now, ...props }: Omit<SourceStatsProps, "nextColl
   return <SourceStats {...props} nextCollectedAt={nextXCollectionAt(now)} />;
 }
 
-const telegramLatestDay = telegramDailySummaries.reduce((latest, { date }) => date > latest ? date : latest, "");
+const telegramLatestDay = telegramSummaries[0]?.date ?? "";
 const telegramEndOfDay = Date.parse(telegramLatestDay) + day - 1;
-const telegramPast30Days = telegramDailySummaries.filter(({ date }) => isInDiscussionWindow(date, telegramEndOfDay, 30));
+const telegramPast30Days = telegramSummaries.filter(({ date }) => isInDiscussionWindow(date, telegramEndOfDay, 30));
 
 function countTelegramMessages(days: number) {
   return telegramPast30Days.reduce((total, { date, messageCount }) =>

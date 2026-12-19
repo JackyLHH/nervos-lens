@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analysisMarketDays, marketDays, matchFigures } from "./edition-markets.mjs";
+import { analysisMarketDays, marketDays, marketLookback, matchFigures } from "./edition-markets.mjs";
 import { dailyChange } from "../lib/market-change.ts";
 
 const day = "2026-12-31";
@@ -13,12 +13,24 @@ const hashRow = (time, rate) => ({
 
 const issue = day => ({ windowStart: day + "T00:00:00.000Z" });
 
-test("cover the whole thirty-day price chart and preserve older edition comparisons", () => {
+test("cover the full hundred-day chart even with short and sparse archives", () => {
   const days = analysisMarketDays({ issues: [issue("2026-12-18"), issue("2026-11-02")] });
-  assert.equal(days.length, 32);
-  assert.deepEqual(days.slice(0, 3), ["2026-11-01", "2026-11-02", "2026-11-19"]);
+  assert.equal(days.length, 100);
+  assert.deepEqual(days.slice(0, 3), ["2026-09-10", "2026-09-11", "2026-09-12"]);
   assert.equal(days.at(-1), "2026-12-18");
+  assert.deepEqual(analysisMarketDays(issue("2026-12-18")), days);
   assert.deepEqual(analysisMarketDays({ issues: [] }), []);
+});
+
+test("keep the oldest issue's prior-day figures without adding a chart point", () => {
+  const issues = Array.from({ length: 100 }, (_, i) =>
+    issue(new Date(Date.parse("2026-12-18") - i * 86400000).toISOString().slice(0, 10)));
+  const days = analysisMarketDays({ issues });
+  assert.equal(days.length, 101);
+  assert.deepEqual(days.slice(0, 2), ["2026-09-09", "2026-09-10"]);
+  assert.deepEqual(days, marketDays({ issues }));
+  assert.equal(marketLookback(days[0], Date.parse("2026-12-19T02:49:00Z")), 102);
+  assert.equal(marketLookback(days[0], Date.parse("2026-12-20T23:59:59Z")), 103);
 });
 
 test("compare raw figures before rounding the displayed values", () => {

@@ -78,7 +78,7 @@ function isSource(value: string | null): value is SourceId {
 function countSourceTopics(items: readonly Topic[], source: SourceId, now: number): CollectionCounts {
   const counts: CollectionCounts = { last24Hours: 0, last7Days: 0, last30Days: 0 };
   for (const topic of items) {
-    if (topic.source !== source || !isInDiscussionWindow(topic.publishedAt, now)) continue;
+    if (topic.source !== source || !isInDiscussionWindow(topic.publishedAt, now, 30)) continue;
     counts.last30Days++;
     if (isInDiscussionWindow(topic.publishedAt, now, 7)) counts.last7Days++;
     if (isInDiscussionWindow(topic.publishedAt, now, 1)) counts.last24Hours++;
@@ -377,7 +377,7 @@ export default function Dashboard({ publishedIssues, activity }: {
           </div>
         </div>
         {isXView && xSnapshot?.hasMore && (
-          <p className="x-sort-note">Showing the 2,000 most recent published posts.</p>
+          <p className="x-sort-note">Only the most recent posts fit in the current X snapshot.</p>
         )}
       </>
     );

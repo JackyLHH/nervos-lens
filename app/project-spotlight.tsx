@@ -11,7 +11,7 @@ type Props = {
   items: readonly Topic[];
   issues: readonly PublishedDiscussionSummary[];
   end: string;
-  days: 7 | 30;
+  days: 7 | 30 | 100;
   loading: boolean;
   expanded?: boolean;
   available: readonly SourceId[];

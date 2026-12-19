@@ -2,6 +2,7 @@ import type { PublishedDiscussionSummary } from "./discussion-summary";
 
 // The reporting scope changed to three Telegram groups on this UTC day.
 export const analysisStart = "2026-12-18";
+export const analysisWindowDays = 100;
 const dayMs = 86_400_000;
 
 export type AnalysisDay = {
@@ -29,7 +30,7 @@ export function analysisDays(issues: readonly PublishedDiscussionSummary[]): Ana
   }
 
   const days: AnalysisDay[] = [];
-  for (let day = Math.max(first, latest - 29 * dayMs); day <= latest; day += dayMs) {
+  for (let day = Math.max(first, latest - (analysisWindowDays - 1) * dayMs); day <= latest; day += dayMs) {
     const issue = byDay.get(day);
     const today = issue?.sentiment?.today;
     // Use the preceding calendar day, even at the edge of the chart. Never
@@ -55,7 +56,7 @@ export function analysisDays(issues: readonly PublishedDiscussionSummary[]): Ana
   return days;
 }
 
-export function reportingDates(end: string, count: 7 | 30) {
+export function reportingDates(end: string, count: 7 | 30 | 100) {
   const last = Date.parse(end);
   return Array.from({ length: count }, (_, i) => new Date(last - (count - i - 1) * dayMs).toISOString().slice(0, 10));
 }

@@ -8,7 +8,9 @@ import { parseArgs } from 'node:util';
 
 const origin = 'https://talk.nervos.org';
 const day = 86_400_000;
-const maxBytes = 16 * 1024 * 1024;
+// The LaunchAgent runs outside the checkout, so this script must stay standalone.
+const retention = 100 * day;
+const maxBytes = 64 * 1024 * 1024;
 const iso = t => new Date(t).toISOString();
 const time = s => typeof s === 'string' && /(?:Z|[+-]\d\d:?\d\d)$/.test(s) ? Date.parse(s) : NaN;
 const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
@@ -17,9 +19,9 @@ const key = (topic, number, id) => 'nervos-talk:' + (number === 1 ? topic : 'pos
 const link = (topic, number) => origin + '/t/' + topic + (number === 1 ? '' : '/' + number);
 const unavailable = { posts: [], complete: false, collectedAt: null };
 
-async function request(fetcher, path) {
+async function request(fetcher, path, deadline) {
   const response = await fetcher(origin + path, {
-    redirect: 'error', signal: AbortSignal.timeout(18_000), cache: 'no-store',
+    redirect: 'error', signal: AbortSignal.any([deadline, AbortSignal.timeout(18_000)]), cache: 'no-store',
     headers: { Accept: 'application/json', 'User-Agent': 'NervosLens/1.0 (+https://nervoslens.top)' },
   });
   if (!response.ok || !response.body || !/^application\/json\b/i.test(response.headers.get('content-type') ?? '')) {
@@ -57,11 +59,11 @@ export function isTalkTopicAuthor(post, originalAuthor) {
 
 // Activity order includes recently answered threads even when their first post is years old.
 // A missing match means unknown authorship, never an inferred project announcement.
-async function identifyAuthors(fetcher, posts, userIds, owners) {
+async function identifyAuthors(fetcher, posts, userIds, owners, deadline) {
   const missing = new Set(posts.filter(p => userIds.has(p.id) && !owners.has(p.topicId)).map(p => p.topicId));
   try {
-    for (let page = 0; missing.size && page < 10; page++) {
-      const { data } = await request(fetcher, '/latest.json?order=activity&page=' + page + '&no_definitions=true');
+    for (let page = 0; missing.size && page < 40; page++) {
+      const { data } = await request(fetcher, '/latest.json?order=activity&page=' + page + '&no_definitions=true', deadline);
       const list = data.topic_list;
       if (!Array.isArray(list?.topics) || !list.topics.length) break;
       for (const topic of list.topics) {
@@ -79,11 +81,12 @@ async function identifyAuthors(fetcher, posts, userIds, owners) {
 }
 
 async function collect({ fetcher, start, stop, now }) {
+  const deadline = AbortSignal.timeout(5 * 60_000);
   const found = new Map(), userIds = new Map(), owners = new Map();
   let before = 0, covered = false, invalid = false, observed;
   try {
-    for (let page = 0; page < 40; page++) {
-      const { data, date } = await request(fetcher, '/posts.json' + (page ? '?before=' + before : ''));
+    for (let page = 0; page < 140; page++) {
+      const { data, date } = await request(fetcher, '/posts.json' + (page ? '?before=' + before : ''), deadline);
       const rows = data?.latest_posts;
       // An unexpected empty response is not proof that this established forum
       // had no replies. Require a real post preceding the requested window.
@@ -116,7 +119,7 @@ async function collect({ fetcher, start, stop, now }) {
   } catch { /* A partial interval is useful, but never certify it as empty or complete. */ }
   if (observed === undefined) return unavailable;
   const posts = [...found.values()];
-  if (covered) await identifyAuthors(fetcher, posts, userIds, owners);
+  if (covered) await identifyAuthors(fetcher, posts, userIds, owners, deadline);
   return { posts, complete: covered && !invalid, collectedAt: iso(observed) };
 }
 
@@ -146,12 +149,17 @@ async function readSnapshot(path, now) {
 
 export async function resolveTalkPosts({ path, fetcher = fetch, start, stop, now = Date.now(), offline = false }) {
   if (!path && offline) return unavailable;
-  const data = path ? await readSnapshot(path, now) : await collect({ fetcher, start, stop, now });
+  const snapshot = path ? await readSnapshot(path, now) : null;
+  // Replaying a supplied offline evidence set uses its own observation time.
+  const anchor = offline && snapshot ? time(snapshot.collectedAt) : now;
+  const since = Math.max(start, anchor - retention);
+  if (since >= stop) return unavailable;
+  const data = snapshot ?? await collect({ fetcher, start: since, stop, now });
   return {
-    complete: data.complete && (!path || time(data.from) <= start && (!data.until || time(data.until) >= stop))
+    complete: since === start && data.complete && (!path || time(data.from) <= start && (!data.until || time(data.until) >= stop))
       && time(data.collectedAt) >= stop,
     collectedAt: data.collectedAt,
-    posts: data.posts.filter(p => time(p.publishedAt) >= start && time(p.publishedAt) < stop),
+    posts: data.posts.filter(p => time(p.publishedAt) >= since && time(p.publishedAt) < stop),
   };
 }
 
@@ -170,13 +178,15 @@ function mergePosts(previous, latest, start, since) {
   return { version: 1, from: iso(start), ...latest, posts };
 }
 
-// The hourly job refreshes an overlapping day. Rebuild both comparison weeks after
-// UTC midnight, a missed day or any partial run, so edits and removals age out.
+// Backfill the 100-day window on first run, after an upgrade or after a gap.
+// Otherwise refresh yesterday and today, plus both comparison weeks at UTC
+// midnight. Older records roll off every hour without re-fetching every page.
 export async function refreshTalkPosts({ previous, now = Date.now(), fetcher = fetch }) {
   const today = Math.floor(now / day) * day;
-  const start = today - 14 * day;
-  const incremental = previous?.complete && previous.from === iso(start) && time(previous.collectedAt) >= today;
-  const since = incremental ? today - day : start;
+  const start = now - retention;
+  const observed = time(previous?.collectedAt);
+  const continuous = previous?.complete && !previous.until && time(previous.from) <= start && observed >= today - day;
+  const since = continuous ? today - (observed >= today ? 1 : 14) * day : start;
   const latest = await collect({ start: since, stop: now + 1, now, fetcher });
   if (!latest.collectedAt || time(latest.collectedAt) < (time(previous?.collectedAt) || 0)) {
     throw new Error('No fresh forum stream. Kept the previous snapshot.');
@@ -211,17 +221,28 @@ async function main() {
   });
   let data;
   if (out) {
-    data = await refreshTalkPosts({ previous, now });
+    try {
+      data = await refreshTalkPosts({ previous, now });
+    } catch (error) {
+      // Preserve the last observation on an outage, but do not keep expired text.
+      const posts = previous?.posts.filter(p => time(p.publishedAt) >= now - retention);
+      if (previous && posts.length !== previous.posts.length) {
+        await save(out, { ...previous, posts, complete: false }, true);
+      }
+      throw error;
+    }
   } else {
-    const start = time(end + 'T00:00:00Z') - 13 * day, stop = start + 14 * day;
+    const requested = time(end + 'T00:00:00Z') - 13 * day, stop = requested + 14 * day;
     if (!(stop <= now) || iso(stop - day).slice(0, 10) !== end) throw new Error('Expected a completed UTC date.');
+    const start = Math.max(requested, now - retention);
+    if (start >= stop) throw new Error('Talk data outside the retention window.');
     data = previous;
     if (!data?.complete || time(data.from) > start || time(data.collectedAt) < stop || data.until && time(data.until) < stop) {
       const fresh = await collect({ fetcher: fetch, start, stop, now });
       if (fresh.collectedAt) data = mergePosts(previous, fresh, start, start);
     }
     if (!data) throw new Error('No available Talk stream.');
-    data = { ...data, from: iso(start), until: iso(stop), complete: data.complete && time(data.from) <= start
+    data = { ...data, from: iso(start), until: iso(stop), complete: requested === start && data.complete && time(data.from) <= start
         && time(data.collectedAt) >= stop && (!data.until || time(data.until) >= stop),
       posts: data.posts.filter(p => time(p.publishedAt) >= start && time(p.publishedAt) < stop) };
   }

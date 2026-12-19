@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { analysisHref, compareFigures, readReport } from "../lib/analysis-navigation.ts";
 import { filterProjects, projectSpotlight } from "../lib/project-spotlight.ts";
 
-test("report links retain the period and only the relevant overview filter", () => {
+test("report links drop the old period switch and keep only the relevant filter", () => {
   const overview = new URLSearchParams("view=analysis&days=30&forumFilter=authors&watchFilter=open&q=test");
-  assert.equal(analysisHref(overview, "forum"), "/?view=analysis&report=forum&days=30&forumFilter=authors");
-  assert.equal(analysisHref(overview, "watch"), "/?view=analysis&report=watch&days=30&watchFilter=open");
-  assert.equal(analysisHref(overview, "daily"), "/?view=analysis&report=daily&days=30");
+  assert.equal(analysisHref(overview, "forum"), "/?view=analysis&report=forum&forumFilter=authors");
+  assert.equal(analysisHref(overview, "watch"), "/?view=analysis&report=watch&watchFilter=open");
+  assert.equal(analysisHref(overview, "daily"), "/?view=analysis&report=daily");
   const list = new URLSearchParams("report=forum&q=hello&sort=oldest&days=30&forumFilter=updates");
-  assert.equal(analysisHref(list, "projects"), "/?view=analysis&report=projects&days=30");
-  assert.equal(analysisHref(list, null), "/?view=analysis&days=30");
+  assert.equal(analysisHref(list, "projects"), "/?view=analysis&report=projects");
+  assert.equal(analysisHref(list, null), "/?view=analysis");
   for (const invalid of ["__proto__", "toString", "missing", null]) assert.equal(readReport(invalid), null);
 });
 

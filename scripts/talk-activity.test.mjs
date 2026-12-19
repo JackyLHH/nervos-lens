@@ -108,3 +108,35 @@ test("stalled cursors, malformed or interrupted pages and unlisted parents flag 
   }));
   assert.deepEqual(missingTopics, { items: [], complete: false });
 });
+
+test("100-day scans join deep pages, preserve public old parents only with active replies, and age out at read time", async () => {
+  const start = now - 100 * day;
+  const parent = topic(42, 160 * day, 100 * day);
+  let pages = 0;
+  const data = await collectTalkActivity(source({
+    cutoff: start,
+    topics: async n => ({
+      topics: n === 13 ? [parent, topic(77, 85 * day)] : [topic(1000 + n, (60 + n) * day)],
+      ownerIds: new Map([[parent.id, 77]]), more: n < 13,
+    }),
+    posts: async () => ++pages <= 45 ? page(post(200 - pages, 1000, 101 - pages, pages * day))
+      : page(post(77, 42, 5, 100 * day), post(76, 42, 4, 100 * day + 1)),
+  }));
+  assert.equal(data.complete, true);
+  assert.equal(pages, 46);
+  assert.equal(data.items.find(t => t.id === parent.id).talkReplies[0].isTopicAuthor, true);
+  assert.deepEqual(data.items.find(t => t.id === parent.id).talkReplies.map(r => r.id), [77]);
+  const aged = currentTalkActivity(data.items, start + 1, now + 1);
+  assert.ok(!aged.some(t => t.id === parent.id));
+  assert.ok(aged.some(t => t.id === "nervos-talk:77"));
+});
+
+test("repeated topic pages stop early and do not certify complete coverage", async () => {
+  let requests = 0;
+  const data = await collectTalkActivity(source({
+    topics: async () => { requests++; return { topics: [recent], ownerIds: new Map(), more: true }; },
+    posts: async () => page(beforeCutoff),
+  }));
+  assert.equal(data.complete, false);
+  assert.equal(requests, 2);
+});

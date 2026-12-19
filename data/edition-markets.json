@@ -1,4 +1,354 @@
 {
+  "2026-09-10": {
+    "closeUsd": 0.0010533935823209622,
+    "marketCapUsd": 55959383.25714443,
+    "hashRatePhs": null
+  },
+  "2026-09-11": {
+    "closeUsd": 0.0010572654004449588,
+    "marketCapUsd": 52139045.78261837,
+    "hashRatePhs": null
+  },
+  "2026-09-12": {
+    "closeUsd": 0.0011257524324913529,
+    "marketCapUsd": 52337085.131897844,
+    "hashRatePhs": null
+  },
+  "2026-09-13": {
+    "closeUsd": 0.0011786066660360523,
+    "marketCapUsd": 55734209.5176398,
+    "hashRatePhs": null
+  },
+  "2026-09-14": {
+    "closeUsd": 0.0011586014148972535,
+    "marketCapUsd": 58358044.01417248,
+    "hashRatePhs": null
+  },
+  "2026-09-15": {
+    "closeUsd": 0.0010831587437278565,
+    "marketCapUsd": 57374525.68719625,
+    "hashRatePhs": null
+  },
+  "2026-09-16": {
+    "closeUsd": 0.0010795324710506087,
+    "marketCapUsd": 53645115.84080186,
+    "hashRatePhs": null
+  },
+  "2026-09-17": {
+    "closeUsd": 0.0011014177130933354,
+    "marketCapUsd": 53472097.05374662,
+    "hashRatePhs": null
+  },
+  "2026-09-18": {
+    "closeUsd": 0.0012064673603374384,
+    "marketCapUsd": 54562738.58670015,
+    "hashRatePhs": null
+  },
+  "2026-09-19": {
+    "closeUsd": 0.001239960937055173,
+    "marketCapUsd": 59774042.38397569,
+    "hashRatePhs": null
+  },
+  "2026-09-20": {
+    "closeUsd": 0.001215624591976591,
+    "marketCapUsd": 61441045.54554725,
+    "hashRatePhs": null
+  },
+  "2026-09-21": {
+    "closeUsd": 0.0013015529410388908,
+    "marketCapUsd": 60242747.42011067,
+    "hashRatePhs": null
+  },
+  "2026-09-22": {
+    "closeUsd": 0.0013258106195354244,
+    "marketCapUsd": 64508948.0692625,
+    "hashRatePhs": null
+  },
+  "2026-09-23": {
+    "closeUsd": 0.001271668107318178,
+    "marketCapUsd": 65719825.24566066,
+    "hashRatePhs": null
+  },
+  "2026-09-24": {
+    "closeUsd": 0.0013951159859928743,
+    "marketCapUsd": 63043378.803377554,
+    "hashRatePhs": null
+  },
+  "2026-09-25": {
+    "closeUsd": 0.0014463684788876077,
+    "marketCapUsd": 69171734.17218743,
+    "hashRatePhs": null
+  },
+  "2026-09-26": {
+    "closeUsd": 0.0014458725971665278,
+    "marketCapUsd": 71721743.72432813,
+    "hashRatePhs": null
+  },
+  "2026-09-27": {
+    "closeUsd": 0.0014200776630225777,
+    "marketCapUsd": 71705970.65268585,
+    "hashRatePhs": null
+  },
+  "2026-09-28": {
+    "closeUsd": 0.0013225324196513089,
+    "marketCapUsd": 70435327.38793515,
+    "hashRatePhs": null
+  },
+  "2026-09-29": {
+    "closeUsd": 0.0013102135933097496,
+    "marketCapUsd": 65605151.73741588,
+    "hashRatePhs": null
+  },
+  "2026-09-30": {
+    "closeUsd": 0.001316798618427105,
+    "marketCapUsd": 65002044.96460781,
+    "hashRatePhs": null
+  },
+  "2026-10-01": {
+    "closeUsd": 0.0013607426518686158,
+    "marketCapUsd": 65336954.57041651,
+    "hashRatePhs": null
+  },
+  "2026-10-02": {
+    "closeUsd": 0.0013027767326737757,
+    "marketCapUsd": 67525702.26800773,
+    "hashRatePhs": null
+  },
+  "2026-10-03": {
+    "closeUsd": 0.0013110434095479912,
+    "marketCapUsd": 64661681.579131514,
+    "hashRatePhs": null
+  },
+  "2026-10-04": {
+    "closeUsd": 0.0013182884106166545,
+    "marketCapUsd": 65079912.619140565,
+    "hashRatePhs": null
+  },
+  "2026-10-05": {
+    "closeUsd": 0.0013563919296024215,
+    "marketCapUsd": 65447938.292484,
+    "hashRatePhs": null
+  },
+  "2026-10-06": {
+    "closeUsd": 0.0013150762700196961,
+    "marketCapUsd": 67348082.89307122,
+    "hashRatePhs": null
+  },
+  "2026-10-07": {
+    "closeUsd": 0.0012700690030903114,
+    "marketCapUsd": 65304545.64072037,
+    "hashRatePhs": null
+  },
+  "2026-10-08": {
+    "closeUsd": 0.0012397975508342944,
+    "marketCapUsd": 63077301.02831529,
+    "hashRatePhs": null
+  },
+  "2026-10-09": {
+    "closeUsd": 0.0013298267095779852,
+    "marketCapUsd": 61581233.68754087,
+    "hashRatePhs": null
+  },
+  "2026-10-10": {
+    "closeUsd": 0.0014526720961771686,
+    "marketCapUsd": 66060894.03974384,
+    "hashRatePhs": null
+  },
+  "2026-10-11": {
+    "closeUsd": 0.0019361255286741983,
+    "marketCapUsd": 72172579.35320741,
+    "hashRatePhs": null
+  },
+  "2026-10-12": {
+    "closeUsd": 0.0014887923188772372,
+    "marketCapUsd": 96203463.29550724,
+    "hashRatePhs": null
+  },
+  "2026-10-13": {
+    "closeUsd": 0.0015635881813284415,
+    "marketCapUsd": 73984993.60754766,
+    "hashRatePhs": null
+  },
+  "2026-10-14": {
+    "closeUsd": 0.0015815763885621056,
+    "marketCapUsd": 77711645.17756642,
+    "hashRatePhs": null
+  },
+  "2026-10-15": {
+    "closeUsd": 0.0015324722640642516,
+    "marketCapUsd": 78614825.0030497,
+    "hashRatePhs": null
+  },
+  "2026-10-16": {
+    "closeUsd": 0.0015389792759957388,
+    "marketCapUsd": 76183711.44109663,
+    "hashRatePhs": null
+  },
+  "2026-10-17": {
+    "closeUsd": 0.0015051543270721834,
+    "marketCapUsd": 76516542.49518663,
+    "hashRatePhs": null
+  },
+  "2026-10-18": {
+    "closeUsd": 0.0014822706595389859,
+    "marketCapUsd": 74843571.60184607,
+    "hashRatePhs": null
+  },
+  "2026-10-19": {
+    "closeUsd": 0.001463330410143082,
+    "marketCapUsd": 73716934.48336719,
+    "hashRatePhs": null
+  },
+  "2026-10-20": {
+    "closeUsd": 0.0015353866002192377,
+    "marketCapUsd": 72783794.50318448,
+    "hashRatePhs": null
+  },
+  "2026-10-21": {
+    "closeUsd": 0.0015883144109234413,
+    "marketCapUsd": 76376766.27398507,
+    "hashRatePhs": null
+  },
+  "2026-10-22": {
+    "closeUsd": 0.0014976491128144114,
+    "marketCapUsd": 79019411.76049742,
+    "hashRatePhs": null
+  },
+  "2026-10-23": {
+    "closeUsd": 0.001488556503132731,
+    "marketCapUsd": 74518049.42841288,
+    "hashRatePhs": null
+  },
+  "2026-10-24": {
+    "closeUsd": 0.0014379087065149716,
+    "marketCapUsd": 74074496.96722719,
+    "hashRatePhs": null
+  },
+  "2026-10-25": {
+    "closeUsd": 0.001396418698699793,
+    "marketCapUsd": 71563097.67193939,
+    "hashRatePhs": null
+  },
+  "2026-10-26": {
+    "closeUsd": 0.0014045599444822401,
+    "marketCapUsd": 69506553.63947077,
+    "hashRatePhs": null
+  },
+  "2026-10-27": {
+    "closeUsd": 0.001391199972504302,
+    "marketCapUsd": 69920154.77255741,
+    "hashRatePhs": null
+  },
+  "2026-10-28": {
+    "closeUsd": 0.0013583716388791884,
+    "marketCapUsd": 69263783.77343594,
+    "hashRatePhs": null
+  },
+  "2026-10-29": {
+    "closeUsd": 0.001200121819885307,
+    "marketCapUsd": 67637398.99052186,
+    "hashRatePhs": null
+  },
+  "2026-10-30": {
+    "closeUsd": 0.0012325414159953306,
+    "marketCapUsd": 59764873.34241367,
+    "hashRatePhs": null
+  },
+  "2026-10-31": {
+    "closeUsd": 0.0012264048537386797,
+    "marketCapUsd": 61386716.494107366,
+    "hashRatePhs": null
+  },
+  "2026-11-01": {
+    "closeUsd": 0.001226912225253959,
+    "marketCapUsd": 61089128.486372925,
+    "hashRatePhs": null
+  },
+  "2026-11-02": {
+    "closeUsd": 0.001164042323405789,
+    "marketCapUsd": 61121856.86601583,
+    "hashRatePhs": null
+  },
+  "2026-11-03": {
+    "closeUsd": 0.0011617846557566037,
+    "marketCapUsd": 58000061.62908323,
+    "hashRatePhs": null
+  },
+  "2026-11-04": {
+    "closeUsd": 0.0011790830138506993,
+    "marketCapUsd": 57894682.79111589,
+    "hashRatePhs": null
+  },
+  "2026-11-05": {
+    "closeUsd": 0.0010756536126603083,
+    "marketCapUsd": 58763926.61429287,
+    "hashRatePhs": null
+  },
+  "2026-11-06": {
+    "closeUsd": 0.0010893148119702246,
+    "marketCapUsd": 53615821.927091666,
+    "hashRatePhs": null
+  },
+  "2026-11-07": {
+    "closeUsd": 0.0010309230448570187,
+    "marketCapUsd": 54303161.10270033,
+    "hashRatePhs": null
+  },
+  "2026-11-08": {
+    "closeUsd": 0.0009224116872926221,
+    "marketCapUsd": 51398613.43419422,
+    "hashRatePhs": null
+  },
+  "2026-11-09": {
+    "closeUsd": 0.0009247198483110402,
+    "marketCapUsd": 45994088.055703595,
+    "hashRatePhs": null
+  },
+  "2026-11-10": {
+    "closeUsd": 0.0009196728935616911,
+    "marketCapUsd": 46116098.89296034,
+    "hashRatePhs": null
+  },
+  "2026-11-11": {
+    "closeUsd": 0.000931198532011273,
+    "marketCapUsd": 45869869.91804448,
+    "hashRatePhs": null
+  },
+  "2026-11-12": {
+    "closeUsd": 0.0009523839000206783,
+    "marketCapUsd": 46450547.04897914,
+    "hashRatePhs": null
+  },
+  "2026-11-13": {
+    "closeUsd": 0.0009212456421291451,
+    "marketCapUsd": 47513353.7888943,
+    "hashRatePhs": null
+  },
+  "2026-11-14": {
+    "closeUsd": 0.0008143012094592839,
+    "marketCapUsd": 45965469.00899536,
+    "hashRatePhs": null
+  },
+  "2026-11-15": {
+    "closeUsd": 0.0008391763435287837,
+    "marketCapUsd": 40634377.61629604,
+    "hashRatePhs": null
+  },
+  "2026-11-16": {
+    "closeUsd": 0.0008710419853104938,
+    "marketCapUsd": 41881294.46668409,
+    "hashRatePhs": null
+  },
+  "2026-11-17": {
+    "closeUsd": 0.0009078574826925796,
+    "marketCapUsd": 43477018.88612213,
+    "hashRatePhs": null
+  },
+  "2026-11-18": {
+    "closeUsd": 0.0008727703852298034,
+    "marketCapUsd": 45319962.517276384,
+    "hashRatePhs": null
+  },
   "2026-11-19": {
     "closeUsd": 0.0008478665260980547,
     "marketCapUsd": 43573790.37324532,

@@ -6,7 +6,7 @@ import {
 } from "./discussion-summary-categories";
 import { discussionDayMs } from "./discussion-window";
 import { isEditionCover, type EditionCover } from "./edition-artwork";
-import { readDiscussionSummarySources, redditDiscussionUrl } from "./discussion-summary-sources";
+import { isDailyActivity, readDiscussionSummarySources, redditDiscussionUrl, type DailyActivity } from "./discussion-summary-sources";
 
 export { discussionSummaryArchiveDays };
 
@@ -29,6 +29,7 @@ export type PublishedDiscussionSummary = {
   highlights: SummaryHighlight[];
   cover?: EditionCover;
   sentiment?: CommunitySentiment;
+  dailyActivity?: DailyActivity;
   discussionNotes?: DiscussionNotes;
   featuredDiscussions: Topic[];
 };
@@ -139,6 +140,7 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
   const day = new Date(start).toISOString().slice(0, 10);
   return {
     ...(cover && { cover }),
+    ...(isDailyActivity(summary.dailyActivity) && { dailyActivity: summary.dailyActivity }),
     ...(isCommunitySentiment(summary.sentiment, day) && { sentiment: summary.sentiment }),
     ...(isDiscussionNotes(summary.discussionNotes, new Set(highlights.flatMap(h => h.urls)))
       && { discussionNotes: summary.discussionNotes }),

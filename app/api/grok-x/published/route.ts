@@ -7,7 +7,8 @@ import { localPreviewFeed } from "../../../../lib/local-preview-feed";
 const snapshotPath = "x-approved/snapshot.json";
 const requestTimeoutMs = 8_000;
 const maximumSnapshotBytes = 4 * 1024 * 1024;
-const maximumPosts = 2_000;
+// The publisher combines many 2,000-post intake batches into one bounded snapshot.
+const maximumPosts = 6_000;
 const clockToleranceMs = 60_000;
 const responseHeaders = { "Cache-Control": "no-store" };
 
@@ -25,7 +26,7 @@ type CapturedSnapshot = Snapshot & { capturedAt: string };
 type StoredSnapshot = { etag: string; snapshot: CapturedSnapshot };
 
 const emptySnapshot: Snapshot = { asOf: null, items: [], hasMore: false, sources: [] };
-const activeDescription = "Published X posts.";
+const activeDescription = `Published X posts from the last ${discussionRetentionDays} days.`;
 
 class SnapshotTooLarge extends Error {}
 
@@ -191,7 +192,7 @@ function rollingCounts(items: readonly Topic[], now: number): Counts {
   const counts = { last24Hours: 0, last7Days: 0, last30Days: 0 };
   for (const { publishedAt } of items) {
     const age = now - Date.parse(publishedAt);
-    if (age < 0 || age > discussionRetentionDays * discussionDayMs) continue;
+    if (age < 0 || age > 30 * discussionDayMs) continue;
     counts.last30Days += 1;
     if (age <= 7 * discussionDayMs) counts.last7Days += 1;
     if (age <= discussionDayMs) counts.last24Hours += 1;
@@ -204,7 +205,10 @@ function snapshotResponse(status: SourceStatus, description: string, data: Captu
   const visibleItems = items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now)).map((item) => (
     /\p{Script=Han}/u.test(item.title) ? { ...item, title: "English summary unavailable" } : item
   ));
-  const capturedCounts = hasMore ? collection?.countsAtCapture : undefined;
+  // The analysis history can be truncated while all three Discussions windows
+  // are still complete. Only fall back to captured counts if the card needs them.
+  const cardTruncated = hasMore && !visibleItems.some(item => Date.parse(item.publishedAt) < now - 30 * discussionDayMs);
+  const capturedCounts = cardTruncated ? collection?.countsAtCapture : undefined;
   return Response.json({
     asOf,
     items: visibleItems,
@@ -214,7 +218,7 @@ function snapshotResponse(status: SourceStatus, description: string, data: Captu
     lastCollectedAt: collection?.lastCollectedAt ?? null,
     counts: capturedCounts ?? rollingCounts(visibleItems, now),
     countsAsOf: capturedCounts && data ? data.capturedAt : null,
-    countsArePartial: status !== "active" || (!collection && hasMore),
+    countsArePartial: status !== "active" || (!collection && cardTruncated),
   }, { status: status === "degraded" ? 503 : 200, headers: responseHeaders });
 }
 

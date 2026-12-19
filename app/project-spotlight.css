@@ -30,7 +30,7 @@
 .spot-bars {
   display: flex;
   align-items: end;
-  gap: 1px;
+  gap: min(.22%, 1px);
   height: 1.8rem;
   border-bottom: var(--rule);
 }

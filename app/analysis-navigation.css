@@ -100,7 +100,6 @@
   .report-nav > * { padding: .7rem 0; }
   .report-filters label { flex-basis: 100%; }
   .report-filters select, .report-filters .activity-filter { flex: 1 0 auto; }
-  .analysis-period button { min-height: 2.75rem; }
 }
 .report-switch { display: none; }
 .report-count {

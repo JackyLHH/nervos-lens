@@ -19,7 +19,7 @@
   padding-block: .25rem 1rem;
 }
 .analysis h1 { font: 700 clamp(2.6rem, 5.3cqi, 4.7rem)/1 var(--serif); letter-spacing: -.055em; }
-.analysis-header label, .analysis-header time, .analysis-heading > :is(span,a), .mood-range {
+.analysis-header label, .analysis-header time, .analysis-heading > :is(span,a,time), .mood-range {
   color: var(--accent-dark);
   font: var(--caption);
   letter-spacing: .035em;
@@ -74,12 +74,36 @@
   font: 460 calc(1.1rem * var(--body-zoom))/1.45 var(--serif);
   color: var(--subtle);
 }
-.mood-progress, .mood-chart { display: grid; grid-template-columns: repeat(30, 1fr); gap: clamp(2px, .32cqi, 6px); margin: 1.2rem 0 .6rem; }
+.activity-hit, .mood-chart, .mood-progress, .mix-bars, .price-targets {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.mood-progress, .mood-chart {
+  display: grid;
+  margin: 1.2rem 0 .6rem;
+}
+/* Keep the entire day clickable, including the space between colored bars. */
+.mood-history label { display: flex; flex-direction: column; position: relative; }
+.mood-history i { pointer-events: none; margin-inline: min(12%, 2px); }
+.mood-history input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 0;
+}
+.mood-history input:is(:hover, :checked) { outline: 2px solid var(--ink); outline-offset: -1px; }
+.mood-history input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mood-progress { align-items: center; margin-block: .8rem .2rem; }
+.mood-progress label { padding-block: .5rem; }
 .mood-progress i { height: .75rem; background: var(--border); opacity: .55; }
 .mood-progress .observed { background: var(--accent-dark); opacity: 1; }
-.mood-chart button { display: flex; flex-direction: column; border: 0; padding: 0; height: clamp(9rem, 20cqi, 14rem); background: transparent; }
-.mood-chart button:is(:hover,[aria-pressed="true"]) { outline: 2px solid; outline-offset: 1px; }
-.mood-chart i { width: 100%; }
+.mood-progress input:checked:not(:hover,:focus-visible) { outline: none; box-shadow: inset 0 -2px var(--ink); }
+.mood-chart { height: clamp(9rem, 20cqi, 14rem); }
+.mood-chart .no-mood { height: 100%; }
 .analysis .no-mood { background: repeating-linear-gradient(135deg,transparent 0 4px,var(--border) 4px 6px); }
 .lead-changes { margin-top: 1rem; border-top: var(--rule); }
 .lead-changes h3 { margin: 1rem 0 .5rem; font: 630 1.32rem/1 var(--serif); }
@@ -97,26 +121,16 @@
 .analysis-header { align-items: center; row-gap: .85rem; }
 .analysis-header h1 { margin-right: auto; }
 .analysis-header time { text-align: right; }
-.analysis-period { border: 1px solid var(--ink); display: inline-flex; }
-.analysis-period button {
-  border: 0;
-  background: transparent;
-  padding: .62rem .9rem;
-  font: 640 .88rem/1.1 var(--font);
-}
-.analysis-period button[aria-pressed=true] { color: var(--surface); background: var(--ink); }
-.analysis-period button:hover:not([aria-pressed=true]) { background: #b7a78540; }
 .analysis .analysis-panel { min-width: 0; }
 .analysis > .discussion-activity { padding-block: 1.1rem 1.35rem; }
 .analysis > .analysis-columns, .analysis > .price-mood { border-top: 5px double; }
 .analysis > .price-mood { padding-block: 1.1rem .5rem; }
 .analysis .analysis-heading { align-items: center; }
 .analysis .analysis-heading h2 { font-size: clamp(1.65rem, 2.55cqi, 2.4rem); }
-.analysis .analysis-panel :is(button, a):focus-visible, .analysis-period button:focus-visible {
+.analysis .analysis-panel :is(button, a):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 @container analysis (max-width: 42rem) {
   .analysis-header time { order: 3; width: 100%; text-align: left; }
-  .analysis-period button { padding: .6rem .65rem; font-size: .81rem; }
 }

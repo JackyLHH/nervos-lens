@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { redditBackfillCollectedAt, redditBackfillTopics } from "../../../data/reddit-backfill";
-import { discussionDayMs, discussionRetentionDays } from "../../../lib/discussion-window";
+import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "../../../lib/discussion-window";
 import { localPreviewFeed } from "../../../lib/local-preview-feed";
 import { readRedditTopic, readTavilySearchBudget, searchRedditTopics, type RedditTopic } from "../../../lib/reddit-collection";
 
@@ -16,7 +16,7 @@ const maxRunHistory = discussionRetentionDays * 2;
 const snapshotPath = "nervos-lens/reddit-trial-v1.json";
 const responseHeaders = { "Cache-Control": "no-store" };
 const storeTimeoutMs = 4000;
-const maxSnapshotBytes = 1024 * 1024;
+const maxSnapshotBytes = 4 * 1024 * 1024;
 
 type Run = {
   startedAt: string;
@@ -40,11 +40,7 @@ function collectionSlot(time: number) {
 }
 
 function pruneTopics(items: RedditTopic[], now: number) {
-  const cutoff = dayStart(now) - (discussionRetentionDays - 1) * discussionDayMs;
-  return items.filter(({ publishedAt }) => {
-    const published = Date.parse(publishedAt);
-    return published >= cutoff && published <= now;
-  });
+  return items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now));
 }
 
 function isTimestamp(value: unknown): value is string {
@@ -104,7 +100,9 @@ async function readStored(forWrite = false): Promise<Stored | null> {
 }
 
 async function writeStored(snapshot: Snapshot, etag?: string) {
-  return put(snapshotPath, JSON.stringify(snapshot), {
+  const body = JSON.stringify(snapshot);
+  if (Buffer.byteLength(body) > maxSnapshotBytes) throw new Error("Reddit snapshot is too large.");
+  return put(snapshotPath, body, {
     access: "private",
     addRandomSuffix: false,
     allowOverwrite: etag !== undefined,
@@ -203,7 +201,12 @@ async function collect(request: Request) {
     let result: Awaited<ReturnType<typeof searchRedditTopics>>;
     try {
       const budget = await readTavilySearchBudget(apiKey);
-      result = await searchRedditTopics(apiKey, now, snapshot.lastCollectedAt ? 3 : 7, budget);
+      // Keep the normal indexing overlap. After a missed run or quota pause,
+      // search back to the last successful collection without extra requests.
+      const searchDays = snapshot.lastCollectedAt
+        ? Math.min(discussionRetentionDays, Math.max(3, Math.ceil((now - Date.parse(snapshot.lastCollectedAt)) / discussionDayMs)))
+        : 7;
+      result = await searchRedditTopics(apiKey, now, searchDays, budget);
     } catch (error) {
       const httpStatus = error instanceof Error
         ? /^Tavily (?:usage|Reddit search) returned HTTP (\d{3})\.$/.exec(error.message)?.[1]
