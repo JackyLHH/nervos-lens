@@ -1,26 +1,63 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
+import { gunzipSync } from "node:zlib";
 
 // Exercise both production handlers with an in-memory store and no network.
 const blob = `
   export class BlobPreconditionFailedError extends Error {}
   const objects = new Map();
-  export function get(key) {
+  export const reads = [];
+  export const writes = [];
+  export const controls = {};
+  export async function get(key, options) {
+    reads.push({ key, options });
     const raw = objects.get(key);
-    return raw && { statusCode: 200, stream: new Response(raw).body, blob: { size: Buffer.byteLength(raw), etag: key } };
+    if (controls.wait && !options?.headers) await controls.wait;
+    return raw && { statusCode: 200, stream: new Response(raw).body, blob: { size: Buffer.byteLength(raw), etag: "W/" + key } };
   }
   export function head(key) { return { etag: key }; }
-  export function put(key, raw) { objects.set(key, raw); return head(key); }
-  export function reset() { objects.clear(); }
+  export function put(key, raw, options) {
+    writes.push({ key, options });
+    if (controls.conflict && options) {
+      controls.conflict = false;
+      throw new BlobPreconditionFailedError();
+    }
+    objects.set(key, raw);
+    return head(key);
+  }
+  export function reset() { objects.clear(); reads.length = writes.length = 0; controls.wait = controls.conflict = false; }
+`;
+const nextCache = `
+  export const entries = new Map();
+  export const invalidations = [];
+  export const controls = {};
+  export function unstable_cache(read, key, options) {
+    return async () => {
+      if (controls.readError) throw new Error("Cache read failed");
+      const id = JSON.stringify(key);
+      if (entries.has(id)) return entries.get(id).value; // Also simulate stale responses.
+      const value = await read();
+      entries.set(id, { value, tags: options.tags });
+      return value;
+    };
+  }
+  export function revalidateTag(tag, profile) {
+    if (controls.tagError) throw new Error("Cache unavailable");
+    invalidations.push({ tag, profile });
+    for (const [key, entry] of entries) if (entry.tags.includes(tag)) entries.delete(key);
+  }
+  export function reset() { entries.clear(); invalidations.length = 0; controls.readError = controls.tagError = false; }
 `;
 const hooks = registerHooks({
   resolve(name, context, next) {
     if (name === "@vercel/blob") return { url: "data:text/javascript," + encodeURIComponent(blob), shortCircuit: true };
+    if (name === "next/cache") return { url: "data:text/javascript," + encodeURIComponent(nextCache), shortCircuit: true };
     return next(name.startsWith(".") && !name.endsWith(".ts") ? name + ".ts" : name, context);
   },
 });
 const store = await import("@vercel/blob");
+const cache = await import("next/cache");
 const x = await import("../app/api/grok-x/published/route.ts");
 const reddit = await import("../app/api/reddit/route.ts");
 hooks.deregister();
@@ -46,12 +83,14 @@ const publish = data => x.PUT(new Request(local, {
   method: "PUT", headers: { "X-Nervos-Export-Key": "local-test" }, body: JSON.stringify(data),
 }));
 
+let storeId = 0;
 test.beforeEach(t => {
   store.reset();
+  cache.reset();
   t.mock.timers.enable({ apis: ["Date"], now });
   t.mock.method(globalThis, "fetch", () => { throw new Error("Unexpected external request"); });
   const env = {
-    CRON_SECRET: "local-test", BLOB_STORE_ID: "local-test", VERCEL_ENV: "production",
+    CRON_SECRET: "local-test", BLOB_STORE_ID: "store-" + ++storeId, VERCEL_ENV: "production",
     NERVOS_X_EXPORT_SECRET: "local-test", TAVILY_API_KEY: "",
   };
   const saved = process.env;
@@ -83,13 +122,14 @@ test("X accepts a multi-batch snapshot and a newer authoritative replacement can
   assert.equal((await stored(xPath)).items.length, 1);
 });
 
-test("truncation outside the 30-day window does not freeze card counts", async () => {
+test("truncation outside the 30-day window does not freeze card counts", async t => {
   const countsAtCapture = { last24Hours: 3, last7Days: 8, last30Days: 10 };
-  const source = { ...snapshot([xPost(1, day)]), hasMore: true, collection: { lastCollectedAt: ago(0), countsAtCapture } };
+  const source = { ...snapshot([xPost(1, day / 2)]), hasMore: true, collection: { lastCollectedAt: ago(0), countsAtCapture } };
   await store.put(xPath, JSON.stringify(source));
   assert.deepEqual((await (await x.GET(new Request(local))).json()).counts, countsAtCapture);
   source.items.push(xPost(2, 31 * day));
   await store.put(xPath, JSON.stringify(source));
+  t.mock.timers.tick(300_000);
   const current = await (await x.GET(new Request(local))).json();
   assert.equal(current.hasMore, true);
   assert.equal(current.countsAsOf, null);
@@ -135,4 +175,111 @@ test("Reddit resumes after a long pause without extra queries or reintroducing e
   assert.equal((await result.json()).status, "success");
   assert.deepEqual(searches, Array(4).fill(ago(cutoff).slice(0, 10)));
   assert.deepEqual((await stored(redditPath)).items.map(row => row.id), ["reddit:ab99"]);
+});
+
+const readX = async () => (await x.GET(new Request(local))).json();
+const readReddit = async () => (await reddit.GET(new Request(local))).json();
+const seedReddit = async () => {
+  const item = {
+    source: "reddit", id: "reddit:abc", url: "https://www.reddit.com/r/NervosNetwork/comments/abc/",
+    subreddit: "NervosNetwork", title: "A post", publishedAt: ago(day / 2), updatedAt: ago(day / 2), private: "hidden",
+  };
+  await store.put(redditPath, JSON.stringify({
+    items: [item], runs: [{ status: "success", startedAt: ago(day), finishedAt: ago(day), private: "hidden" }],
+  }));
+};
+
+test("parallel visits share one read per source, with private fields and ETags excluded", async t => {
+  await store.put(xPath, JSON.stringify(snapshot([{ ...xPost(1, day), private: "hidden", title: "原文" }])));
+  await seedReddit();
+  const [xs, threads] = await Promise.all([
+    Promise.all(Array.from({ length: 20 }, readX)), Promise.all(Array.from({ length: 20 }, readReddit)),
+  ]);
+  assert.ok(xs.every(result => result.items[0].title === "English summary unavailable"));
+  assert.ok(threads.every(result => result.items[0].source === "reddit"));
+  assert.equal(store.reads.length, 2);
+  assert.equal(cache.entries.size, 2);
+  for (const [key, { value }] of cache.entries) {
+    const data = gunzipSync(Buffer.from(value.body, "base64")).toString();
+    assert.doesNotMatch(data, /hidden|etag|原文|"runs"|x-approved|reddit-trial/i);
+    assert.ok(!key.includes(process.env.BLOB_STORE_ID));
+  }
+  t.mock.timers.tick(20_000);
+  assert.equal((await readX()).counts.last24Hours, 0);
+  assert.equal((await reddit.GET(new Request(local))).headers.get("Cache-Control"), "no-store");
+  assert.equal(store.reads.length, 2);
+  process.env.BLOB_STORE_ID = "other-store";
+  await readX();
+  assert.equal(store.reads.length, 3);
+});
+
+test("new X snapshots invalidate only X, and ETag retries always bypass public reads", async () => {
+  await store.put(xPath, JSON.stringify(snapshot([xPost(1, day)], ago(1))));
+  await seedReddit();
+  await Promise.all([readX(), readReddit()]);
+  store.controls.conflict = true;
+  assert.equal((await publish(snapshot([xPost(2, day)]))).status, 200);
+  assert.equal(store.reads.filter(r => r.options?.headers?.["Accept-Encoding"] === "identity").length, 2);
+  assert.equal(store.writes.at(-1).options.ifMatch, xPath);
+  assert.equal(cache.invalidations.length, 1);
+  assert.deepEqual(cache.invalidations[0].profile, { expire: 0 });
+  assert.equal(cache.entries.size, 1);
+  assert.equal((await readX()).items[0].id, "x:2");
+  assert.equal((await readReddit()).items[0].id, "reddit:abc");
+  assert.equal(store.reads.filter(r => r.key === redditPath).length, 1);
+});
+
+test("a slow read cannot repopulate the cache after a newer write", async () => {
+  await store.put(xPath, JSON.stringify(snapshot([xPost(1, day)], ago(1))));
+  const { promise, resolve } = Promise.withResolvers();
+  store.controls.wait = promise;
+  const pending = readX();
+  assert.equal(store.reads.length, 1);
+  assert.equal((await publish(snapshot([xPost(2, day)]))).status, 200);
+  resolve();
+  assert.equal((await pending).items[0].id, "x:2");
+  assert.equal((await readX()).items[0].id, "x:2");
+});
+
+test("Reddit collection bypasses reads, invalidates the claim and final state and still requires authentication", async () => {
+  await seedReddit();
+  process.env.TAVILY_API_KEY = "local-test";
+  assert.equal((await readReddit()).status, "active");
+  assert.equal((await reddit.GET(new Request(local + "?refresh=1"))).status, 401);
+  assert.equal((await x.GET(new Request(local, { headers: { "x-vercel-cron-schedule": "test" } }))).status, 401);
+  assert.equal(store.reads.length, 1);
+  globalThis.fetch.mock.mockImplementation(async () => Response.json({}, { status: 432 }));
+  const result = await reddit.GET(new Request(local, { headers: cron }));
+  assert.equal((await result.json()).status, "quota-paused");
+  assert.equal(store.reads.length, 2);
+  assert.equal(cache.invalidations.length, 2);
+  assert.equal((await readReddit()).status, "paused");
+  assert.equal(store.reads.length, 3);
+});
+
+test("failed or expired reads use normal degraded responses and recover immediately", async t => {
+  await store.put(xPath, JSON.stringify(snapshot([xPost(1, day)])));
+  await seedReddit();
+  await Promise.all([readX(), readReddit()]);
+  t.mock.timers.tick(300_000);
+  await store.put(xPath, "invalid");
+  await store.put(redditPath, "invalid");
+  assert.equal((await x.GET(new Request(local))).status, 503);
+  assert.equal((await readReddit()).status, "degraded");
+  await store.put(xPath, JSON.stringify(snapshot([xPost(2, day)])));
+  await seedReddit();
+  assert.equal((await readX()).items[0].id, "x:2");
+  assert.equal((await readReddit()).status, "active");
+});
+
+test("cache outages cannot block valid writes or duplicate a failed Blob read", async () => {
+  cache.controls.readError = true;
+  await store.put(xPath, "invalid");
+  assert.equal((await x.GET(new Request(local))).status, 503);
+  assert.equal(store.reads.length, 1);
+  await store.put(xPath, JSON.stringify(snapshot([xPost(1, day)], ago(1))));
+  assert.equal((await readX()).items[0].id, "x:1");
+  cache.controls.tagError = true;
+  assert.equal((await publish(snapshot([xPost(2, day)]))).status, 200);
+  assert.equal((await readX()).items[0].id, "x:2");
 });

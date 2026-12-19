@@ -3,6 +3,7 @@ import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import { redditBackfillCollectedAt, redditBackfillTopics } from "../../../data/reddit-backfill";
 import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "../../../lib/discussion-window";
 import { localPreviewFeed } from "../../../lib/local-preview-feed";
+import { publicFeedCache } from "../../../lib/public-feed-cache";
 import { readRedditTopic, readTavilySearchBudget, searchRedditTopics, type RedditTopic } from "../../../lib/reddit-collection";
 
 export const runtime = "nodejs";
@@ -102,7 +103,7 @@ async function readStored(forWrite = false): Promise<Stored | null> {
 async function writeStored(snapshot: Snapshot, etag?: string) {
   const body = JSON.stringify(snapshot);
   if (Buffer.byteLength(body) > maxSnapshotBytes) throw new Error("Reddit snapshot is too large.");
-  return put(snapshotPath, body, {
+  const result = await put(snapshotPath, body, {
     access: "private",
     addRandomSuffix: false,
     allowOverwrite: etag !== undefined,
@@ -110,29 +111,27 @@ async function writeStored(snapshot: Snapshot, etag?: string) {
     contentType: "application/json",
     abortSignal: AbortSignal.timeout(storeTimeoutMs),
   });
+  publicReddit.invalidate();
+  return result;
 }
 
-function snapshotResponse(snapshot: Snapshot = emptySnapshot, {
-  unavailable = false, preview = false, configured = false,
-}: { unavailable?: boolean; preview?: boolean; configured?: boolean } = {}) {
+function projectFeed(snapshot: Snapshot) {
   const now = Date.now();
   const { runs, items, pilotStartedAt } = snapshot;
   const visibleItems = pruneTopics(items, now);
   const latestRun = runs.at(-1);
   const successes = runs.filter(({ status }) => status === "success");
-  const next = collectionSlot(now) + collectionIntervalMs;
   const trialInProgress = pilotStartedAt && now < collectionSlot(Date.parse(pilotStartedAt)) + trialDays * discussionDayMs;
   const completedDays = new Set(successes.map(({ startedAt }) => dayStart(Date.parse(startedAt)))).size;
   const hasBackfill = visibleItems.some(({ publishedAtEstimated }) => publishedAtEstimated === false);
   const lastCollectedAt = snapshot.lastCollectedAt ?? (hasBackfill ? redditBackfillCollectedAt : null);
   const interrupted = latestRun?.status === "running" && now - Date.parse(latestRun.startedAt) > maxDuration * 1000;
-  const status = unavailable || latestRun?.status === "failed" || interrupted ? "degraded"
+  const status = latestRun?.status === "failed" || interrupted ? "degraded"
     : latestRun?.status === "quota-paused" ? "paused" : lastCollectedAt ? "active" : "pending";
-  return Response.json({
+  return {
     status,
     items: visibleItems,
     lastCollectedAt,
-    nextCollectedAt: configured ? next : null,
     collectionStarted: Boolean(pilotStartedAt),
     trial: trialInProgress ? {
       completedDays: Math.min(completedDays, trialDays),
@@ -141,6 +140,26 @@ function snapshotResponse(snapshot: Snapshot = emptySnapshot, {
       totalRuns: trialRuns,
       ended: false,
     } : null,
+  };
+}
+
+const publicReddit = publicFeedCache("reddit", async () => {
+  const current = await readStored();
+  if (!current) return null;
+  // A running slot can become interrupted after 45 seconds. Never cache it,
+  // the run history, its ETag or failed passes in the shared Data Cache.
+  return { feed: projectFeed(current.snapshot), running: current.snapshot.runs.at(-1)?.status === "running" };
+}, value => !value.running && (value.feed.status === "active" || value.feed.status === "paused"));
+
+function snapshotResponse(feed = projectFeed(emptySnapshot), {
+  unavailable = false, preview = false, configured = false,
+}: { unavailable?: boolean; preview?: boolean; configured?: boolean } = {}) {
+  const now = Date.now();
+  return Response.json({
+    ...feed,
+    status: unavailable ? "degraded" : feed.status,
+    items: pruneTopics(feed.items, now),
+    nextCollectedAt: configured ? collectionSlot(now) + collectionIntervalMs : null,
     preview,
   }, { headers: responseHeaders });
 }
@@ -252,16 +271,16 @@ export async function GET(request: Request) {
   }
   if (process.env.VERCEL_ENV !== "production") {
     if (!process.env.VERCEL_ENV && process.env.REDDIT_PILOT_PREVIEW === "1") {
-      return snapshotResponse(initialSnapshot, { preview: true });
+      return snapshotResponse(projectFeed(initialSnapshot), { preview: true });
     }
     return snapshotResponse();
   }
-  if (!blobConfigured()) return snapshotResponse(initialSnapshot);
+  if (!blobConfigured()) return snapshotResponse(projectFeed(initialSnapshot));
   const configured = Boolean(process.env.TAVILY_API_KEY?.trim());
   try {
-    const current = await readStored();
-    return snapshotResponse(current?.snapshot ?? initialSnapshot, { configured });
+    const current = await publicReddit.read();
+    return snapshotResponse(current?.feed ?? projectFeed(initialSnapshot), { configured });
   } catch {
-    return snapshotResponse(initialSnapshot, { unavailable: true });
+    return snapshotResponse(projectFeed(initialSnapshot), { unavailable: true });
   }
 }

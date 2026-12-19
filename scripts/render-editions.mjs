@@ -11,6 +11,9 @@ import { balanceDigest, digestWidths } from "../lib/digest-layout.ts";
 import { fetchDeveloperActivity } from "../lib/developer-activity.ts";
 import { collectMarkets } from "./edition-markets.mjs";
 import { illustrationPrompt } from "./edition-artwork.mjs";
+import { buildArchiveEntry, renderKey } from "./edition-assets.mjs";
+
+const publishingArchive = process.argv.includes("--archive");
 
 async function localBrowser() {
   if (process.env.CHROME_PATH) return chromium.launch({ executablePath: process.env.CHROME_PATH });
@@ -26,7 +29,7 @@ async function loadEditions() {
     platform: "node", format: "cjs", jsx: "automatic", loader: { ".css": "empty" },
   });
   // Pulse is a rolling snapshot. Never pass today's rankings off as history.
-  const activity = await fetchDeveloperActivity().catch(() => {
+  const activity = publishingArchive ? undefined : await fetchDeveloperActivity().catch(() => {
     console.warn("CKB Pulse unavailable. Rendering the home edition without rankings.");
   });
   return createRequire(import.meta.url)(outfile).editions(Date.now(), activity);
@@ -106,7 +109,8 @@ async function render(page, css, { files, markup, print }, layouts) {
 }
 
 await collectMarkets();
-const { entries: editions, latest } = await loadEditions();
+const { entries, latest } = await loadEditions();
+const editions = publishingArchive ? entries.filter(entry => !entry.files.home) : entries;
 // Keep the local art briefs in sync with the daily task and out of the public files.
 if (!process.env.VERCEL) {
   const template = await readFile("scripts/illustration-prompt.txt", "utf8");
@@ -124,6 +128,8 @@ const css = (await Promise.all(["globals", "telegram-summary", "today", "develop
 
 const coverVersions = {};
 const digestLayouts = {};
+const archive = { version: 1, entries: [] };
+const templateKey = publishingArchive ? await renderKey(css) : "";
 if (editions.length) {
   const browser = await localBrowser();
   try {
@@ -140,12 +146,17 @@ if (editions.length) {
     });
     for (const entry of editions) {
       coverVersions[entry.files.jpg] = await render(page, css, entry, digestLayouts);
+      if (publishingArchive) archive.entries.push(await buildArchiveEntry(entry, templateKey, digestLayouts[entry.files.day]));
     }
   } finally {
     await browser.close();
   }
 }
 
+if (publishingArchive) {
+  if (!archive.entries.length || archive.entries.length !== editions.length) throw new Error("Incomplete edition archive.");
+  await writeFile(path.join(directory, "archive-index.json"), JSON.stringify(archive));
+}
 await writeFile(path.join(directory, "covers.json"), JSON.stringify(coverVersions));
 await writeFile(path.join(directory, "digest-layouts.json"), JSON.stringify(digestLayouts));
 await writeFile(path.join(directory, "latest.json"), JSON.stringify(latest, null, 2) + "\n");

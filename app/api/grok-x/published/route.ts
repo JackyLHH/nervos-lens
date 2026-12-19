@@ -3,6 +3,7 @@ import { BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import type { Topic } from "../../../../lib/briefing";
 import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "../../../../lib/discussion-window";
 import { localPreviewFeed } from "../../../../lib/local-preview-feed";
+import { publicFeedCache } from "../../../../lib/public-feed-cache";
 
 const snapshotPath = "x-approved/snapshot.json";
 const requestTimeoutMs = 8_000;
@@ -200,11 +201,19 @@ function rollingCounts(items: readonly Topic[], now: number): Counts {
   return counts;
 }
 
-function snapshotResponse(status: SourceStatus, description: string, data: CapturedSnapshot | null = null, now = Date.now()) {
-  const { asOf, items, hasMore, collection } = data ? removeExpired(data, now) : emptySnapshot;
-  const visibleItems = items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now)).map((item) => (
+const publicX = publicFeedCache("x", async () => {
+  const stored = await storedSnapshot(AbortSignal.timeout(requestTimeoutMs));
+  if (!stored) return null;
+  const snapshot = removeExpired(stored.snapshot, Date.now());
+  const items = snapshot.items.map(item => (
     /\p{Script=Han}/u.test(item.title) ? { ...item, title: "English summary unavailable" } : item
   ));
+  return { ...snapshot, items };
+});
+
+function snapshotResponse(status: SourceStatus, description: string, data: CapturedSnapshot | null = null, now = Date.now()) {
+  const { asOf, items, hasMore, collection } = data ? removeExpired(data, now) : emptySnapshot;
+  const visibleItems = items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now));
   // The analysis history can be truncated while all three Discussions windows
   // are still complete. Only fall back to captured counts if the card needs them.
   const cardTruncated = hasMore && !visibleItems.some(item => Date.parse(item.publishedAt) < now - 30 * discussionDayMs);
@@ -235,9 +244,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    const stored = await storedSnapshot(AbortSignal.timeout(requestTimeoutMs));
-    if (!stored) return snapshotResponse("pending", "The first X snapshot is still pending.");
-    return snapshotResponse("active", activeDescription, stored.snapshot);
+    const snapshot = await publicX.read();
+    if (!snapshot) return snapshotResponse("pending", "The first X snapshot is still pending.");
+    return snapshotResponse("active", activeDescription, snapshot);
   } catch {
     return snapshotResponse("degraded", "The X feed is temporarily unavailable.");
   }
@@ -275,6 +284,7 @@ async function writeSnapshot(serialized: string, current: StoredSnapshot | null,
       ifMatch: etag,
       abortSignal: signal,
     });
+    publicX.invalidate();
     return true;
   } catch (error) {
     // A competing first write can appear as a duplicate pathname instead of an ETag mismatch.

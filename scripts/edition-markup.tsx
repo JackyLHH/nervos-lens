@@ -3,7 +3,7 @@ import { editionLead, TodayContent } from "../app/today";
 import archive from "../data/discussion-summary.json";
 import { briefingReportingDay, isRetainedBriefingDate } from "../lib/daily-briefing-date";
 import { readDiscussionSummaryArchive, type PublishedDiscussionSummary } from "../lib/discussion-summary";
-import { editionFiles, editionMarket } from "../lib/edition";
+import { editionFigures, editionFiles, editionMarket } from "../lib/edition";
 import { siteOrigin } from "../lib/site-origins";
 import { getTodayContent } from "../lib/today-content";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
@@ -47,6 +47,8 @@ export function editions(now: number, activity?: DeveloperActivitySnapshot) {
     return variants.map(home => ({
       files: home ? homeFiles : archiveFiles,
       print: home ? homeFiles.print : null,
+      artwork: lead?.plate.src,
+      archiveInput: home ? null : { ...getTodayContent(issue, day), figures: editionFigures(day) },
       artworkLead: home || !lead ? undefined : { headline: lead.headline, detail: lead.item.detail },
       markup: (digestLayout?: DigestLayout) => renderToStaticMarkup(
         <div className="today-overview">
