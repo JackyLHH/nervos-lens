@@ -1,0 +1,75 @@
+name: Public edition archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/discussion-summary.json'
+      - 'data/edition-markets.json'
+      - 'data/telegram-daily-summaries.ts'
+      - 'app/*.css'
+      - 'app/today.tsx'
+      - 'app/telegram-summary.tsx'
+      - 'app/developer-activity.tsx'
+      - 'lib/**'
+      - 'public/press/**'
+      - 'scripts/edition-*'
+      - 'scripts/render-editions.mjs'
+      - '.github/workflows/edition-archive.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions: {}
+concurrency:
+  group: public-edition-archive
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main' && github.repository == 'JackyLHH/nervos-lens' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check for missing or expired reporting dates on scheduled runs
+        id: check
+        run: node scripts/check-archive-dates.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.publish == 'true'
+        run: npm ci --no-audit --no-fund
+      - name: Render and verify the public archive
+        if: steps.check.outputs.publish == 'true'
+        run: |
+          node scripts/validate-discussion-summary.mjs
+          node scripts/render-editions.mjs --archive
+          node scripts/edition-archive.mjs
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.check.outputs.publish == 'true'
+        with:
+          path: dist-archive
+          retention-days: 1
+  publish:
+    needs: package
+    if: needs.package.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish verified editions
+        id: deployment
+        uses: actions/deploy-pages@v4

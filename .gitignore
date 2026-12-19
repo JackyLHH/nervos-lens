@@ -1,5 +1,6 @@
 /node_modules/
 /public/editions/
+/dist-archive/
 /output/illustration-prompts.md
 /.next/
 /.vercel/
