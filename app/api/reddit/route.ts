@@ -14,6 +14,9 @@ const trialDays = 7;
 const collectionIntervalMs = discussionDayMs / 2;
 const trialRuns = (trialDays * discussionDayMs) / collectionIntervalMs;
 const maxRunHistory = discussionRetentionDays * 2;
+// Previously stored snapshots may contain 100 days of twice-daily run metadata.
+// Read those safely, then trim on the next normal conditional write.
+const readableRunLimit = Math.max(maxRunHistory, 200);
 const snapshotPath = "nervos-lens/reddit-trial-v1.json";
 const responseHeaders = { "Cache-Control": "no-store" };
 const storeTimeoutMs = 4000;
@@ -59,7 +62,7 @@ function isRun(value: unknown): value is Run {
 function readSnapshot(value: unknown): Snapshot {
   if (!value || typeof value !== "object") throw new Error("Invalid Reddit snapshot.");
   const { runs, items, pilotStartedAt, lastCollectedAt } = value as Partial<Snapshot>;
-  if (!Array.isArray(runs) || runs.length < 1 || runs.length > maxRunHistory || !runs.every(isRun) || !Array.isArray(items)) {
+  if (!Array.isArray(runs) || runs.length < 1 || runs.length > readableRunLimit || !runs.every(isRun) || !Array.isArray(items)) {
     throw new Error("Invalid Reddit snapshot.");
   }
   // The public read only returns the supported post metadata, even if the stored object has other fields.
@@ -196,7 +199,9 @@ async function collect(request: Request) {
     const { runs, items } = snapshot;
     const retained = pruneTopics(items, now);
     if (!apiKey) {
-      if (current && retained.length !== items.length) await writeStored({ ...snapshot, items: retained }, current.etag);
+      if (current && (retained.length !== items.length || runs.length > maxRunHistory)) {
+        await writeStored({ ...snapshot, items: retained, runs: runs.slice(-maxRunHistory) }, current.etag);
+      }
       return collectionResponse(200, { status: "awaiting-configuration" });
     }
     if (runs.some(({ startedAt }) => collectionSlot(Date.parse(startedAt)) === slot)) {

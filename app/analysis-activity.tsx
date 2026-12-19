@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { analysisStart, reportingDates } from "../lib/analysis";
+import { analysisStart, reportingDates, type AnalysisWindow } from "../lib/analysis";
 import { activityDays, activitySources, dailyChange, forumFollowUps, type ActivityDay } from "../lib/analysis-activity";
 import { sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
@@ -15,7 +15,7 @@ import "./forum-follow-ups.css";
 type ActivityProps = {
   issues: readonly PublishedDiscussionSummary[];
   end: string;
-  days: 7 | 30 | 100;
+  days: AnalysisWindow;
   items: readonly Topic[];
   available: readonly SourceId[];
   loading: boolean;

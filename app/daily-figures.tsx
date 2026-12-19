@@ -1,5 +1,6 @@
 import { activityDays } from "../lib/analysis-activity";
-import { analysisStart, editionBreakdown, priceSeries, type AnalysisDay } from "../lib/analysis";
+import { analysisStart, editionBreakdown, priceSeries, type AnalysisDay, type AnalysisWindow } from "../lib/analysis";
+import { briefingArchive } from "../lib/briefing-archive";
 import { compareFigures } from "../lib/analysis-navigation";
 import type { SourceId, Topic } from "../lib/briefing";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
@@ -34,7 +35,7 @@ function valueLabel(key: Metric, value: number | null) {
 }
 
 export function DailyFigures({ end, days, items, issues, available, loading, partialTelegram, history }: {
-  end: string; days: 7 | 30 | 100; items: readonly Topic[]; issues: readonly PublishedDiscussionSummary[];
+  end: string; days: AnalysisWindow; items: readonly Topic[]; issues: readonly PublishedDiscussionSummary[];
   available: readonly SourceId[]; loading: boolean; partialTelegram: readonly string[]; history: AnalysisDay[];
 }) {
   const { get, set } = useAnalysisControls();
@@ -47,6 +48,7 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
   const dates = activity.map(day => day.date);
   const prices = priceSeries(dates, history, editionMarket);
   const coverage = editionBreakdown(issues, dates);
+  const archive = briefingArchive(issues);
   const rows = activity.map(({ date, counts, topics, replies, participants, estimated, snapshot }, i) => {
     const { close, balance, partial } = prices[i];
     const mood = history.find(day => day.date === date)?.mood;
@@ -103,7 +105,7 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
           </button>
         </th>)}</tr></thead>
         <tbody>{rows.map(({ date, issue, values, note }) => <tr key={date}>
-          <th scope="row">{issue ? <a href={"/?view=digest&day=" + issue} target="_blank" rel="noopener noreferrer">
+          <th scope="row">{issue ? <a href={archive.href(issue)} target="_blank" rel="noopener noreferrer">
             {formatBriefingDate(date)} ↗<span className="sr-only"> Open briefing in a new tab</span>
           </a> : formatBriefingDate(date)}
           {note && <small>{note}</small>}</th>

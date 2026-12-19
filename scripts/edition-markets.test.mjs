@@ -13,24 +13,24 @@ const hashRow = (time, rate) => ({
 
 const issue = day => ({ windowStart: day + "T00:00:00.000Z" });
 
-test("cover the full hundred-day chart even with short and sparse archives", () => {
+test("cover the full 60-day chart even with short and sparse archives", () => {
   const days = analysisMarketDays({ issues: [issue("2026-12-18"), issue("2026-11-02")] });
-  assert.equal(days.length, 100);
-  assert.deepEqual(days.slice(0, 3), ["2026-09-10", "2026-09-11", "2026-09-12"]);
+  assert.equal(days.length, 60);
+  assert.deepEqual(days.slice(0, 3), ["2026-10-20", "2026-10-21", "2026-10-22"]);
   assert.equal(days.at(-1), "2026-12-18");
   assert.deepEqual(analysisMarketDays(issue("2026-12-18")), days);
   assert.deepEqual(analysisMarketDays({ issues: [] }), []);
 });
 
 test("keep the oldest issue's prior-day figures without adding a chart point", () => {
-  const issues = Array.from({ length: 100 }, (_, i) =>
+  const issues = Array.from({ length: 60 }, (_, i) =>
     issue(new Date(Date.parse("2026-12-18") - i * 86400000).toISOString().slice(0, 10)));
   const days = analysisMarketDays({ issues });
-  assert.equal(days.length, 101);
-  assert.deepEqual(days.slice(0, 2), ["2026-09-09", "2026-09-10"]);
+  assert.equal(days.length, 61);
+  assert.deepEqual(days.slice(0, 2), ["2026-10-19", "2026-10-20"]);
   assert.deepEqual(days, marketDays({ issues }));
-  assert.equal(marketLookback(days[0], Date.parse("2026-12-19T02:49:00Z")), 102);
-  assert.equal(marketLookback(days[0], Date.parse("2026-12-20T23:59:59Z")), 103);
+  assert.equal(marketLookback(days[0], Date.parse("2026-12-19T02:49:00Z")), 62);
+  assert.equal(marketLookback(days[0], Date.parse("2026-12-20T23:59:59Z")), 63);
 });
 
 test("compare raw figures before rounding the displayed values", () => {

@@ -80,12 +80,12 @@ test("an edited title and missing excerpt never classify an ordinary reply as pr
   assert.equal(item.picked, false);
 });
 
-test("100 UTC days retain verified totals after raw posts expire, with no fabricated missing days", () => {
+test("60 UTC days retain verified totals after raw posts expire, with no fabricated missing days", () => {
   const saved = { x: 11, topics: 2, replies: 8, repliesPartial: false, reddit: 1, redditPartial: false, redditEstimated: true };
-  const issues = ["2026-09-09", "2026-09-10", end].map(windowStart => ({ windowStart, dailyActivity: saved }));
-  const rows = activityDays([post("x", 9, "2026-09-10")], [day(end, 63, 16)], end, 100, issues);
-  assert.equal(rows.length, 100);
-  assert.equal(rows[0].date, "2026-09-10");
+  const issues = ["2026-10-19", "2026-10-20", end].map(windowStart => ({ windowStart, dailyActivity: saved }));
+  const rows = activityDays([post("x", 9, "2026-10-20")], [day(end, 63, 16)], end, 60, issues);
+  assert.equal(rows.length, 60);
+  assert.equal(rows[0].date, "2026-10-20");
   assert.deepEqual(rows[0].counts, { x: 11, "nervos-talk": 10, reddit: 1, telegram: null });
   assert.equal(rows[1].counts.x, null);
   assert.equal(rows.at(-1).participants, 16);
@@ -94,9 +94,18 @@ test("100 UTC days retain verified totals after raw posts expire, with no fabric
 
 test("partial reply coverage cannot imply zero activity or a daily percentage", () => {
   const dailyActivity = { x: 0, topics: 0, replies: 0, repliesPartial: true, reddit: null, redditPartial: false, redditEstimated: false };
-  const rows = activityDays([opening], [], end, 100, [{ windowStart: end, dailyActivity }]);
+  const rows = activityDays([opening], [], end, 60, [{ windowStart: end, dailyActivity }]);
   assert.equal(rows.at(-1).counts["nervos-talk"], null);
   assert.equal(rows.at(-1).counts.x, 0);
   assert.equal(rows.at(-1).counts.reddit, null);
   assert.equal(dailyChange(rows.at(-1), rows.at(-2), "nervos-talk", "", []), null);
+});
+
+test("older reply details outside the website edition gallery still belong to the 60-day analysis", () => {
+  const first = { ...reply, id: 11, publishedAt: "2026-10-20T00:00:00Z" };
+  const expired = { ...reply, id: 12, publishedAt: "2026-10-19T23:59:59Z" };
+  const items = [{ ...opening, publishedAt: "2025-01-01", talkReplies: [expired, first, reply] }];
+  const results = forumFollowUps(items, end, 60);
+  assert.deepEqual(results.map(r => r.reply.id), [13, 11]);
+  assert.equal(activityDays(items, [], end, 60)[0].replies, 1);
 });

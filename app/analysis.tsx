@@ -7,6 +7,7 @@ import { ProjectSpotlight } from "./project-spotlight";
 import type { SourceId, Topic } from "../lib/briefing";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import { analysisDays, analysisStart, analysisWindowDays, reportingDates, type AnalysisDay } from "../lib/analysis";
+import { briefingArchive } from "../lib/briefing-archive";
 import { platformNames } from "../lib/community-sentiment";
 import { formatBriefingDate as formatDay } from "../lib/daily-briefing-date";
 import { discussionContext } from "../lib/discussion-notes";
@@ -117,7 +118,7 @@ function DailySentiment({ issues, days }: { issues: readonly PublishedDiscussion
             <time dateTime={date}>{formatDay(date)} · UTC</time>
             {day.sample !== null && <span>{day.sample.toLocaleString("en-US")} items{day.partial && " · Partial coverage"}</span>}
             {sources.length > 0 && <span>{sources.join(" · ")}</span>}
-            {day.issueDay && <a href={"/?view=digest&day=" + day.issueDay} target="_blank" rel="noopener noreferrer">Read the {formatDay(date)} briefing ↗</a>}
+            {day.issueDay && <a href={briefingArchive(issues).href(day.issueDay)} target="_blank" rel="noopener noreferrer">Read the {formatDay(date)} briefing ↗</a>}
           </div>
         </section>
       </div>

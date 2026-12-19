@@ -20,7 +20,7 @@
 }
 .digest-issues {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(1.2rem, 2cqi, 2rem) clamp(.75rem, 1.5cqi, 1.5rem);
   padding: clamp(1rem, 1.9cqi, 1.8rem) 0 0;
   margin: 0;
@@ -45,6 +45,22 @@
   transition: transform .18s ease, box-shadow .18s ease;
 }
 .digest-cover img { object-fit: contain; object-position: top center; }
+.digest-more {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8cqi;
+  outline: 3px double var(--accent-dark);
+  outline-offset: -5cqi;
+  color: var(--accent-dark);
+  font: 600 calc(clamp(1rem, 13cqi, 2rem) * var(--body-zoom))/1.1 var(--serif);
+  letter-spacing: -.035em;
+}
+.digest-more::before, .digest-more::after {
+  content: "";
+  width: 26cqi;
+  border-top: 1px solid currentColor;
+}
 .digest-issue-title {
   font: 600 calc(clamp(.88rem, 10cqi, 1.15rem) * var(--body-zoom))/1.2 var(--serif);
   letter-spacing: -.02em;
@@ -62,9 +78,6 @@
 /* Leave room for the full date even with the larger reading size. */
 @container (width < 7.65rem) {
   .digest-issue-title span { display: none; }
-}
-@container edition (width < 52rem) {
-  .digest-issues { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 @container edition (width < 44rem) {
   .digest-issues { grid-template-columns: repeat(5, minmax(0, 1fr)); }

@@ -30,7 +30,7 @@ hooks.deregister();
 
 const now = Date.parse("2026-12-18T13:42:00Z");
 const day = 86_400_000;
-const cutoff = 100 * day;
+const cutoff = 60 * day;
 const when = age => new Date(now - age).toISOString();
 const topic = (id, age) => ({ id, title: "Thread " + id, created_at: when(age) });
 const reply = (id, age) => ({
@@ -46,14 +46,14 @@ test("combined topics go past ten pages and expire on cached reads", async t => 
     const page = Number(new URL(address).searchParams.get("page"));
     pages++;
     return respond({ topic_list: {
-      topics: page < 11 ? [topic(100 + page, page * 7 * day)] : [topic(111, cutoff), topic(112, cutoff + 1)],
+      topics: page < 11 ? [topic(100 + page, page * 5 * day)] : [topic(111, cutoff), topic(112, cutoff + 1)],
       more_topics_url: "/more",
     } });
   });
   const read = async () => (await request("scope=combined")).json();
   const first = await read();
   assert.equal(first.collection.complete, true);
-  assert.match(first.sources[0].description, /100 days/);
+  assert.match(first.sources[0].description, /60 days/);
   assert.equal(first.items.length, 12);
   assert.equal(first.items.at(-1).id, "nervos-talk:111");
   t.mock.timers.tick(1);
@@ -76,7 +76,7 @@ test("the reply timestamp gates old parents and previously translated text, even
   const read = async () => (await request("scope=activity")).json();
   const first = await read();
   assert.equal(first.collection.complete, true);
-  assert.match(first.sources[0].description, /100 days/);
+  assert.match(first.sources[0].description, /60 days/);
   assert.equal(first.items[0].id, "nervos-talk:7");
   assert.deepEqual(first.items[0].talkReplies.map(row => row.id), [901]);
   assert.equal((await request("translationPost=900")).status, 404);

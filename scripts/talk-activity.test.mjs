@@ -109,18 +109,18 @@ test("stalled cursors, malformed or interrupted pages and unlisted parents flag 
   assert.deepEqual(missingTopics, { items: [], complete: false });
 });
 
-test("100-day scans join deep pages, preserve public old parents only with active replies, and age out at read time", async () => {
-  const start = now - 100 * day;
-  const parent = topic(42, 160 * day, 100 * day);
+test("60-day scans join deep pages, preserve public old parents only with active replies, and age out at read time", async () => {
+  const start = now - 60 * day;
+  const parent = topic(42, 160 * day, 60 * day);
   let pages = 0;
   const data = await collectTalkActivity(source({
     cutoff: start,
     topics: async n => ({
-      topics: n === 13 ? [parent, topic(77, 85 * day)] : [topic(1000 + n, (60 + n) * day)],
+      topics: n === 13 ? [parent, topic(77, 58 * day)] : [topic(1000 + n, (45 + n) * day)],
       ownerIds: new Map([[parent.id, 77]]), more: n < 13,
     }),
     posts: async () => ++pages <= 45 ? page(post(200 - pages, 1000, 101 - pages, pages * day))
-      : page(post(77, 42, 5, 100 * day), post(76, 42, 4, 100 * day + 1)),
+      : page(post(77, 42, 5, 60 * day), post(76, 42, 4, 60 * day + 1)),
   }));
   assert.equal(data.complete, true);
   assert.equal(pages, 46);

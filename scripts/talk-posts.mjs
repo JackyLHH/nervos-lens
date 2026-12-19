@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 const origin = 'https://talk.nervos.org';
 const day = 86_400_000;
 // The LaunchAgent runs outside the checkout, so this script must stay standalone.
-const retention = 100 * day;
+const retention = 60 * day;
 const maxBytes = 64 * 1024 * 1024;
 const iso = t => new Date(t).toISOString();
 const time = s => typeof s === 'string' && /(?:Z|[+-]\d\d:?\d\d)$/.test(s) ? Date.parse(s) : NaN;
@@ -178,7 +178,7 @@ function mergePosts(previous, latest, start, since) {
   return { version: 1, from: iso(start), ...latest, posts };
 }
 
-// Backfill the 100-day window on first run, after an upgrade or after a gap.
+// Backfill the retention window on first run, with a short cache or after a gap.
 // Otherwise refresh yesterday and today, plus both comparison weeks at UTC
 // midnight. Older records roll off every hour without re-fetching every page.
 export async function refreshTalkPosts({ previous, now = Date.now(), fetcher = fetch }) {

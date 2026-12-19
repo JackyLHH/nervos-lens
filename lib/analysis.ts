@@ -2,7 +2,8 @@ import type { PublishedDiscussionSummary } from "./discussion-summary";
 
 // The reporting scope changed to three Telegram groups on this UTC day.
 export const analysisStart = "2026-12-18";
-export const analysisWindowDays = 100;
+export const analysisWindowDays = 60;
+export type AnalysisWindow = 7 | 30 | typeof analysisWindowDays;
 const dayMs = 86_400_000;
 
 export type AnalysisDay = {
@@ -56,7 +57,7 @@ export function analysisDays(issues: readonly PublishedDiscussionSummary[]): Ana
   return days;
 }
 
-export function reportingDates(end: string, count: 7 | 30 | 100) {
+export function reportingDates(end: string, count: AnalysisWindow) {
   const last = Date.parse(end);
   return Array.from({ length: count }, (_, i) => new Date(last - (count - i - 1) * dayMs).toISOString().slice(0, 10));
 }

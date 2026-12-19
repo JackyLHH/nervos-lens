@@ -5,6 +5,7 @@ import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { digestWidths } from '../lib/digest-layout.ts';
+import { siteArchiveLimit } from '../lib/briefing-archive.ts';
 import { discussionSummaryArchiveDays, discussionSummaryCategories } from '../lib/discussion-summary-categories.ts';
 
 const dayMs = 86_400_000;
@@ -87,6 +88,7 @@ export function readArchiveIndex(value, now = Date.now()) {
     return day >= today - discussionSummaryArchiveDays * dayMs;
   });
   if (!entries.length) throw new Error('Refusing to publish an empty archive.');
+  if (entries.length > siteArchiveLimit) throw new Error('Too many editions for the website.');
   const index = { version: 1, entries };
   const total = archiveFiles(index).reduce((bytes, file) => bytes + file.size, Buffer.byteLength(JSON.stringify(index)) + 1);
   if (total >= maxArchiveBytes) throw new Error('Archive must be smaller than 975,000,000 bytes.');

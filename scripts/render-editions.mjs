@@ -160,10 +160,17 @@ if (publishingArchive) {
 await writeFile(path.join(directory, "covers.json"), JSON.stringify(coverVersions));
 await writeFile(path.join(directory, "digest-layouts.json"), JSON.stringify(digestLayouts));
 await writeFile(path.join(directory, "latest.json"), JSON.stringify(latest, null, 2) + "\n");
+const dates = [];
+for (const { files, json } of editions) {
+  if (!json) continue;
+  dates.push(files.day);
+  await writeFile(path.join(directory, files.name + ".json"), JSON.stringify(json, null, 2) + "\n");
+}
+await writeFile(path.join(directory, "briefings.json"), JSON.stringify({ version: 1, dates }) + "\n");
 const current = new Set(editions.flatMap(({ files, print }) =>
-  [path.basename(files.pdf), path.basename(files.jpg), ...(print ? [path.basename(print)] : [])]));
+  [path.basename(files.pdf), path.basename(files.jpg), files.name + ".json", ...(print ? [path.basename(print)] : [])]));
 for (const name of await readdir(directory)) {
-  if (/^Nervos-Today-\d{4}-\d{2}-\d{2}(-home)?(-print)?\.(pdf|jpg)$/.test(name) && !current.has(name)) {
+  if (/^Nervos-Today-\d{4}-\d{2}-\d{2}(-home)?(-print)?\.(pdf|jpg|json)$/.test(name) && !current.has(name)) {
     await unlink(path.join(directory, name));
   }
 }

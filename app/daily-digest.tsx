@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { useEffect } from "react";
+import { archiveFolderUrl, briefingArchive, fullArchiveUrl } from "../lib/briefing-archive";
 import { briefingReportingDay, formatBriefingDate, isDailyBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { editionFiles } from "../lib/edition";
@@ -22,21 +23,36 @@ function archiveCover(issue: PublishedDiscussionSummary) {
 
 export function DailyDigest({ issues, day }: DailyDigestProps) {
   const selectedDay = isDailyBriefingDate(day) ? day : null;
-  const issue = selectedDay ? issues.find(({ windowEnd }) => windowEnd.slice(0, 10) === selectedDay) : undefined;
+  const archive = briefingArchive(issues);
+  const issue = selectedDay ? archive.local.get(selectedDay) : undefined;
+  const moved = selectedDay && archive.externalDay(selectedDay);
+  const destination = moved && archiveFolderUrl(moved);
   const files = issue ? editionFiles(issue, false) : null;
   const pageTitle = day === null ? archiveTitle : files ? `${formatBriefingDate(files.day)} Daily Briefing` : "Daily Briefing";
   useEffect(() => {
+    if (destination) {
+      window.location.replace(destination);
+      return;
+    }
     const originalTitle = document.title;
     document.title = pageTitle;
     return () => { document.title = originalTitle; };
-  }, [pageTitle]);
+  }, [pageTitle, destination]);
+
+  if (destination && moved) {
+    return (
+      <p className="digest-unavailable" role="status">
+        Opening the <a href={destination}>{formatBriefingDate(moved)} briefing on GitHub ↗</a>…
+      </p>
+    );
+  }
 
   if (day === null) {
-    const availableDays = issues.map((issue) => ({
+    const availableDays = archive.recent.map((issue) => ({
       routeDay: issue.windowEnd.slice(0, 10),
       reportingDay: briefingReportingDay(issue),
       cover: archiveCover(issue),
-    })).sort((first, second) => second.reportingDay.localeCompare(first.reportingDay));
+    }));
 
     return (
       <div className="digest-page digest-archive today-overview">
@@ -44,27 +60,33 @@ export function DailyDigest({ issues, day }: DailyDigestProps) {
           <h1>{archiveTitle}</h1>
           <span className="archive-count">{availableDays.length} {availableDays.length === 1 ? "issue" : "issues"}</span>
         </header>
-        {availableDays.length > 0 ? (
-          <ul className="digest-issues" aria-label="Published briefings" role="list">
-            {availableDays.map(({ routeDay, reportingDay, cover }) => (
-              <li key={routeDay}>
-                <a href={`${archiveHref}&day=${routeDay}`} target="_blank" rel="noopener noreferrer">
-                  <span className="digest-cover">
-                    <Image src={cover} fill alt=""
-                      sizes="(max-width: 429px) 44vw, (max-width: 555px) 30vw, (max-width: 685px) 22vw, (max-width: 809px) 18vw, (max-width: 989px) 15vw, (max-width: 1720px) 11vw, 190px" />
-                  </span>
-                  <span className="digest-issue-title">
-                    <time dateTime={reportingDay}>{formatBriefingDate(reportingDay)}</time>
-                    <span aria-hidden="true">↗</span>
-                  </span>
-                  <span className="sr-only">Open briefing in a new tab</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="digest-unavailable" role="status">No briefings have been published yet.</p>
+        {availableDays.length === 0 && (
+          <p className="digest-unavailable" role="status">No recent briefings are available.</p>
         )}
+        <ul className="digest-issues" aria-label="Published briefings" role="list">
+          {availableDays.map(({ routeDay, reportingDay, cover }) => (
+            <li key={routeDay}>
+              <a href={`${archiveHref}&day=${routeDay}`} target="_blank" rel="noopener noreferrer">
+                <span className="digest-cover">
+                  <Image src={cover} fill alt=""
+                    sizes="(max-width: 429px) 44vw, (max-width: 555px) 30vw, (max-width: 685px) 22vw, (max-width: 809px) 18vw, (max-width: 1720px) 15vw, 250px" />
+                </span>
+                <span className="digest-issue-title">
+                  <time dateTime={reportingDay}>{formatBriefingDate(reportingDay)}</time>
+                  <span aria-hidden="true">↗</span>
+                </span>
+                <span className="sr-only">Open briefing in a new tab</span>
+              </a>
+            </li>
+          ))}
+          <li>
+            <a href={fullArchiveUrl} target="_blank" rel="noopener noreferrer"
+              aria-label="View more briefings on GitHub (opens in a new tab)">
+              <span className="digest-cover digest-more">View more</span>
+              <span className="digest-issue-title">GitHub <span aria-hidden="true">↗</span></span>
+            </a>
+          </li>
+        </ul>
       </div>
     );
   }

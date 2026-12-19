@@ -20,7 +20,7 @@ function object(value: unknown): Record<string, unknown> | null {
 
 // Join on the public list, never on a title supplied by a reply. This includes older
 // threads while keeping removed, unlisted and restricted parents out of the feed.
-// Allow up to 40 topic pages and 140 post pages for the 100-day window.
+// Leave headroom for busy periods. The date cutoff normally ends paging first.
 // The API supplies a shared deadline. Neither budget proves completeness.
 async function listParents(source: ActivitySource) {
   const parents = new Map<string, Topic>();

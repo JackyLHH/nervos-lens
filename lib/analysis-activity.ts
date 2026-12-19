@@ -1,4 +1,5 @@
 import type { SourceId, Topic, TalkReply } from "./briefing";
+import type { AnalysisWindow } from "./analysis";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
 import type { TelegramDailySummary } from "./today-content";
 
@@ -19,7 +20,7 @@ function dayOf(timestamp: string) {
   return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null;
 }
 
-function dates(end: string, days: 7 | 30 | 100) {
+function dates(end: string, days: AnalysisWindow) {
   return Array.from({ length: days }, (_, i) =>
     new Date(Date.parse(end) - (days - 1 - i) * dayMs).toISOString().slice(0, 10));
 }
@@ -42,7 +43,7 @@ function walkTalk(items: readonly Topic[], visit: (topic: Topic, reply: TalkRepl
   }
 }
 
-export function activityDays(items: readonly Topic[], telegram: readonly TelegramDailySummary[], end: string, days: 7 | 30 | 100,
+export function activityDays(items: readonly Topic[], telegram: readonly TelegramDailySummary[], end: string, days: AnalysisWindow,
   issues: readonly PublishedDiscussionSummary[] = []) {
   const rows: ActivityDay[] = dates(end, days).map(date => ({
     date, counts: { x: null, "nervos-talk": null, reddit: null, telegram: null },
@@ -115,7 +116,7 @@ function replyKind(text: string | null) {
   return "Reply";
 }
 
-export function forumFollowUps(items: readonly Topic[], end: string, days: 7 | 30 | 100,
+export function forumFollowUps(items: readonly Topic[], end: string, days: AnalysisWindow,
   issues: readonly PublishedDiscussionSummary[] = []) {
   const start = dates(end, days)[0];
   // A citation applies only to that reply on its own reporting date.

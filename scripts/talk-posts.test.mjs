@@ -17,7 +17,7 @@ const post = (id, created, extra = {}) => ({
   id, created_at: iso(created), post_number: id, topic_id: 41, topic_title: 'Older thread', post_type: 1,
   username: 'member', user_id: 11, raw: 'Update', ...extra,
 });
-const old = post(2, stop - 101 * day);
+const old = post(2, stop - 61 * day);
 const page = (...latest_posts) => Response.json({ latest_posts });
 
 function offlineJob(...args) {
@@ -51,7 +51,7 @@ test('hourly overlap drops a removed reply, preserves earlier days and refreshes
   assert.deepEqual(next.posts.map(p => p.postNumber), [11, 8]);
   const later = await refreshTalkPosts({ now: now + day, previous: next, fetcher: async () => page(post(11, stop), old) });
   assert.deepEqual(later.posts.map(p => p.postNumber), [11]);
-  assert.equal(later.from, iso(now - 99 * day));
+  assert.equal(later.from, iso(now - 59 * day));
   await assert.rejects(refreshTalkPosts({ now, previous, fetcher: async () => page() }), /Kept/);
   await assert.rejects(refreshTalkPosts({ now, previous, fetcher: async () => new Response(null, { status: 429 }) }), /Kept/);
 });
@@ -86,11 +86,11 @@ test('verify both weeks and the daily evidence against the same file, reject mis
   await assert.rejects(check(), /Invalid Talk/);
 });
 
-test('a 14-day cache is backfilled, then the rolling 100-day cutoff advances without rescanning the whole archive', async () => {
+test('a 14-day cache is backfilled, then the rolling 60-day cutoff advances without rescanning the whole archive', async () => {
   const previous = { complete: true, from: iso(stop - 14 * day), collectedAt: iso(stop), posts: [] };
-  const limit = now - 100 * day;
+  const limit = now - 60 * day;
   const first = await refreshTalkPosts({ now, previous, fetcher: async () => page(
-    post(15, start), post(14, now - 10 * day), post(13, now - 74 * day), post(12, limit), post(11, limit - 1)) });
+    post(15, start), post(14, now - 10 * day), post(13, now - 54 * day), post(12, limit), post(11, limit - 1)) });
   assert.equal(first.from, iso(limit));
   assert.equal(first.complete, true);
   assert.deepEqual(first.posts.map(p => p.postNumber), [15, 14, 13, 12]);
@@ -99,9 +99,20 @@ test('a 14-day cache is backfilled, then the rolling 100-day cutoff advances wit
   assert.equal(later.complete, true);
   assert.deepEqual(later.posts.map(p => p.postNumber), [15, 14, 13]);
   const nextDay = await refreshTalkPosts({ now: now + day, previous: later,
-    fetcher: async () => page(post(15, start), post(13, now - 74 * day)) });
+    fetcher: async () => page(post(15, start), post(13, now - 54 * day)) });
   assert.equal(nextDay.complete, true);
   assert.deepEqual(nextDay.posts.map(p => p.postNumber), [15, 13]);
+});
+
+test('a 100-day Mac cache is trimmed on the next ordinary incremental pass', async () => {
+  const previous = await refreshTalkPosts({ now, fetcher: async () => page(
+    post(10, start), post(9, now - 60 * day), old) });
+  previous.from = iso(now - 100 * day);
+  previous.posts.push({ ...previous.posts[1], id: 'nervos-talk:post:8', publishedAt: iso(now - 90 * day) });
+  const result = await refreshTalkPosts({ now, previous, fetcher: async () => page(post(11, stop), post(10, start), post(8, start - 1)) });
+  assert.equal(result.complete, true);
+  assert.equal(result.from, iso(now - 60 * day));
+  assert.deepEqual(result.posts.map(p => p.postNumber), [11, 10, 9]);
 });
 
 test('long forum histories can pass 40 pages, but a source with no evidence of the cutoff stays partial', async () => {
@@ -124,9 +135,9 @@ test('failed collectors age out expired text and keep the last observation and i
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'cache.json');
   const snapshot = await refreshTalkPosts({ now, fetcher: async () => page(
-    post(10, start), post(9, now - 100 * day), old) });
+    post(10, start), post(9, now - 60 * day), old) });
   await writeFile(path, JSON.stringify(snapshot), { mode: 0o600 });
-  const cached = await resolveTalkPosts({ path, now: now + 1, start: now - 100 * day, stop });
+  const cached = await resolveTalkPosts({ path, now: now + 1, start: now - 60 * day, stop });
   assert.equal(cached.complete, false);
   assert.deepEqual(cached.posts.map(p => p.postNumber), [10]);
   const result = offlineJob('--out', path);
@@ -143,7 +154,7 @@ test('freezing a daily input still selects only its two UTC weeks, and an expire
   const cache = join(dir, 'cache.json');
   const snapshot = await refreshTalkPosts({ now, fetcher: async () => page(
     post(15, stop), post(14, start), post(13, stop - 14 * day), post(12, stop - 14 * day - 1),
-    post(11, now - 95 * day), post(10, now - 100 * day), old) });
+    post(11, now - 55 * day), post(10, now - 60 * day), old) });
   await writeFile(cache, JSON.stringify(snapshot), { mode: 0o600 });
   const freeze = async (end, status) => {
     const dest = join(dir, end + '.json');
@@ -154,7 +165,7 @@ test('freezing a daily input still selects only its two UTC weeks, and an expire
   const today = await freeze('2026-12-17', 0);
   assert.equal(today.complete, true);
   assert.deepEqual(today.posts.map(p => p.postNumber), [14, 13]);
-  const clipped = await freeze(iso(stop - 91 * day).slice(0, 10), 2);
+  const clipped = await freeze(iso(stop - 51 * day).slice(0, 10), 2);
   assert.equal(clipped.complete, false);
   assert.deepEqual(clipped.posts.map(p => p.postNumber), [11]);
 });
