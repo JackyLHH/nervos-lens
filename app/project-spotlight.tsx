@@ -1,7 +1,8 @@
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { sourceLabels, type SourceId, type Topic } from "../lib/briefing";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
-import { projectCoverage, projectSpotlight } from "../lib/project-spotlight";
+import { ReportLink, ReportTools, useAnalysisControls } from "./analysis-navigation";
+import { filterProjects, projectCoverage, projectSpotlight } from "../lib/project-spotlight";
 import { telegramSummaries } from "../lib/today-content";
 import { TopicDialog, type TopicSelection } from "./discussion-notes";
 import "./project-spotlight.css";
@@ -12,22 +13,24 @@ type Props = {
   end: string;
   days: 7 | 30;
   loading: boolean;
+  expanded?: boolean;
   available: readonly SourceId[];
   partialTelegram?: readonly string[];
 };
 
 const limit = 5;
 
-export function ProjectSpotlight({ items, issues, end, days, loading, available, partialTelegram = [] }: Props) {
-  const heading = useId();
+export function ProjectSpotlight({ items, issues, end, days, loading, available, partialTelegram = [], expanded = false }: Props) {
+  const { get, set } = useAnalysisControls();
   const [selection, select] = useState<TopicSelection | null>(null);
-  const [page, choose] = useState({ period: "", index: 0 });
   const { rows, firstDay } = useMemo(
     () => projectSpotlight(items, telegramSummaries, end, days, issues), [items, end, days, issues],
   );
-  const pageCount = Math.ceil(rows.length / limit);
-  const period = firstDay + "/" + end;
-  const index = page.period === period && page.index < pageCount ? page.index : 0;
+  const query = get("q");
+  const source = get("platform");
+  const platform = ["x", "reddit", "nervos-talk", "telegram", "briefing"].includes(source) ? source : "";
+  const sort = ["name", "platforms"].includes(get("sort")) ? get("sort") : "";
+  const visible = expanded ? filterProjects(rows, query, platform, sort) : rows.slice(0, limit);
   const partial = available.length < 4 || partialTelegram.some(day => day >= firstDay && day <= end)
     || telegramSummaries.filter(day => day.date >= firstDay && day.date <= end).length < days;
   const peak = rows.reduce((max, row) => Math.max(max, ...row.daily), 1);
@@ -35,21 +38,38 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
     new Date(Date.parse(firstDay) + i * 86_400_000).toISOString().slice(0, 10));
   const prior = days === 7;
   return (
-    <section className="analysis-panel project-spotlight" aria-labelledby={heading}>
-      <div className="analysis-heading">
-        <h2 id={heading}>Project Spotlight</h2>
+    <section className="analysis-panel project-spotlight" aria-label="Project Spotlight">
+      {!expanded && <div className="analysis-heading">
+        <h2>Project Spotlight</h2>
         <span>{days}-day mentions</span>
-      </div>
-      {loading ? <p role="status">Loading project mentions…</p> : !rows.length ? (
+      </div>}
+      {loading && <p className="report-intro" role="status">Loading project mentions… Counts may change.</p>}
+      {!rows.length ? !loading && (
         <p>No matching project names in the available records.</p>
       ) : <>
-        <div className="spot-table" data-prior={prior}>
+        {expanded && <>
+          <p className="report-intro">Select a project for coverage and sources. Counts include all sources, even when filtered.</p>
+          <ReportTools placeholder="Search project names or aliases" count={visible.length} total={rows.length}
+            noun="projects" active={!!(query || platform || sort)} onReset={() => set({ q: "", platform: "", sort: "" })}>
+            <select value={platform} aria-label="Mentioned on" onChange={e => set({ platform: e.target.value })}>
+              <option value="">All sources</option>
+              {(["x", "nervos-talk", "reddit", "telegram"] as const).map(id => <option key={id} value={id}>{sourceLabels[id]}</option>)}
+              <option value="briefing">Briefing only</option>
+            </select>
+            <select value={sort} aria-label="Sort projects" onChange={e => set({ sort: e.target.value })}>
+              <option value="">Most mentions</option>
+              <option value="platforms">Most sources</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </ReportTools>
+        </>}
+        {!visible.length ? <p>No projects match these filters. Try a different name or source.</p> : <div className="spot-table" data-prior={prior}>
           <div className="spot-row spot-labels" aria-hidden="true">
-            <span>Project &amp; sources</span><span>Daily</span>
+            <span>Project &amp; sources</span><span>Daily mentions</span>
             <span>{days} days</span>{prior && <span>Prior 7</span>}
           </div>
-          <ol start={index * limit + 1}>
-            {rows.slice(index * limit, (index + 1) * limit).map(row => {
+          <ol>
+            {visible.map(row => {
               const { name, current, daily, platforms, previous } = row;
               const sources = platforms.map(source => sourceLabels[source]).join(" · ") || "Briefing only";
               const change = previous === null ? "" : previous ? `, ${previous} in the prior week` : ", no prior matches";
@@ -72,16 +92,13 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
               );
             })}
           </ol>
-        </div>
-        {pageCount > 1 && <div className="spot-pages">
-          <button type="button" className="spot-back" disabled={!index}
-            onClick={() => choose({ period, index: index - 1 })}>← Prev</button>
-          <span aria-live="polite">{index * limit + 1}–{Math.min(rows.length, (index + 1) * limit)} of {rows.length}</span>
-          <button type="button" className="spot-next" disabled={index + 1 === pageCount}
-            onClick={() => choose({ period, index: index + 1 })}>Next →</button>
+        </div>}
+        {!expanded && <div className="spot-footer">
+          <span>{visible.length} of {rows.length}</span>
+          <ReportLink report="projects">Browse all {rows.length} {rows.length === 1 ? "project" : "projects"}</ReportLink>
         </div>}
         <div className="spot-note">
-          {partial && "Partial coverage. "}Counts use available titles, excerpts and public Telegram summaries. A dash means no recorded match.
+          {!loading && partial && "Partial coverage. "}Counts use available titles, excerpts and public Telegram summaries. A dash means no recorded match.
         </div>
       </>}
       {selection && <TopicDialog topic={selection} onClose={() => select(null)} />}

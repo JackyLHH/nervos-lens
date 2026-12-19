@@ -40,7 +40,7 @@
 .tracker-footer {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: .25rem 1rem;
   font: 530 .82rem/1.45 var(--font);
@@ -48,9 +48,29 @@
   border-top: 1px solid var(--border);
   padding-top: .7rem;
 }
-.tracker-footer button { border: 0; padding: 0; background: transparent; color: var(--accent-dark); text-decoration: underline; text-underline-offset: .18em; }
+.tracker-entry { flex: 1; }
+.tracker-entry em {
+  display: block;
+  margin-top: .25rem;
+  color: var(--subtle);
+  font: 500 .85rem/1.4 var(--font);
+}
+@container tracker (min-width: 46rem) {
+  .question-tracker[data-expanded="true"] .tracker-entry {
+    display: grid;
+    grid-template-columns: minmax(13rem, 21%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 1.5rem;
+  }
+  .question-tracker[data-expanded="true"] .tracker-entry small { color: var(--accent-dark); }
+}
 .question-tracker > p { margin-bottom: .85rem; }
-@container tracker (max-width: 25rem) {
+.question-tracker .report-intro { margin-top: 1rem; }
+@container tracker (min-width: 20rem) and (max-width: 25rem) {
+  .tracker-filters button { font-size: .7rem; padding-inline: 0; }
+  .tracker-filters strong { font-size: 1.5rem; }
+}
+@container tracker (max-width: 19.999rem) {
   .tracker-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tracker-filters button:first-child {
     grid-column: 1 / -1;

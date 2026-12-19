@@ -64,6 +64,17 @@
 .follow-status { white-space: nowrap; }
 .question-open { width: 100%; text-wrap: pretty; text-underline-offset: .17em; }
 /* Multi-line questions can fill a small viewport. Let the headline scroll. */
+.topic-done {
+  display: block;
+  margin-left: auto;
+  padding: .8rem 0;
+  border: 0;
+  background: transparent;
+  font: 600 .95rem/1.3 var(--font);
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 .question-dialog .topic-heading { position: relative; }
 .question-dialog .topic-heading h2 { font-size: clamp(1.55rem, 4vw, 2.05rem); line-height: 1.1; text-wrap: pretty; }
 .question-dialog .topic-sheet a { scroll-margin-top: 1rem; }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useState } from "react";
-import { CommunityParticipation, DiscussionActivity, ForumFollowUps } from "./analysis-activity";
+import { CommunityParticipation, DiscussionActivity, ForumFollowUps, PickDate } from "./analysis-activity";
 import { DeveloperMomentum, EcosystemBreakdown, PriceSentiment } from "./analysis-reports";
 import { QuestionTracker } from "./question-tracker";
 import { ProjectSpotlight } from "./project-spotlight";
@@ -13,6 +13,10 @@ import { discussionContext } from "../lib/discussion-notes";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { telegramSummaries } from "../lib/today-content";
 import { TopicDialog, type TopicSelection } from "./discussion-notes";
+import { reports } from "../lib/analysis-navigation";
+import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categories";
+import { ReportNav, ReportLink, useAnalysisControls } from "./analysis-navigation";
+import { DailyFigures } from "./daily-figures";
 import "./analysis.css";
 
 const tones = ["positive", "neutral", "negative"] as const;
@@ -26,6 +30,7 @@ function moodLabel(day: AnalysisDay) {
 function MoodHistory({ days, selected, select }: {
   days: AnalysisDay[]; selected: string; select: (day: string) => void;
 }) {
+  const current = days.find(d => d.date === selected);
   const ready = days.length === 30;
   const changed = days.filter(day => day.previousAvailable && day.topics.length && day.topics[0].previousRank !== 1);
   return (
@@ -47,7 +52,11 @@ function MoodHistory({ days, selected, select }: {
           })}
         </div>
         <div className="mood-range"><span>{formatDay(days[0].date)}</span><span>{formatDay(days[29].date)}</span></div>
-        <p>Choose a day to inspect its rankings and sources. Stripes mark missing estimates.</p>
+        <PickDate label="Mood trend date" rows={days} selected={selected} select={select} />
+        {current && <div className="trend-selection" role="status">
+          {formatDay(current.date)} · {moodLabel(current)}{current.topics[0] && " · No. 1 " + current.topics[0].name}
+        </div>}
+        <p>Choose a day to update Hot Topics and Community Mood above. Stripes mark missing estimates.</p>
         {changed.length > 0 && <div className="lead-changes">
           <h3>Changes at No. 1</h3>
           {changed.map(day => <button type="button" key={day.date} onClick={() => select(day.date)}>
@@ -78,11 +87,7 @@ function DailySentiment({ issues, days }: { issues: readonly PublishedDiscussion
         <section>
           <div className="analysis-heading"><h2>Hot Topics</h2>
             {days.length === 1 ? <span>{formatDay(date)} · UTC</span> : (
-              <label className="activity-date">UTC
-                <select value={date} aria-label="Hot topics and mood date" onChange={event => select(event.currentTarget.value)}>
-                  {days.slice().reverse().map(d => <option key={d.date} value={d.date}>{formatDay(d.date)}</option>)}
-                </select>
-              </label>
+              <PickDate label="Hot topics and mood date" rows={days} selected={date} select={select} />
             )}
           </div>
           {day.topics.length ? <ol className="analysis-topics">
@@ -109,6 +114,7 @@ function DailySentiment({ issues, days }: { issues: readonly PublishedDiscussion
             <dl>{tones.map(t => <div key={t}><dt><i className={t} />{t}</dt><dd>{mood[t]}%</dd></div>)}</dl>
           </div> : <p>{moodLabel(day)} for {formatDay(date)}.</p>}
           <div className="analysis-coverage">
+            <time dateTime={date}>{formatDay(date)} · UTC</time>
             {day.sample !== null && <span>{day.sample.toLocaleString("en-US")} items{day.partial && " · Partial coverage"}</span>}
             {sources.length > 0 && <span>{sources.join(" · ")}</span>}
             {day.issueDay && <a href={"/?view=digest&day=" + day.issueDay} target="_blank" rel="noopener noreferrer">Read the {formatDay(date)} briefing ↗</a>}
@@ -121,14 +127,16 @@ function DailySentiment({ issues, days }: { issues: readonly PublishedDiscussion
   );
 }
 
-export function Analysis({ issues, activity, items, available, loading }: {
+export function Analysis({ issues, activity, items, available, loading, forumLoading }: {
   issues: readonly PublishedDiscussionSummary[];
   activity: DeveloperActivitySnapshot | null;
   items: readonly Topic[];
   available: readonly SourceId[];
   loading: boolean;
+  forumLoading: boolean;
 }) {
-  const [days, setDays] = useState<7 | 30>(7);
+  const { report, get, set } = useAnalysisControls();
+  const days: 7 | 30 = get("days") === "30" ? 30 : 7;
   const end = issues[0]?.windowStart.slice(0, 10);
   if (!end) return <section className="analysis"><h1>Analysis</h1><p>No daily data is available yet.</p></section>;
   const dates = reportingDates(end, days);
@@ -139,32 +147,42 @@ export function Analysis({ issues, activity, items, available, loading }: {
   if (telegramSummaries.some(summary => summary.date === end)) sources.push("telegram");
   const period = { end, days, issues, items, loading, available: sources, partialTelegram };
   return (
-    <div className="analysis">
+    <div className={report ? "analysis analysis-report" : "analysis"}>
       <header className="analysis-header">
-        <h1>Analysis</h1>
-        <time dateTime={end}>{formatDay(dates[0])} – {formatDay(end)} · UTC</time>
-        <div className="analysis-period" role="group" aria-label="Analysis window">
-          {([7, 30] as const).map(n => <button type="button" key={n}
-            aria-pressed={n === days} onClick={() => setDays(n)}>Past {n} days</button>)}
-        </div>
+        <h1 tabIndex={-1}>{report ? reports[report] : "Analysis"}</h1>
+        {report === "watch" ? <time dateTime={end}>Past {discussionSummaryArchiveDays} days · Through {formatDay(end)} UTC</time> : <>
+          <time dateTime={end}>{formatDay(dates[0])} – {formatDay(end)} · UTC</time>
+          <div className="analysis-period" role="group" aria-label="Analysis window">
+            {([7, 30] as const).map(n => <button type="button" key={n}
+              aria-pressed={n === days} onClick={() => set({ days: n === 30 ? "30" : "", replyDate: "" })}>Past {n} days</button>)}
+          </div>
+        </>}
       </header>
-      <DiscussionActivity {...period} />
-      <DailySentiment issues={issues} days={history} />
-      <div className="analysis-columns">
-        <EcosystemBreakdown issues={issues} dates={dates} />
-        <CommunityParticipation {...period} />
-      </div>
-      <div className="analysis-columns">
-        <ForumFollowUps key={days} {...period} />
-        <QuestionTracker issues={issues} />
-      </div>
-      <div className="analysis-columns">
-        <ProjectSpotlight key={days} {...period} />
-        <DeveloperMomentum activity={activity} />
-      </div>
-      <PriceSentiment dates={dates} history={history} />
-      <footer className="analysis-footnote">
-        <span>Dates follow the latest briefing. Individual panels mark their own reporting windows.</span>
+      <ReportNav report={report} />
+      {report === "projects" ? <ProjectSpotlight {...period} expanded />
+        : report === "forum" ? <ForumFollowUps {...period} loading={forumLoading} expanded />
+        : report === "watch" ? <QuestionTracker issues={issues} expanded />
+        : report === "daily" ? <DailyFigures {...period} history={history} />
+        : <>
+          <p className="report-intro">The selected period ends on the latest briefing date. Mood, tracked issues and developer rankings show their own dates.</p>
+          <DiscussionActivity {...period} />
+          <ReportLink report="daily">Compare daily figures</ReportLink>
+          <DailySentiment issues={issues} days={history} />
+          <div className="analysis-columns">
+            <EcosystemBreakdown issues={issues} dates={dates} />
+            <CommunityParticipation {...period} />
+          </div>
+          <div className="analysis-columns">
+            <ForumFollowUps {...period} loading={forumLoading} />
+            <QuestionTracker issues={issues} />
+          </div>
+          <div className="analysis-columns">
+            <ProjectSpotlight key={days} {...period} />
+            <DeveloperMomentum activity={activity} />
+          </div>
+          <PriceSentiment dates={dates} history={history} />
+        </>}
+      <footer className="report-end">
         <Link href="/?view=methodology#analysis">How we calculate these figures ↗</Link>
       </footer>
     </div>

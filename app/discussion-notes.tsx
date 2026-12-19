@@ -45,6 +45,8 @@ function CoverageDialog({ title, dateline, className = "", onClose, children }: 
           <h2 id={heading}>{title}</h2>
         </header>
         {children}
+        {className === "question-dialog" && <button type="button" className="topic-done"
+          onClick={() => dialog.current?.close()}>Close timeline</button>}
       </section>
     </dialog>
   );

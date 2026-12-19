@@ -1,0 +1,48 @@
+.figures-groups, .figures-sort { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .85rem; }
+.figures-sort { display: none; margin-top: 1rem; align-items: center; justify-content: space-between; }
+.figures-groups button, .figures-sort :is(button,select) {
+  border: var(--rule);
+  padding: .68rem .8rem;
+  background: transparent;
+  font: 590 .95rem/1.3 var(--font);
+  color: var(--ink);
+  min-height: 2.75rem;
+}
+.figures-groups button[aria-pressed=true] { color: var(--surface); background: var(--ink); border-color: var(--ink); }
+.figures table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+.figures :is(td, th) { text-align: right; padding: .83rem .25rem; font: 520 .95rem/1.4 var(--mono); }
+.figures th:first-child { text-align: left; }
+.figures tbody th { font: 600 1.12rem/1.25 var(--serif); }
+.figures tbody a { text-decoration-color: var(--border); }
+.figures tbody a:hover { color: var(--accent-dark); }
+.figures th small { display: block; font: 500 .77rem/1.5 var(--font); color: var(--subtle); }
+.figures thead th {
+  position: sticky;
+  top: 0;
+  padding-block: 0;
+  background: var(--grain), var(--surface);
+  box-shadow: 0 1px var(--ink);
+}
+.figures thead button { border: none; background: none; font: 630 .95rem/1.25 var(--font); padding: .9rem 0; }
+.figures thead :is([aria-sort], button:hover) { color: var(--accent-dark); }
+.figures tbody tr { border-bottom: 1px dotted var(--border); }
+.figures tbody tr:hover { background: #b7a7851f; }
+@container analysis (max-width: 48rem) {
+  .figures table, .figures tbody { display: block; }
+  .figures thead { display: none; }
+  .figures-sort { display: flex; }
+  .figures-sort select { font-size: 1rem; }
+  .figures tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; padding: .8rem 0; border-top: var(--rule); }
+  .figures tbody :is(td, th) { padding: 0; text-align: left; }
+  .figures td::before { content: attr(data-label); display: block; color: var(--subtle); font: 530 .85rem/1.4 var(--font); }
+  .figures tbody th { grid-column: 1 / -1; }
+  .figures tbody a { display: inline-block; padding: .4rem 0; }
+}
+@container analysis (max-width: 27rem) {
+  .figures-groups { display: grid; grid-template-columns: repeat(2, 1fr); gap: .3rem; }
+  .figures-groups button { padding: .45rem .28rem; font-size: .82rem; flex: auto; }
+  .figures-sort { gap: .4rem; }
+  .figures-sort label { font-size: .85rem; }
+  .figures-sort :is(button,select) { padding-inline: .28rem; }
+  .figures-sort button { font-size: .82rem; }
+}
