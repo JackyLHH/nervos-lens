@@ -156,6 +156,17 @@ Combine reports of the same event and cite the relevant original posts. Classify
 | Security & Incidents | Security advisories, vulnerability disclosures, outages, and recovery updates. |
 | Others | Relevant developments that do not fit the other headings. |
 
+### Link topics and track questions
+
+The web edition supports an optional `discussionNotes` object in `$WORK/issue.json`. See the [Dec 17 issue](../data/discussion-summary.json) for a worked example. Use an empty array for either list when needed.
+
+- `topics` holds up to ten entries with a ranked `name` and `sources`. The `finish --issue` step matches reviewed labels to that day's cited posts. An explicit entry overrides automatic matches for that name. When two or more sources offer different perspectives, add a short `comparison` (up to 240 characters). Keep observations about separate projects distinct.
+- `followUps` holds up to five entries with a stable lowercase `id` such as `fiber-payment-confirmation`, a short `question` (up to 160 characters), `status` and `sources`. Start with `open`. When a later issue has new evidence, reuse the ID with that day's sources. Use `responded` for a reply and `resolved` only when the evidence supports closing the question. Leave the entry out on days without news.
+
+Each `sources` list accepts 1–12 distinct references. Use an exact URL from that day's highlights or a paragraph in that day's **published anonymous** Telegram summary. For example, `telegram:1` refers to the first paragraph. Check the paragraph order before publication and after any corrections. Keep names of Telegram participants, handles, message IDs, quotations and private links out of all fields.
+
+The weekly view combines matching topic names across the selected dates. Issues to Follow Up shows the five most recently updated questions from those seven days, with earlier updates from the retained archive. Readers of older issues see only what was available at the time. Downloads and print keep their existing layouts.
+
 ### Illustrate the Top Story
 
 Put the verified Top Story first in `highlights`. Set `cover.headline` to a concise English headline (up to 100 characters). The local Codex task uses this command before the first render, so it can prepare the brief while the artwork is still missing.

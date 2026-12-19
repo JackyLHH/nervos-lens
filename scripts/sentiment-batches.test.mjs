@@ -180,3 +180,32 @@ test("detects changed evidence or batch size, altered input, orphan decisions an
   chmodSync(f.dir, 0o755);
   f.fails(/private directory/, "split");
 });
+
+test("finish links only published same-day material and respects explicit editorial topic choices", t => {
+  const url = "https://x.com/example/status/123";
+  const other = "https://talk.nervos.org/t/111/2";
+  const rows = [
+    { ...row(1), id: "x:123", source: "x", url, xAnalysis: { ...label(row(1)), confidence: "high" } },
+    { ...row(2), id: "x:456", source: "x", url: "https://x.com/example/status/456" },
+    { ...row(3, earlier), source: "nervos-talk", url: other },
+    { ...row(4), url: other },
+    { ...row(5), id: "nervos-talk:5", source: "nervos-talk", url: other },
+  ];
+  const f = fixture(t, rows);
+  for (const batch of f.ok("split").batches) {
+    const items = f.read(batch.input).items.map(r => r.xAnalysis ? { id: r.id, useGrok: true }
+      : { ...label(r), confidence: r.id === "nervos-talk:5" ? 0 : 1 });
+    f.write(batch.decisions, { end, items });
+  }
+  const draft = { windowStart: end + "T00:00:00.000Z", windowEnd: "2026-12-18T00:00:00.000Z",
+    highlights: [{ urls: [url, other] }] };
+  const finish = issue => {
+    f.write("draft.json", issue);
+    return f.ok("finish", "--issue", f.path("draft.json"));
+  };
+  const attached = finish(draft);
+  assert.deepEqual(attached.discussionNotes, { topics: [{ name: "Fiber", sources: [url] }], followUps: [] });
+  assert.deepEqual(finish(attached), attached);
+  const manual = { topics: [{ name: "Fiber", sources: ["telegram:1"] }], followUps: [] };
+  assert.deepEqual(finish({ ...draft, discussionNotes: manual }).discussionNotes, manual);
+});

@@ -81,7 +81,7 @@ export function DailyDigest({ issues, day }: DailyDigestProps) {
       </header>
 
       {issue && files ? (
-        <TodayContent publishedSummary={issue} reportingDay={files.day} />
+        <TodayContent publishedSummary={issue} reportingDay={files.day} issues={issues} />
       ) : (
         <p className="digest-unavailable" role="status">
           {selectedDay ? <>No briefing is available for <time dateTime={selectedDay}>{formatBriefingDate(selectedDay)}</time>.</>

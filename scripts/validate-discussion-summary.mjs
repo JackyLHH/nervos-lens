@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { isCommunitySentiment } from "../lib/community-sentiment.ts";
+import { isDiscussionNotes } from "../lib/discussion-notes.ts";
+import { telegramDailySummaries } from "../data/telegram-daily-summaries.ts";
 import { isEditionCover } from "../lib/edition-artwork.ts";
 import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory,
@@ -10,7 +12,7 @@ import { readDiscussionSummarySources, redditDiscussionUrl } from "../lib/discus
 const dayMs = 86_400_000;
 const retentionMs = discussionSummaryArchiveDays * dayMs;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "highlights", "featuredDiscussions"];
-const optionalSummaryFields = ["overview", "cover", "sentiment"];
+const optionalSummaryFields = ["overview", "cover", "sentiment", "discussionNotes"];
 const highlightFields = ["category", "detail", "urls"];
 const featuredFields = ["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount"];
 const optionalFeaturedFields = ["viewCount", "likeCount"];
@@ -137,6 +139,12 @@ function validateSummary(summary, evidence) {
       requireValid(!redditDiscussionUrl.test(url) || summarySources.includes("reddit"), "A Reddit link requires Reddit as a source.");
       cited.add(url);
     }
+  }
+  if (Object.hasOwn(summary, "discussionNotes")) {
+    const day = new Date(start).toISOString().slice(0, 10);
+    const paragraphs = telegramDailySummaries.find(item => item.date === day)?.paragraphs.length ?? 0;
+    requireValid(isDiscussionNotes(summary.discussionNotes, cited, paragraphs),
+      "Check discussion notes, follow-up IDs and references to this day's highlights or public Telegram paragraphs.");
   }
   validateFeaturedDiscussions(summary.featuredDiscussions, summarySources, start, end);
   if (evidence !== undefined) {

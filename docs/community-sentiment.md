@@ -66,7 +66,9 @@ After writing and illustrating the issue, attach the same aggregate directly to 
 node scripts/sentiment-batches.mjs finish "$WORK/input.json" "$B" --issue "$WORK/issue.json" > "$WORK/ready.json"
 ```
 
-Use `ready.json` for [validation and release](operations.md#validate-and-publish). Only the public aggregate belongs in the issue's `sentiment` field. Never reuse a previous period's results. Report counts and gaps privately in the job result. Keep dates, coverage counts and collection status out of the panels. Delete temporary evidence, codebooks and decisions after verification. Keep the original user exports intact.
+Only the public aggregate belongs in the issue's `sentiment` field. With `--issue`, the script also links ranked labels to same-day posts already cited in the highlights. Review those matches in [discussion notes](operations.md#link-topics-and-track-questions) before using `ready.json` for [validation and release](operations.md#validate-and-publish). This step does not change the rankings or publish additional posts.
+
+Never reuse a previous period's results. Report counts and gaps privately in the job result. Keep dates, coverage counts and collection status out of the panels. Delete temporary evidence, codebooks and decisions after verification. Keep the original user exports intact.
 
 ## Reading the numbers
 
