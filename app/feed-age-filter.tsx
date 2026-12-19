@@ -14,7 +14,7 @@ export type FeedAgeRange = typeof ageRanges[number];
 export function FeedResultCount({ count, total, noun, partial, replies, messages }: {
   count: number;
   total?: number;
-  noun: "discussion" | "post" | "topic" | "daily summary";
+  noun: "discussion" | "post" | "thread" | "topic" | "daily summary";
   partial?: boolean;
   replies?: number;
   messages?: number;
@@ -22,7 +22,7 @@ export function FeedResultCount({ count, total, noun, partial, replies, messages
   const plural = noun === "daily summary" ? "daily summaries" : noun + "s";
   return (
     <span className="topic-count" role="status" aria-atomic="true">
-      {partial ? "Available " : total === undefined ? "Total " : ""}
+      {partial && "Available "}
       <strong>{topicCountFormat.format(count)}</strong>
       {total !== undefined && <> of {topicCountFormat.format(total)}</>}{" "}
       {(total ?? count) === 1 ? noun : plural}
@@ -40,8 +40,9 @@ export function FeedAgeFilter({ label, range, onChange }: {
   return (
     <div className="feed-age-ranges" role="group" aria-label={label}>
       {ageRanges.map((option) => (
-        <button type="button" key={option.key} aria-pressed={range.key === option.key} onClick={() => onChange(option)}>
-          {option.label}
+        <button type="button" key={option.key} aria-label={option.label} aria-pressed={range.key === option.key} onClick={() => onChange(option)}>
+          <span className="range-full">{option.label}</span>
+          <span className="range-compact" aria-hidden="true">{option.days === 1 ? "24h" : option.days + " days"}</span>
         </button>
       ))}
     </div>

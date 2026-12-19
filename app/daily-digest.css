@@ -18,6 +18,11 @@
   text-transform: uppercase;
   letter-spacing: .045em;
 }
+.archive-note {
+  color: var(--subtle);
+  font: 450 calc(1rem * var(--body-zoom))/1.5 var(--font);
+  margin-top: 1.15rem;
+}
 .digest-issues {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -38,7 +43,7 @@
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 1 / 1.36;
+  aspect-ratio: 1 / 1.37;
   background: var(--grain), var(--surface);
   border: 1px solid #c9bfa8;
   box-shadow: 0 1px 2px #3d301936, 2px 6px 12px #695b3f24;
@@ -50,21 +55,31 @@
   place-content: center;
   justify-items: center;
   gap: 8cqi;
-  outline: 3px double var(--accent-dark);
+  outline: 3px double #e7dcc2;
   outline-offset: -5cqi;
-  color: var(--accent-dark);
+  color: var(--surface);
+  background: var(--grain), #302e29;
   font: 600 calc(clamp(1rem, 13cqi, 2rem) * var(--body-zoom))/1.1 var(--serif);
   letter-spacing: -.035em;
 }
 .digest-more::before, .digest-more::after {
   content: "";
   width: 26cqi;
-  border-top: 1px solid currentColor;
+  border-top: 1px solid #e7dcc2;
 }
 .digest-issue-title {
   font: 600 calc(clamp(.88rem, 10cqi, 1.15rem) * var(--body-zoom))/1.2 var(--serif);
   letter-spacing: -.02em;
 }
+.digest-issue-title small {
+  display: block;
+  margin-bottom: .42em;
+  color: var(--subtle);
+  font: 600 clamp(.68rem, 7cqi, .76rem)/1.25 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .066em;
+}
+.digest-issues li:first-child small { color: var(--accent-dark); }
 .digest-issue-title span {
   margin-left: .25em;
   color: var(--accent);
@@ -73,6 +88,7 @@
 .digest-issues a:is(:hover, :focus-visible) .digest-issue-title { color: var(--accent-dark); }
 .digest-issues a:is(:hover, :focus-visible) .digest-cover {
   transform: translateY(-4px);
+  border-color: var(--accent-dark);
   box-shadow: 0 2px 3px #3d30192b, 3px 10px 20px #695b3f38;
 }
 /* Leave room for the full date even with the larger reading size. */
@@ -112,15 +128,32 @@
   gap: .6rem;
   min-height: 2.5rem;
   padding: .55rem 1rem;
-  background: var(--ink);
-  color: var(--surface);
-  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--border);
   font: 600 .85rem/1.25 var(--font);
   text-decoration: none;
   transition: background .2s, color .2s;
 }
 .digest-download span { font: 400 1.25rem/1 var(--font); }
-.digest-download:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.digest-download:hover { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.issue-neighbors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+  padding-block: 1rem;
+}
+.issue-neighbors a {
+  display: grid;
+  width: fit-content;
+  gap: .4rem;
+  padding-block: .3rem;
+  text-decoration: none;
+  font: 620 clamp(1.06rem, 3cqi, 1.5rem)/1.15 var(--serif);
+}
+.issue-neighbors span { font: 600 .76rem/1.4 var(--font); color: var(--accent-dark); }
+.issue-neighbors a[rel=next] { grid-column: 2; justify-self: end; text-align: right; }
+.issue-neighbors a:hover time { text-decoration: underline; text-underline-offset: .2em; }
 .digest-unavailable { color: var(--subtle); margin-block: 1.25rem; }
 @container edition (max-width: 49rem) {
   .issue-actions { grid-template-columns: auto auto; row-gap: 1.2rem; }
@@ -134,6 +167,7 @@
   .issue-actions .digest-download { gap: .26rem; padding: .5rem; }
 }
 @media print {
+  .issue-neighbors, .archive-note { display: none; }
   .issue-actions { display: block; text-align: center; padding-bottom: 1mm; margin-bottom: 2mm; }
   .issue-actions h1 { font-size: 11pt; }
 }

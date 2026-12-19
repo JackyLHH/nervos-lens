@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from "react";
 import { activityDays } from "../lib/analysis-activity";
 import { analysisStart, editionBreakdown, priceSeries, type AnalysisDay, type AnalysisWindow } from "../lib/analysis";
 import { briefingArchive } from "../lib/briefing-archive";
@@ -32,6 +33,24 @@ function valueLabel(key: Metric, value: number | null) {
   if (key === "balance") return (value > 0 ? "+" : "") + value + " pp";
   if (["positive", "negative", "neutral"].includes(key)) return value + "%";
   return value.toLocaleString("en-US");
+}
+
+function MissingDates({ from, to, count, columns, children }: {
+  from: string; to: string; count: number; columns: number; children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  return <>
+    <tr className="figures-gap">
+      <td colSpan={columns}>
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <span>{formatBriefingDate(from)} – {formatBriefingDate(to)}</span>
+          <small>{count} days without data</small>
+          <strong>{expanded ? "Hide dates" : "Show dates"} <span aria-hidden="true">{expanded ? "−" : "+"}</span></strong>
+        </button>
+      </td>
+    </tr>
+    {expanded && children}
+  </>;
 }
 
 export function DailyFigures({ end, days, items, issues, available, loading, partialTelegram, history }: {
@@ -71,6 +90,40 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
     return { date, values, issue: issueDay, note };
   }).sort((a, b) => compareFigures(a.values[sort], b.values[sort], asc) || b.values.date - a.values.date);
 
+  // Use the whole window for each scale so sorting never changes the lengths.
+  const scales = new Map(fields.slice(1).map(key => [
+    key, group === "mood" ? 100 : Math.max(1, ...rows.map(({ values }) => values[key] ?? 0)),
+  ]));
+  const pending = group === "discussion" && loading;
+  // Group only adjacent missing calendar dates in the current sort order.
+  // A measured zero or partial reading always gets a row of its own.
+  const runs: { missing: boolean; days: typeof rows }[] = [];
+  for (const row of rows) {
+    const missing = fields.slice(1).every(key => row.values[key] === null);
+    const last = runs.at(-1);
+    const previous = last?.days.at(-1);
+    if (last && last.missing === missing && previous &&
+        (!missing || Math.abs(previous.values.date - row.values.date) === 86_400_000)) last.days.push(row);
+    else runs.push({ missing, days: [row] });
+  }
+
+  function renderRow({ date, issue, values, note }: typeof rows[number]) {
+    return <tr key={date}>
+      <th scope="row">{issue ? <a href={archive.href(issue)} target="_blank" rel="noopener noreferrer">
+        {formatBriefingDate(date)} ↗<span className="sr-only"> Open briefing in a new tab</span>
+      </a> : formatBriefingDate(date)}
+      {note && <small>{note}</small>}</th>
+      {fields.slice(1).map(key => {
+        const value = values[key];
+        return <td key={key} data-label={labels[key]} data-metric={key} data-empty={value === null}>
+          {valueLabel(key, value)}
+          {value !== null && key !== "price" && key !== "balance" && <span className="figure-line" aria-hidden="true">
+            <i style={{ width: (100 * value / (scales.get(key) ?? 1)) + "%" }} />
+          </span>}
+        </td>;
+      })}
+    </tr>;
+  }
   return <section className="analysis-panel figures" aria-label="Compare days">
     <div className="figures-groups" role="group" aria-label="Figures by subject">
       {Object.entries(groups).map(([id, { name }]) => <button key={id} type="button"
@@ -79,15 +132,16 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
       </button>)}
     </div>
     <p className="report-intro">
-      {group === "discussion" ? "Talk topics and replies are counted on the day each was posted."
-        : group === "telegram" ? "Distinct users are counted once per day across groups. Coverage changed to three groups on " + formatBriefingDate(analysisStart) + "."
-        : group === "coverage" ? "Each briefing story counts once under its Ecosystem Breakdown category, including the lead story."
-        : "Net mood is positive minus negative in percentage points. Comparable mood data starts on " + formatBriefingDate(analysisStart) + "."}
-      {" "}A dash means no data. Linked dates open the daily briefing.
+      {group === "discussion" ? "Nervos Talk topics and replies count on the day each was posted."
+        : group === "telegram" ? "Each user counts once per day across groups. Coverage changed to three groups on " + formatBriefingDate(analysisStart) + "."
+        : group === "coverage" ? "Each briefing story counts once in its category, including the lead."
+        : "Net mood is the positive share minus the negative share in percentage points (pp). Comparable data starts on " + formatBriefingDate(analysisStart) + "."}
+      {" "}{group !== "mood" && "Bars show each value relative to that metric’s peak. "}A dash means no data.
     </p>
-    {group === "discussion" && loading ? <p role="status">Loading daily activity…</p> : <>
+    {pending && <p className="activity-note" role="status">Loading discussion sources… Figures may change.</p>}
+    {(!pending || runs.some(run => !run.missing)) && <>
       {!activity[0].snapshot && group === "discussion" && <p className="activity-note">The oldest day may have partial coverage.</p>}
-      {group === "discussion" && available.filter(s => s !== "telegram").length < 3 &&
+      {group === "discussion" && !loading && available.filter(s => s !== "telegram").length < 3 &&
         <p className="activity-note">Some sources have partial coverage.</p>}
       <div className="figures-sort">
         <label>Sort by <select value={sort} onChange={e => sortBy(e.target.value, false)}>
@@ -104,13 +158,13 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
             {labels[key]} <span aria-hidden="true">{key !== sort ? "↕" : asc ? "↑" : "↓"}</span>
           </button>
         </th>)}</tr></thead>
-        <tbody>{rows.map(({ date, issue, values, note }) => <tr key={date}>
-          <th scope="row">{issue ? <a href={archive.href(issue)} target="_blank" rel="noopener noreferrer">
-            {formatBriefingDate(date)} ↗<span className="sr-only"> Open briefing in a new tab</span>
-          </a> : formatBriefingDate(date)}
-          {note && <small>{note}</small>}</th>
-          {fields.slice(1).map(key => <td key={key} data-label={labels[key]}>{valueLabel(key, values[key])}</td>)}
-        </tr>)}</tbody>
+        <tbody>{runs.map(({ missing, days }) => {
+          if (!missing || days.length < 3 || pending) return days.map(renderRow);
+          const [from, to] = [days[0].date, days[days.length - 1].date].sort();
+          return <MissingDates key={group + from + to} from={from} to={to} count={days.length} columns={fields.length}>
+            {days.map(renderRow)}
+          </MissingDates>;
+        })}</tbody>
       </table>
     </>}
   </section>;

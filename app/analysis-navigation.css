@@ -79,7 +79,7 @@
   align-items: center;
   justify-content: space-between;
   color: var(--subtle);
-  font: var(--caption);
+  font: 570 .91rem/1.35 var(--font);
 }
 .report-count button {
   min-height: 2.75rem;
@@ -96,6 +96,8 @@
 @container analysis (max-width: 48rem) {
   .report-nav { display: grid; grid-template-columns: 1fr 1fr; padding: .35rem 0; gap: 0 .6rem; font-size: .9rem; }
   .report-nav > :first-child { grid-column: 1 / -1; padding: .4rem 0; }
+  .report-nav > span:first-child { display: none; }
+  .report-nav > a { min-height: 2.75rem; }
   .report-nav > a:first-child { padding: .75rem 0; }
   .report-nav > * { padding: .7rem 0; }
   .report-filters label { flex-basis: 100%; }
@@ -129,6 +131,10 @@
 }
 
 @container analysis (max-width: 23rem) {
+  .report-nav { font-size: .83rem; }
+  .report-nav a { gap: .35rem; }
+  .report-nav svg { width: 1rem; height: 1rem; }
+}
+@container analysis (max-width: 19rem) {
   .report-nav svg { display: none; }
-  .report-nav { font-size: .85rem; }
 }

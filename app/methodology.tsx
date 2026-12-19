@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { fullArchiveUrl, siteArchiveLimit } from "../lib/briefing-archive";
 import { discussionRetentionDays } from "../lib/discussion-window";
 import { coverageLabels } from "../lib/community-sentiment";
@@ -29,18 +29,48 @@ const ranking = [
 ] as const;
 const chapterNumber = (n: number) => String(n + 1).padStart(2, "0");
 
-function SectionLink({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
+function goToChapter(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  // Preserve the dashboard's routing state during in-page navigation.
   const hash = "#" + id;
+  if (location.hash !== hash) window.history.pushState(null, "", hash);
+  target.focus({ preventScroll: true });
+  target.scrollIntoView();
+}
+
+function Contents() {
+  const [current, setCurrent] = useState(0);
+  useEffect(() => {
+    const sections = chapters.map(([id]) => document.getElementById(id));
+    function trackReading() {
+      const cutoff = Math.max(96, window.innerHeight * .2);
+      const index = sections.findLastIndex(section => section && section.getBoundingClientRect().top <= cutoff);
+      setCurrent(Math.max(0, index));
+    }
+    trackReading();
+    window.addEventListener("scroll", trackReading, { passive: true });
+    window.addEventListener("resize", trackReading);
+    return () => {
+      window.removeEventListener("scroll", trackReading);
+      window.removeEventListener("resize", trackReading);
+    };
+  }, []);
   return (
-    <Link href={hash} prefetch={false} className={className} onNavigate={(event) => {
-      const target = document.getElementById(id);
-      if (!target) return;
-      event.preventDefault();
-      // Keep the dashboard's history state when moving inside this article.
-      if (location.hash !== hash) window.history.pushState(null, "", hash);
-      target.focus({ preventScroll: true });
-      target.scrollIntoView();
-    }}>{children}</Link>
+    <nav aria-label="On this page" id="contents" tabIndex={-1} className="method-index">
+      <h2>Contents</h2>
+      <ol>
+        {chapters.map(([id, title], index) => <li key={id}>
+          <Link href={"#" + id} prefetch={false} aria-current={index === current ? "location" : undefined}
+            onNavigate={event => { event.preventDefault(); goToChapter(id); }}>
+            <span aria-hidden="true">{chapterNumber(index)}</span>{title}
+          </Link>
+        </li>)}
+      </ol>
+      <select aria-label="Go to section" value={chapters[current][0]} onChange={event => goToChapter(event.target.value)}>
+        {chapters.map(([id, title], index) => <option value={id} key={id}>{chapterNumber(index)} · {title}</option>)}
+      </select>
+    </nav>
   );
 }
 
@@ -50,7 +80,6 @@ function Chapter({ index, children }: { index: number; children: ReactNode }) {
     <section id={id} tabIndex={-1} aria-labelledby={id + "-title"} className="method-chapter">
       <h2 id={id + "-title"}><span aria-hidden="true">{chapterNumber(index)}</span>{title}</h2>
       {children}
-      <SectionLink id="contents" className="method-back">Back to contents ↑</SectionLink>
     </section>
   );
 }
@@ -63,8 +92,8 @@ const platforms = [
     "The forum view groups replies under each topic. The latest reply appears first. Expand earlier replies from the selected period or follow Read reply to the exact post. Author reply marks a follow-up from the original poster.",
     "Previews automatically select a short passage from the English text or the forum’s English translation. If neither is available, you can still open the reply. The briefing and sentiment analysis use each reply’s own UTC date, even on older threads."],
   ["reddit", "Reddit", "00:00 & 12:00 UTC",
-    "Tavily searches r/NervosNetwork and Reddit more broadly for Nervos and CKB. Searches for “Fiber Network” also require Nervos or CKB context. Each search overlaps the previous three days to catch late arrivals. We count each thread ID once. If the free search budget runs out during a collection, we keep the matches, mark the run as partial and resume from the last completed window when credits renew.",
-    "Some posts have only a headline or an estimated date. We exclude uncertain dates from sentiment analysis. Searches pause when the monthly free allowance runs out and resume when credits return."],
+    "Tavily searches r/NervosNetwork and the wider Reddit site for Nervos and CKB. “Fiber Network” must appear in a Nervos or CKB context. A three-day overlap catches late arrivals. We count each thread ID once. Some results have only a headline or an estimated date. We exclude uncertain dates from sentiment analysis.",
+    "If the monthly free allowance runs out, we keep any matches, mark an unfinished search as partial and pause. When credits renew, we resume from the last completed search window."],
   ["telegram", "Telegram", "Daily export at 00:00 UTC",
     <>New summaries and sentiment analysis use authorized messages from <a href="https://t.me/CKBCNCommunity">CKB CN</a>, <a href="https://t.me/NervosNation">Nervos Nation</a> and <a href="https://t.me/NervosNetwork">Nervos Network</a> only. The same scope applies to the reporting day, the past seven days and the comparison week. Earlier editions retain their original coverage.</>,
     "A local bot collects messages from all three groups. At 00:00 UTC the previous day’s messages are exported for analysis. Manual Telegram Desktop exports can fill gaps. We remove duplicates, identified bot messages, verification prompts and service messages. Readers see one anonymous summary across groups and aggregate counts."],
@@ -73,6 +102,7 @@ const platforms = [
 export function Methodology({ latest }: { latest: PublishedDiscussionSummary | null }) {
   const data = latest?.sentiment;
   const day = latest && briefingReportingDay(latest);
+  const mood = data?.today.mood;
   useEffect(() => {
     const hash = window.location.hash.slice(1);
     if (hash !== "contents" && !chapters.some(([id]) => id === hash)) return;
@@ -86,26 +116,27 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
     <article className="methodology" aria-labelledby="method-title">
       <header className="method-heading">
         <h1 id="method-title">Methodology</h1>
-        <p>How Nervos Lens collects discussions, selects stories and measures community sentiment.</p>
+        <p>Where the stories come from, what the charts measure and how to read the numbers.</p>
       </header>
       <div className="method-layout">
-        <nav aria-label="On this page" id="contents" tabIndex={-1} className="method-index">
-          <h2>On this page</h2>
-          <ol>
-            {chapters.map(([id, title], index) => <li key={id}>
-              <SectionLink id={id}><span aria-hidden="true">{chapterNumber(index)}</span>{title}</SectionLink>
-            </li>)}
-          </ol>
-        </nav>
+        <Contents />
         <div className="method-body">
           <Chapter index={0}>
-            <p>Each issue of <Link href="/">Nervos Today</Link> covers one complete UTC day. Codex starts preparing the issue at 01:00 UTC the following day and checks for late data and publication issues at 02:00 UTC. Publication follows source checks, illustration and layout review. <strong>Reporting window (UTC)</strong> gives the date covered. <strong>Generated (UTC)</strong> tells you when the issue was prepared.</p>
+            <p>Each issue of <Link href="/">Nervos Today</Link> covers a full day, from midnight to midnight in UTC. <strong>Reporting window</strong> shows which day the stories cover. <strong>Generated</strong> shows when we prepared the issue.</p>
+            <ol className="method-schedule" aria-label="The next morning in UTC">
+              <li><b>00:00 UTC</b>Reporting day ends</li>
+              <li><b>01:00 UTC</b>Codex starts preparing the issue</li>
+              <li><b>02:00 UTC</b>Codex checks for late data and publishing issues</li>
+            </ol>
+            <p>Before publication, we check the sources, review the illustration and inspect the layout.</p>
             <dl className="method-definitions">
               <div><dt>Top Story</dt><dd>The lead covers a concrete development, such as a release, a proposal decision or a security update. The accompanying artwork is an AI-generated illustration.</dd></div>
               <div><dt>Ecosystem Digest</dt><dd>Codex selects up to {discussionSummaryHighlightLimit} stories from X, Nervos Talk and Reddit, including the lead. It combines reports about the same event and groups stories by what changed. A grant decision belongs under DAOs &amp; Funding. A product release from the same team goes under Apps &amp; Ecosystem Projects. Each story links to its sources.</dd></div>
               <div><dt>Telegram Summary</dt><dd>The homepage always shows the latest published summary with its own date under “Latest available”. This can differ from the issue date. Archived issues and downloads include only a matching summary. Missing groups reduce coverage. Earlier summaries never count toward today’s sentiment.</dd></div>
             </dl>
-            <p>The <Link href="/?view=digest">Daily Briefing Archive</Link> shows the latest {siteArchiveLimit} editions by UTC reporting date. Open a cover to read the issue or download a PDF, JPG or Markdown copy. Choose <a href={fullArchiveUrl}>View more</a> for the full GitHub archive. Each folder holds the PDF, Markdown, briefing JSON and daily Analysis JSON. On Mondays at 03:00 UTC, the archive job saves the previous Monday through Sunday and checks for missing or corrected issues. The public archive has no scheduled expiry.</p>
+            <h3>Finding past editions</h3>
+            <p>Open a cover in the <Link href="/?view=digest">Archive</Link> to read or download a PDF, JPG or Markdown copy. The site lists the latest {siteArchiveLimit} issues by UTC reporting date. Choose <a href={fullArchiveUrl}>View more</a> for the permanent GitHub archive.</p>
+            <p>On Mondays at 03:00 UTC, we save the previous Monday through Sunday and check for missing or corrected issues. Each folder holds the PDF, Markdown, briefing JSON and daily Analysis JSON.</p>
           </Chapter>
           <Chapter index={1}>
             <p>In <Link href="/?view=feed">Discussions</Link>, <strong>All sources</strong> lists X posts, newly opened Nervos Talk topics and Reddit threads by publication time, newest first. Select Nervos Talk to follow replies on older threads. Telegram has a separate summary view. Each source covers only what the collector could retrieve.</p>
@@ -118,6 +149,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
                 </section>
               ))}
             </div>
+            <h3>When was the feed updated?</h3>
             <p><strong>Last collection</strong> shows the latest recorded update. <strong>Next collection</strong> is the planned run. On the Telegram card, <strong>Last summary</strong> shows when the summary was updated and the next collection is the scheduled bot export. Summaries appear after review. The feed displays these times in your browser’s local time zone. A dash means a value is unavailable or no run is scheduled.</p>
           </Chapter>
           <Chapter index={2}>
@@ -130,36 +162,52 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
               <div><dt>Replies &amp; reposts</dt><dd>Replies count responses or comments. Reposts count shares reported by X. These numbers can lag behind the original platform.</dd></div>
               <div><dt>Participants</dt><dd>Nervos Talk counts the author and each distinct person who replies. If one author starts a topic and two other people each reply three times, that makes six replies and three participants.</dd></div>
               <div><dt>Reddit score</dt><dd>Reddit’s displayed net vote score determines the default order. A missing score or reply count means the value was unavailable when collected.</dd></div>
-              <div><dt>Telegram counts</dt><dd>The card totals messages over 1, 7 and 30 UTC days ending on the latest summary date. The Telegram feed also offers 60 days. Its totals count published summaries and the messages they cover. Missing days never extend the selected range. Each daily summary counts a sender once across all included groups, even if they wrote many messages. Missing exports can lower the totals. Only text and captions contribute to sentiment.</dd></div>
+              <div><dt>Telegram counts</dt><dd><p>The card totals messages over 1, 7 and 30 UTC days ending on the latest summary date. The Telegram feed also offers 60 days. Its totals count published summaries and the messages they cover. Missing days never extend the selected range.</p><p>Each daily summary counts a sender once across all included groups, even if they wrote many messages. Missing exports can lower the totals. Only text and captions contribute to sentiment.</p></dd></div>
             </dl>
           </Chapter>
           <Chapter index={3}>
             <p>Hot Topics ranks up to five subjects from the wider discussion sample. A topic can rank highly without becoming a news story. For example, price predictions count toward discussion even when the digest has no price story.</p>
             <p>On the web, select a topic marked › to compare coverage for Today or Past 7 days. Links open the original posts. Telegram entries come from published anonymous summaries. Topics without matching coverage stay in the ranking as plain text.</p>
+            <h3>What counts toward a ranking?</h3>
             <p>AI groups different names for the same topic across languages and merges repeated claims. For each topic, an author contributes at most one mention per UTC day. Each factor is scaled against the strongest topic for that factor.</p>
             <dl className="method-weights">
               {ranking.map(([name, weight, description]) => <div key={name}>
                 <dt>{name}</dt><dd><span className="method-weight"><i style={{ width: weight / 30 * 100 + "%" }} />{weight}%</span>{description}</dd>
               </div>)}
             </dl>
+            <h3>What do the arrows mean?</h3>
             <p>Arrows compare a topic’s share of mentions with the preceding seven days. An increase of at least 25% earns ↑ and a decrease of at least 20% earns ↓. Smaller changes, including any shift under two percentage points, get →. We omit arrows when coverage is incomplete or there is too little evidence for comparison.</p>
             <p><Link href="/?view=methodology#analysis">What to Watch</Link> follows open questions, milestones and events. Select a headline to see the timeline and its sources.</p>
           </Chapter>
           <Chapter index={4}>
-            <p><Link href="/?view=analysis">Analysis</Link> compares the daily rankings and mood estimates published since Dec 18, 2026, when Telegram coverage changed to three groups. Older daily snapshots can still be read individually. Their earlier Telegram coverage excludes them from the trend and rank comparisons. A rank change compares consecutive UTC days. “New” means a topic did not appear in the previous day’s top five. We show no change marker without a previous ranking.</p>
-            <p>The trend appears after 30 calendar days of comparable coverage and grows to {discussionSummaryArchiveDays} days. Each column shows that day’s weighted percentages. Stripes indicate a missing issue or too little evidence. Partial coverage means some inputs to the published analysis were incomplete.</p>
-            <p><strong>Today</strong> refers to the issue’s UTC date. <strong>Past 7 days</strong> includes that day and the six preceding dates. We calculate the weekly result from the underlying discussions, so a quiet day and a busy day can have different weights.</p>
-            {latest && day && data?.today.mood && (
-              <aside className="method-example">
-                <Link href={editionFiles(latest, false).permalink}>Read the {formatBriefingDate(day)} issue ↗</Link>
-                <p>Positive opinions accounted for <strong>{data.today.mood.positive}%</strong> of the weighted sample. Neutral opinions made up {data.today.mood.neutral}% and negative opinions {data.today.mood.negative}%. These shares describe the discussion we could observe. They cannot tell us how many CKB holders felt positive.</p>
-                {data.gaps.length > 0 && <p>{data.gaps.map(gap => coverageLabels[gap]).join(" ")}</p>}
+            <p>Community Mood estimates the share of positive, neutral and negative opinions in the discussions we could observe. People who never post are outside the sample, so the percentages cannot tell us how all CKB holders feel.</p>
+            {latest && day && data && mood && (
+              <aside className="method-example" aria-label="Latest mood estimate">
+                <Link href={editionFiles(latest, false).permalink}>{formatBriefingDate(day)} · Read this issue ↗</Link>
+                <div className="method-meter" aria-hidden="true">
+                  {(["positive", "neutral", "negative"] as const).map(tone =>
+                    <i key={tone} style={{ width: mood[tone] + "%" }} />)}
+                </div>
+                <div className="method-shares">
+                  <span>Positive <b>{mood.positive}%</b></span>
+                  <span>Neutral <b>{mood.neutral}%</b></span>
+                  <span>Negative <b>{mood.negative}%</b></span>
+                </div>
+                {data.gaps.length > 0 && <details>
+                  <summary>Coverage limits for this issue</summary>
+                  <ul>{data.gaps.map(gap => <li key={gap}>{coverageLabels[gap]}</li>)}</ul>
+                </details>}
               </aside>
             )}
+            <p><strong>Today</strong> refers to the issue’s UTC date. <strong>Past 7 days</strong> includes that day and the six preceding dates. We weigh opinions across the whole week. A busy day can have more influence than a quiet one.</p>
+            <h3>How do we weigh opinions?</h3>
             <p>Grok can classify X posts as it reads them. Codex reviews those labels alongside available forum posts and replies, Reddit content and approved Telegram messages. An endorsement of a release can count as positive, a factual announcement as neutral and a complaint about a bug as negative. A headline alone can identify a topic without providing a reliable opinion.</p>
             <p>Each account gets one vote per stance, subject area and UTC day. We weight votes by confidence and give promotional posts a quarter of their usual weight. As a platform contributes more votes, each carries less weight. Accounts on different platforms count separately.</p>
-            <p>We require at least five reliable opinions from three distinct voices to publish percentages. We omit unclear statements and ratings below 0.55 on a confidence scale from 0 to 1. Missing posts never count as neutral. Positive, neutral and negative shares add up to 100% after rounding.</p>
-            <p>Search gaps, missing replies, sarcasm and translation can affect the result. People who never post are outside the sample. See the <a href="https://github.com/JackyLHH/nervos-lens/blob/main/scripts/community-sentiment.mjs">ranking and weighting code ↗</a> for the calculations.</p>
+            <p>We publish percentages only when we have <strong>at least five reliable opinions from three distinct voices</strong>. We leave out unclear statements and opinions with a confidence score below 0.55 on a scale of 0 to 1. Missing posts never count as neutral. Positive, neutral and negative shares add up to 100% after rounding.</p>
+            <p>Search gaps, missing replies, sarcasm and translation can affect the result. See the <a href="https://github.com/JackyLHH/nervos-lens/blob/main/scripts/community-sentiment.mjs">ranking and weighting code ↗</a> for the calculations.</p>
+            <h3>Which days can you compare?</h3>
+            <p><Link href="/?view=analysis">Analysis</Link> compares the daily rankings and mood estimates published since Dec 18, 2026, when Telegram coverage changed to three groups. Older daily snapshots can still be read individually. Their earlier Telegram coverage excludes them from the trend and rank comparisons. A rank change compares consecutive UTC days. “New” means a topic did not appear in the previous day’s top five. We show no change marker without a previous ranking.</p>
+            <p>The trend appears after 30 calendar days of comparable coverage and grows to {discussionSummaryArchiveDays} days. Each column shows that day’s weighted percentages. Stripes indicate a missing issue or too little evidence. Partial coverage means some inputs to the published analysis were incomplete.</p>
           </Chapter>
           <Chapter index={5}>
             <p>The figures beneath the masthead refer to the issue date. They stay tied to that date as market conditions change.</p>
@@ -176,9 +224,10 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
             <p>If a provider has no matching observation, we use a saved value for that same date when available. Otherwise we show a dash.</p>
           </Chapter>
           <Chapter index={6}>
-            <p><Link href="/?view=analysis">Analysis</Link> covers {discussionSummaryArchiveDays} UTC days through the latest briefing. Select a day in Discussion Activity to see the mood, top topics and briefing for that UTC date. Hover to preview counts. Showing or hiding a source changes only the activity chart. The mood and topics come from the full sample published for that day. We keep daily figures on the site for {discussionSummaryArchiveDays} days. The public feeds expire posts and replies {discussionRetentionDays} days after publication, using each reply’s own timestamp. Missing observations leave gaps. Shorter charts start with the first available observation.</p>
+            <p><Link href="/?view=analysis">Analysis</Link> covers {discussionSummaryArchiveDays} UTC days through the latest briefing. Select a day in Discussion Activity to see the mood, top topics and briefing for that UTC date. Hover to preview counts. Showing or hiding a source changes only the activity chart. The mood and topics come from the full sample published for that day.</p>
+            <p>We keep daily figures on the site for {discussionSummaryArchiveDays} days. The public feeds expire posts and replies {discussionRetentionDays} days after publication, using each reply’s own timestamp. Missing observations leave gaps. Shorter charts start with the first available observation.</p>
             <dl className="method-definitions">
-              <div><dt>Discussion Activity</dt><dd>Stacked bars add up the items recorded across the selected sources. The horizontal bars show each visible source’s share of the selected day’s recorded total. Select a source to hide or restore it. Counts include X posts, Reddit threads, Telegram messages and Nervos Talk topics and replies. A reply counts on its own date. New briefings save full-day totals at publication. For dates without saved counts we use available feed records, so older dates can be incomplete. We show the change from the preceding day only when both counts support a comparison. Some Reddit dates are estimates. The peak day is the highest recorded total for the selected sources. Gaps in coverage can affect which day ranks first.</dd></div>
+              <div><dt>Discussion Activity</dt><dd><p>Stacked bars add up the items recorded across the selected sources. The horizontal bars show each visible source’s share of the selected day’s recorded total. Select a source to hide or restore it. Counts include X posts, Reddit threads, Telegram messages and Nervos Talk topics and replies. A reply counts on its own date.</p><p>New briefings save full-day totals at publication. For dates without saved counts we use available feed records, so older dates can be incomplete. We show the change from the preceding day only when both counts support a comparison. Some Reddit dates are estimates. The peak day is the highest recorded total for the selected sources. Gaps in coverage can affect which day ranks first.</p></dd></div>
               <div><dt>Ecosystem Breakdown</dt><dd>Each story counts once in its editorial category, including the lead. The chart measures what the daily briefing covered. A story citing multiple platforms still counts once. Stripes mark dates without classified editions.</dd></div>
               <div><dt>Telegram Participation</dt><dd>We divide the published Telegram message count by that day’s distinct senders across groups. Someone active on two days counts once on each date. We break the series at the change to three groups on Dec 18, 2026.</dd></div>
               <div><dt><Link href="/?view=analysis&amp;report=forum">Forum Follow-ups</Link></dt><dd>A follow-up is a reply to a topic opened on an earlier UTC date. The totals cover all follow-ups in the window. The overview shows the latest matching reply per topic. The full report lists individual replies. Filters narrow the reading list. “In briefings” matches a reply’s exact URL to a citation on its reporting day. Author replies match the original poster. Updates and questions use keywords in the available excerpt.</dd></div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, type SourceId, type Topic } from "../lib/briefing";
+import { readReport, reports } from "../lib/analysis-navigation";
 import { siteArchiveIssues } from "../lib/briefing-archive";
 import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
 import { editionFiles, telegramSummaryTitle } from "../lib/edition";
@@ -56,8 +57,8 @@ type RedditSnapshot = {
 type RedditResult = { snapshot: RedditSnapshot | null; failed: boolean; visitKey: string };
 
 const feedTitles = {
-  x: "X",
-  reddit: "Reddit posts",
+  x: "X posts",
+  reddit: "Reddit threads",
   "nervos-talk": "Nervos Talk",
   telegram: telegramSummaryTitle,
 } as const;
@@ -125,6 +126,7 @@ export default function Dashboard({ publishedIssues, activity }: {
   const [redditResult, setRedditResult] = useState<RedditResult | null>(null);
   const [feedAgeSelection, setFeedAgeSelection] = useState<{ source: FeedSource; range: FeedAgeRange } | null>(null);
   const [query, setQuery] = useState("");
+  const searchBox = useRef<HTMLInputElement>(null);
   const [repeatVisit, setRepeatVisit] = useState(0);
   const [now, setNow] = useState<number | null>(null);
   const requestedView = params.get("view");
@@ -141,6 +143,10 @@ export default function Dashboard({ publishedIssues, activity }: {
   const needsLiveSources = view === "feed" || isAnalysis || (view === "event" && !isArchivedEvent);
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
+  const report = isAnalysis ? readReport(params.get("report")) : null;
+  const pageLabel = report ? reports[report]
+    : view === "feed" && sourceId !== "all" ? feedTitles[sourceId]
+      : navigation.find(([id]) => view === id)?.[1] ?? "Story";
   const isAllFeed = view === "feed" && sourceId === "all";
   const isTalkFeed = view === "feed" && sourceId === "nervos-talk";
   const isXView = view === "feed" && sourceId === "x";
@@ -335,7 +341,7 @@ export default function Dashboard({ publishedIssues, activity }: {
       if (window.location.hash) window.history.replaceState(null, "", path);
       setRepeatVisit((count) => count + 1);
     }
-    if (next !== view || next === "analysis") window.scrollTo({ top: 0, behavior: "instant" });
+    if (next !== view || next === "analysis" || next === "digest" || next === "methodology") window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   function openFeed(source: FeedSource = "all") {
@@ -349,13 +355,13 @@ export default function Dashboard({ publishedIssues, activity }: {
 
   function renderFeedToolbar(displayOptions?: ReactNode) {
     const showsXPostCount = isXView && xConnected && now !== null;
-    const countLabel = showsXPostCount || (isRedditView && redditAvailable) ? "post"
+    const countLabel = showsXPostCount ? "post" : isRedditView && redditAvailable ? "thread"
       : showsTopicCount ? isAllFeed ? "discussion" : "topic" : null;
     const xTruncated = (isXView || isAllFeed) && now !== null && !!xSnapshot?.hasMore
       && !xSnapshot.items.some(item => Date.parse(item.publishedAt) < now - rangeDays * discussionDayMs);
     const partial = xTruncated || (isForumView && snapshot?.collection?.complete === false)
       || (isAllFeed && (!xConnected || !redditAvailable || !snapshot));
-    const searchPlaceholder = isRedditView ? "Search titles or communities" : "Search topics or authors";
+    const searchPlaceholder = isRedditView ? "Search Reddit" : isXView ? "Search X posts" : "Search topics or authors";
     return (
       <>
         <div className="feed-toolbar">
@@ -379,9 +385,9 @@ export default function Dashboard({ publishedIssues, activity }: {
             {displayOptions}
             {(isForumView || isXView || isRedditView) && (
               <label className="search">
-                <span className="sr-only">{isRedditView ? searchPlaceholder : "Search by topic or author"}</span>
+                <span className="sr-only">{isRedditView ? "Search titles or communities" : isTalkFeed ? "Search titles, topic authors or reply authors" : "Search posts or authors"}</span>
                 <span className="search-mark" aria-hidden="true" />
-                <input type="search" placeholder={searchPlaceholder}
+                <input ref={searchBox} type="search" placeholder={searchPlaceholder}
                   value={query} onChange={(change) => setQuery(change.target.value)} />
               </label>
             )}
@@ -395,18 +401,18 @@ export default function Dashboard({ publishedIssues, activity }: {
   }
 
   function renderFeed() {
-    const emptyRedditMessage = redditLoading ? "Loading Reddit posts."
+    const emptyRedditMessage = redditLoading ? "Loading Reddit threads…"
       : redditState === "degraded" ? "Reddit collection is temporarily unavailable."
         : redditState === "pending" ? "Waiting for the first Reddit collection."
-          : normalizedQuery ? "No Reddit posts match your search in the selected time range."
-            : "No Reddit posts in the selected time range.";
+          : normalizedQuery ? "No threads match. Try another search or a longer time range."
+            : "No threads in this period. Try a longer time range.";
     const emptyMessage = isXView
-      ? xLoading ? "Loading X posts." : xFailed ? "Please try again later." : "The X source is pending setup."
+      ? xLoading ? "Loading X posts…" : xFailed ? "Please try again later." : "The X source is pending setup."
       : isRedditView ? emptyRedditMessage : !isForumView ? "This source is pending setup."
-        : feedLoading ? isTalkFeed ? "Loading topics and replies…" : "Loading discussions."
+        : feedLoading ? isTalkFeed ? "Loading topics and replies…" : "Loading discussions…"
           : isTalkFeed && failed && !snapshot ? "Please try again later."
-          : normalizedQuery ? "No topics match your search in the selected time range."
-            : "No discussions in the selected time range.";
+          : normalizedQuery ? "No matches. Try a different search or a longer time range."
+            : "No discussions in this period. Try a longer time range.";
     const fallback = (
       <TopicList key={isTalkFeed ? sourceId + talkMode : sourceId} talkMode={talkMode} topics={topics} variant={isAllFeed ? "all" : isTalkFeed ? "forum" : isRedditView ? "reddit" : "other"}
         refresh={repeatVisit} emptyMessage={emptyMessage} />
@@ -448,7 +454,7 @@ export default function Dashboard({ publishedIssues, activity }: {
                 {status && <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>}
               </span>
               {isReddit && (
-                <SourceStats counts={redditCounts} lastCollectedAt={redditSnapshot?.lastCollectedAt ?? null}
+                <SourceStats unit="threads" counts={redditCounts} lastCollectedAt={redditSnapshot?.lastCollectedAt ?? null}
                   nextCollectedAt={redditSnapshot?.nextCollectedAt ?? undefined}
                   nextCollectedLabel={redditState === "paused" ? "Next check" : "Next collection"} />
               )}
@@ -475,6 +481,7 @@ export default function Dashboard({ publishedIssues, activity }: {
 
   return (
     <div className="shell" id="top">
+      {!(isDigest || (isArchivedEvent && !event)) && <title>{pageLabel + " · Nervos Lens"}</title>}
       {process.env.NEXT_PUBLIC_VERCEL_ENV === "production" && (
         <AudienceTracker section={view === "feed" && sourceId !== "all" ? sourceId :
           isDigest && requestedDay ? "issue" : view}
@@ -493,11 +500,16 @@ export default function Dashboard({ publishedIssues, activity }: {
           <nav className="side-rail" aria-label="Main navigation">
             <div className="section-navigation">
               {navigation.map(([id, label]) => (
-                <button key={id} type="button" className="section-button"
-                  aria-pressed={view === id || (view === "event" && id === (isArchivedEvent ? "digest" : "today"))}
-                  onClick={() => id === "feed" ? openFeed() : go(id)}>
-                  {label}
-                </button>
+                <Link key={id} href={id === "today" ? "/" : "/?view=" + id} prefetch={false}
+                  className="section-button" aria-label={label}
+                  aria-current={view === id || (view === "event" && id === (isArchivedEvent ? "digest" : "today")) ? "page" : undefined}
+                  onNavigate={event => {
+                    event.preventDefault();
+                    if (id === "feed") openFeed();
+                    else go(id);
+                  }}>
+                  {id === "today" ? <><span>Nervos </span>Today</> : label}
+                </Link>
               ))}
             </div>
           </nav>
@@ -565,6 +577,12 @@ export default function Dashboard({ publishedIssues, activity }: {
                 onRangeChange={(range) => setFeedAgeSelection({ source: sourceId, range })} /> : (
                 <section className="feed-panel" aria-label="Topic list" aria-busy={feedLoading}>
                   {renderFeed()}
+                  {normalizedQuery && !feedLoading && topics.length === 0 && rangeTopics.length > 0 && (
+                    <button className="clear-query" type="button" onClick={() => {
+                      setQuery("");
+                      searchBox.current?.focus();
+                    }}>Clear search</button>
+                  )}
                 </section>
               )}
             </div>

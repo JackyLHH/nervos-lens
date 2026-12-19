@@ -252,8 +252,13 @@
     .edition-pair .today-telegram .telegram-summary-meta { letter-spacing: .04em; }
     .edition-pair .today-telegram .telegram-summary-stats { column-gap: .85em; }
   }
+  .edition-pair .today-telegram .telegram-summary-meta { row-gap: .58rem; padding-bottom: .58rem; }
+  .edition-pair .today-telegram .telegram-summary-meta h3 { white-space: normal; }
+  .edition-pair .today-telegram .telegram-summary-meta time { white-space: nowrap; }
+  .edition-pair .nl-new li p { line-height: 1.42; }
+  .edition-pair .nl-rankings li { padding-block: .415rem; }
   @container telegram-day (width >= 26rem) {
-    .edition-pair .telegram-summary-stats > div {
+    .edition-pair .telegram-summary-stats > div + div {
       border-left: 1px solid var(--border);
       padding-left: 1.15em;
     }

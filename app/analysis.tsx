@@ -33,8 +33,8 @@ function moodSummary({ positive, negative, neutral }: NonNullable<AnalysisDay["m
   const gap = Math.abs(positive - negative);
   if (neutral === 100) return "All sampled opinions were neutral.";
   if (gap === 0) return "Positive and negative opinions had equal shares.";
-  return (positive > negative ? "Positive" : "Negative") + " opinions outweighed " +
-    (positive > negative ? "negative" : "positive") + " ones by " + gap + " percentage point" + (gap === 1 ? "." : "s.");
+  return (positive > negative ? "Positive" : "Negative") + " views led " +
+    (positive > negative ? "negative" : "positive") + " views by " + gap + " percentage point" + (gap === 1 ? "." : "s.");
 }
 
 function MoodHistory({ days, selected, select }: {
@@ -109,42 +109,20 @@ function DailyOverview({ issues, history, dates, children }: {
   }).sort((a, b) => Math.abs(dates.indexOf(a) - index) - Math.abs(dates.indexOf(b) - index)).slice(0, 3) : [];
   return (
     <>
-      <section className="daily-overview" aria-label="Daily snapshot">
-        <header className="snapshot-bar">
-          <span className="snapshot-kicker">Daily snapshot</span>
-          <div className="snapshot-date" role="group" aria-label="Selected UTC day">
-            <button type="button" aria-label="Previous day" disabled={index === 0} onClick={() => select(dates[index - 1])}>
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M10 2 4 8l6 6" /></svg>
-            </button>
-            <time dateTime={date} aria-live="polite" aria-atomic="true">{formatDay(date)} <small>UTC</small></time>
-            <button type="button" aria-label="Next day" disabled={date === latest} onClick={() => select(dates[index + 1])}>
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m6 2 6 6-6 6" /></svg>
-            </button>
-          </div>
-          <button className="snapshot-latest" type="button" disabled={date === latest} onClick={() => select(latest)}>
-            {date === latest ? "Latest day" : "Back to latest"}
-          </button>
-          {day.issueDay && <a className="snapshot-briefing" href={archive.href(day.issueDay)} target="_blank" rel="noopener noreferrer"
-            aria-label={"Read the " + formatDay(date) + " briefing in a new tab"} title="Read briefing">
-            <span>Read briefing ↗</span>
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <path d="M5 5H2v14a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2V3H6v16a2 2 0 0 1-2 2M9 7h9M9 11h9M9 15h4m1 0h4" />
-            </svg>
-          </a>}
-          <button type="button" className="snapshot-jump" aria-label={"Show mood and topics for " + formatDay(date) + ". " +
-            moodLabel(day) + (firstTopic ? ". Top topic " + firstTopic : ". No ranking")}
-            onClick={() => {
-              snapshot.current?.focus({ preventScroll: true });
-              snapshot.current?.scrollIntoView({ block: "start" });
-            }}>
-            <span>Mood</span>
-            {mood ? <span className="jump-meter" aria-hidden="true">
-              {tones.map(t => <i key={t} className={t} style={{ width: mood[t] + "%" }} />)}
-            </span> : <span>—</span>}
-            <span className="jump-topic">{firstTopic ? "#1 " + firstTopic : "No ranked topics"}</span>
-            <span aria-hidden="true">↓</span>
-          </button>
-        </header>
+      <section className="daily-overview" aria-label="Activity, mood and topics">
+        <button type="button" className="snapshot-jump" aria-label={"Show mood and topics for " + formatDay(date) + ". " +
+          moodLabel(day) + (firstTopic ? ". Top topic " + firstTopic : ". No ranking")}
+          onClick={() => {
+            snapshot.current?.focus({ preventScroll: true });
+            snapshot.current?.scrollIntoView({ block: "start" });
+          }}>
+          <span>Mood</span>
+          {mood ? <span className="jump-meter" aria-hidden="true">
+            {tones.map(t => <i key={t} className={t} style={{ width: mood[t] + "%" }} />)}
+          </span> : <span>—</span>}
+          <span className="jump-topic">{firstTopic ? "#1 " + firstTopic : "No ranked topics"}</span>
+          <span aria-hidden="true">↓</span>
+        </button>
         <div className="analysis-lead">
           {children(date, select)}
           <div className="analysis-snapshot" ref={snapshot} tabIndex={-1} role="group" aria-live="polite"
@@ -152,11 +130,20 @@ function DailyOverview({ issues, history, dates, children }: {
             <section>
               <div className="analysis-heading">
                 <h2>Community Mood<MethodHelp section="mood" /></h2>
+                <time className="panel-date" dateTime={date}>{formatDay(date)}</time>
               </div>
               {mood ? <div className="analysis-distribution">
-                <div className="mood-wheel" style={{ background: "conic-gradient(var(--positive) " + mood.positive +
-                  "%, var(--neutral) 0 " + (100 - mood.negative) + "%, var(--negative) 0)" }}>
-                  <span><b>{day.sample?.toLocaleString("en-US")}</b>items</span>
+                <div className="mood-wheel">
+                  <svg viewBox="0 0 100 100" aria-hidden="true">
+                    {tones.map((tone, i) => {
+                      const offset = tones.slice(0, i).reduce((sum, field) => sum + mood[field], 0);
+                      return mood[tone] > 0 && <circle key={tone} cx="50" cy="50" r="42" pathLength="100"
+                        stroke={`var(--${tone})`} strokeWidth="14" fill="none"
+                        strokeDasharray={`${mood[tone] === 100 ? 100 : mood[tone] - .5} 100`}
+                        strokeDashoffset={-offset} />;
+                    })}
+                  </svg>
+                  <span><b>{day.sample?.toLocaleString("en-US")}</b>sampled</span>
                 </div>
                 <dl>{tones.map(t => <div key={t}><dt><i className={t} />{t}</dt><dd>{mood[t]}%</dd></div>)}</dl>
               </div> : <p>{day.sample ? "Insufficient evidence for a mood estimate." : "No mood estimate was published for this day."}</p>}
@@ -165,13 +152,14 @@ function DailyOverview({ issues, history, dates, children }: {
               {day.sample !== null && day.sample > 0 && <details className="analysis-coverage">
                 <summary>{day.partial ? "Partial coverage" : "Sample details"} · {sources.length} {sources.length === 1 ? "source" : "sources"}</summary>
                 <p>{sources.join(" · ")}</p>
-                <p>Shares reflect weighted opinions in the sample. {day.partial && "Some discussions may be missing. "}
+                <p>Activity counts posts, replies and messages. Mood and topics use a separate sample. The percentages reflect weighted opinions. {day.partial && "Some discussions may be missing. "}
                   {history.length === 1 && date >= analysisStart && "The mood trend will appear after 30 days of comparable coverage."}</p>
               </details>}
             </section>
             <section>
               <div className="analysis-heading">
                 <h2>Hot Topics<MethodHelp section="topics" /></h2>
+                <time className="panel-date" dateTime={date}>{formatDay(date)}</time>
               </div>
               {day.topics.length ? <ol className="analysis-topics">
                 {day.topics.map(({ name, rank, previousRank }) => {
@@ -187,7 +175,11 @@ function DailyOverview({ issues, history, dates, children }: {
                   </li>;
                 })}
               </ol> : <p>No topics were ranked for this day.</p>}
-              {day.previousAvailable && day.topics.length > 0 && <footer className="analysis-footnote">Rank changes from the previous UTC day.</footer>}
+              {day.issueDay && <footer className="analysis-footnote">
+                {day.previousAvailable && day.topics.length > 0 && <span>Rank changes from the previous UTC day.</span>}
+                <a className="snapshot-briefing" href={archive.href(day.issueDay)} target="_blank" rel="noopener noreferrer"
+                  aria-label={"Read the " + formatDay(date) + " briefing in a new tab"}>Read briefing ↗</a>
+              </footer>}
             </section>
             {nearby.length > 0 && <div className="snapshot-nearby">
               <h3>Nearby days with analysis</h3>

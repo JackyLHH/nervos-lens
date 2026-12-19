@@ -50,7 +50,7 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
         <p>No matching project names in the available records.</p>
       ) : <>
         {expanded && <>
-          <p className="report-intro">Select a project for coverage and sources. Counts include all sources, even when filtered.</p>
+          <p className="report-intro">Select a project to see its mentions. The source filter narrows the list. Totals still include every source.</p>
           <ReportTools placeholder="Search project names or aliases" count={visible.length} total={rows.length}
             noun="projects" active={!!(query || platform || sort)} onReset={() => set({ q: "", platform: "", sort: "" })}>
             <select value={platform} aria-label="Mentioned on" onChange={e => set({ platform: e.target.value })}>
@@ -68,7 +68,7 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
         {!visible.length ? <p>No projects match these filters. Try a different name or source.</p> : <div className="spot-table" data-prior={prior}>
           <div className="spot-row spot-labels" aria-hidden="true">
             <span>Project &amp; sources</span><span>{expanded ? "Daily mentions" : "Mentions"}</span>
-            <span>{expanded ? days + " days" : "Total"}</span>{prior && <span>Prior 7</span>}
+            <span>{expanded ? "Total" : "Count"}</span>{prior && <span>Prior 7</span>}
           </div>
           <ol>
             {visible.map(row => {

@@ -87,6 +87,7 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
   const group = useId();
   const [picked, choose] = useState("");
   const [topic, open] = useState<TopicSelection | null>(null);
+  const [highlight, highlightCategory] = useState<number | null>(null);
   const selected = timeline.find(row => row.date === picked);
   const missing = selected?.stories === null;
   const visible = selected ? [selected] : editions;
@@ -106,7 +107,7 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
             {selected ? " on " + shortDay(selected.date) : " across " + editions.length + (editions.length === 1 ? " briefing" : " briefings")}
           </span>
           {selected ? <button type="button" onClick={() => choose("")}>All briefings</button>
-            : editions.length > 1 && <span>Select a day</span>}
+            : editions.length > 1 && <span>Select a bar to filter</span>}
         </div>
         <div className="mix-bars" role="radiogroup" aria-label="Filter stories by UTC date"
           data-dense={timeline.length > 12} onPointerMove={scrubDays(timeline, choose)}
@@ -117,7 +118,7 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
               <input type="radio" name={group} value={date} aria-label={desc}
                 checked={selected?.date === date} onChange={() => choose(date)} />
               <span className="mix-column" aria-hidden="true" data-gap={!stories}>
-                {stories && categories.map((label, i) => <i key={label} style={{
+                {stories && categories.map((label, i) => <i key={label} data-muted={highlight !== null && highlight !== i} style={{
                   background: inks[i], height: (100 * stories.filter(s => s.category === label).length / peak) + "%",
                 }} />)}
                 <b>{stories?.length ?? "—"}</b>
@@ -136,8 +137,11 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
             }).reverse();
             const count = days.reduce((sum, row) => sum + row.stories.length, 0);
             return <li key={name}>
-              <button type="button" disabled={!count} aria-haspopup="dialog" onClick={event => {
+              <button type="button" disabled={!count} aria-haspopup="dialog"
+                onMouseEnter={() => { if (count) highlightCategory(i); }} onMouseLeave={() => highlightCategory(null)}
+                onFocus={() => highlightCategory(i)} onBlur={() => highlightCategory(null)} onClick={event => {
                 event.currentTarget.focus({ preventScroll: true });
+                highlightCategory(null);
                 open({ name, days, start: visible[0].date, end: visible[visible.length - 1].date });
               }}>
                 <i style={{ background: inks[i] }} /><span>{name}</span>
@@ -149,7 +153,7 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
         </ul>
         <footer className="analysis-footnote">
           {missing ? "No categorized briefing for this day."
-            : "Shares include the lead story. Select a category to read its stories."}
+            : "Each story counts once, including the lead. Select a category to read its stories."}
           {timeline.length > editions.length && !missing && " Gaps mark days without a categorized briefing."}
         </footer>
       </> : <p>No briefings with categories are available for these dates.</p>}
@@ -206,7 +210,7 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
       </div>
       {active && (prices.length || readings.length) ? <>
         <div className="price-reading" aria-live="polite">
-          <div>CKB close <strong>{price(active.close)}</strong></div>
+          <div>CKB close (USD) <strong>{price(active.close)}</strong></div>
           <div>Net sentiment <strong style={{ color: active.balance === null ? undefined : tone(active.balance) }}>
             {net(active.balance)}</strong></div>
           <div className="price-detail">
@@ -249,7 +253,7 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
           <DateTicks rows={series} />
         </div>
         <footer className="analysis-footnote">
-          <span>{showBars ? "Bars show" : "Net sentiment is"} the positive share minus the negative share in percentage points (pp).</span>
+          <span>Select a day to see the closing price. {showBars ? "Bars show" : "Net sentiment is"} the positive share minus the negative share in percentage points (pp).</span>
           <span>{readings.length === 1 ? "Sentiment available only for " + shortDay(readings[0].date) + "."
             : readings.filter(row => row.close !== null).length + " of " + series.length + " days with both readings"}</span>
         </footer>

@@ -2,9 +2,9 @@
 
 The reader can switch between the reporting day and the seven UTC dates ending on that day. Markdown includes both periods. Print, A4 PDF and JPG show only the reporting day alongside the Top Story. An issue keeps its own aggregate snapshot for the same 60-day lifetime as its stories. Older editions can have no snapshot.
 
-## Daily snapshot in Analysis
+## Reading the linked charts
 
-On [Analysis](https://nervoslens.top/?view=analysis), the chart, **Community Mood** and **Hot Topics** share one UTC reporting date. Hover over a bar to preview its counts. Click, tap or drag to select that date. The previous and next arrows, **Peak day** and **Back to latest** also update the snapshot. On small screens, use the compact preview in the date bar to reach the linked panels.
+On [Analysis](https://nervoslens.top/?view=analysis), the chart, **Community Mood** and **Hot Topics** share one UTC reporting date. Hover over a bar to preview its counts. Click, tap or drag to select that date. Use the arrow keys on the chart to move between days. **Peak day** selects the highest total across visible sources. Select the rightmost column to return to the latest day. Both panels show the selected date by their headings. When an issue exists, **Read briefing** appears below **Hot Topics**. On small screens, tap the compact preview to reach the linked panels.
 
 The activity chart counts collected records, while the sentiment sample uses the eligible items after review and deduplication. Hiding a source changes the chart and its peak. Mood and topic results retain the full published sample for that date. A gap in either panel stays visible. An issue with no sentiment data can still have a briefing link.
 
