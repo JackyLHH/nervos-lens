@@ -227,7 +227,7 @@ export function XFeed({ posts, now, ageRangeKey, searchQuery, connected, renderT
       {toolbar}
       {missing && (
         <p className="x-sort-note" role="status">
-          Posts without this metric appear last.
+          A dash means this figure is unavailable. Posts missing the selected figure appear last.
         </p>
       )}
       {orderedPosts.length > 0 && (
@@ -247,8 +247,8 @@ export function XFeed({ posts, now, ageRangeKey, searchQuery, connected, renderT
       {orderedPosts.length === 0 && (
         <p className="empty-state" role="status">
           {now === null ? "Loading posts…" : searchQuery
-            ? "No X posts match this search in the selected time range."
-            : "No X posts in the selected time range."}
+            ? "No matches. Try another search or a longer time range."
+            : "No X posts in this period. Try a longer time range."}
         </p>
       )}
     </>

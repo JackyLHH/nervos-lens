@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { siteOrigin } from "../lib/site-origins";
 import "./globals.css";
 
 const title = "Nervos Lens";
-const description = "Read the daily Nervos CKB briefing, explore posts from X, Nervos Talk and Reddit, and catch up on Telegram discussions.";
+const description = "Read Nervos Today, follow CKB discussions across four platforms and explore 60 days of community activity, sentiment and project updates.";
 
 export const metadata: Metadata = {
-  title,
   description,
   robots: { index: false, follow: false },
   icons: { icon: "/favicon.svg" },
   alternates: {
     types: {
-      "application/json": [{ url: siteOrigin + "/editions/latest.json", title: "Latest Nervos Daily Briefing" }],
+      "application/json": [{ url: siteOrigin + "/editions/latest.json", title: "Latest edition of Nervos Today" }],
     },
   },
   openGraph: { title, description, locale: "en_US", type: "website" },
@@ -26,7 +26,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         {children}
         <footer className="site-footer">
           <div className="workspace">
-            <a href="https://github.com/JackyLHH/nervos-lens">Source code ↗</a>
+            <a href="https://github.com/JackyLHH/nervos-lens">GitHub ↗</a>
+            <Link href="/?view=methodology" prefetch={false}>How we report</Link>
             <a className="back-to-top" href="#top">Back to top ↑</a>
           </div>
         </footer>

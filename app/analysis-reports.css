@@ -64,7 +64,19 @@
 .mix-overview { min-height: 2.75rem; margin-block: .45rem .2rem; }
 .mix-overview strong { font: 650 1.33rem/1.2 var(--serif); color: var(--ink); }
 .mix-overview button { align-self: stretch; text-decoration: underline; text-underline-offset: .2em; font-weight: 620; color: var(--accent-dark); }
-.mix-bars { display: flex; }
+.mix-bars {
+  display: flex;
+  --stack-height: clamp(5.25rem, 19cqi, 8.75rem);
+  position: relative;
+}
+.mix-bars::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 1.15rem 0 auto;
+  height: var(--stack-height);
+  background: repeating-linear-gradient(to bottom, #b9b3a652 0 1px, transparent 1px 33.333%);
+}
 .mix-bars label {
   flex: 1;
   min-width: 0;
@@ -79,7 +91,7 @@
   display: flex;
   flex-direction: column-reverse;
   width: min(63%, 3.25rem);
-  height: clamp(3.4rem, 12cqi, 5rem);
+  height: var(--stack-height);
   pointer-events: none;
 }
 .mix-column b { color: var(--ink); text-align: center; padding-bottom: .15rem; font-size: .84rem; }
@@ -88,6 +100,7 @@
 .mix-bars[data-dense=true] .mix-column { width: 78%; }
 .mix-bars[data-dense=true] b { display: none; }
 .mix-bars[data-dense=true] label { padding-top: .65rem; }
+.mix-bars[data-dense=true]::before { top: .65rem; }
 .mix-bars time { text-align: center; border-top: var(--rule); padding: .4rem 0 .35rem; width: 100%; }
 .mix-bars input, .price-targets input {
   appearance: none;
@@ -104,6 +117,8 @@
 .mix-bars input:checked { background: #826a4512; box-shadow: inset 0 -2px var(--accent-dark); }
 .mix-bars input:checked ~ time { color: var(--accent-dark); font-weight: 700; }
 .mix-bars:has(input:checked) input:not(:checked) + .mix-column i { opacity: .48; }
+.coverage-mix .mix-bars .mix-column i[data-muted=true] { opacity: .14; }
+.mix-key button:enabled:is(:hover, :focus-visible) { background-color: #b7a7851f; }
 .mix-key-heading, .mix-key button {
   width: 100%;
   text-align: left;
@@ -181,10 +196,10 @@
   background: var(--report-blue);
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  width: .31rem;
+  width: .34rem;
   aspect-ratio: 1;
 }
-.price-targets input:checked ~ .price-point-layer .price-point {
+.price-targets input:is(:checked, :hover) ~ .price-point-layer .price-point {
   z-index: 1;
   background: var(--accent);
   width: .68rem;

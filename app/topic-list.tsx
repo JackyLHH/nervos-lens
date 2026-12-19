@@ -177,7 +177,10 @@ export function TopicList({ topics, emptyMessage, variant = "all", talkMode = "a
                     : metricColumns.map((column) => <TopicMetricCell key={column.key} topic={topic} column={column} />)}
                   {forum && (
                     <div>
-                      <dt title={participantsDescription}>Unique participants</dt>
+                      <dt title={participantsDescription}>
+                        <span className="participant-label">Unique participants</span>
+                        <span className="participant-short" aria-hidden="true">People</span>
+                      </dt>
                       <ForumParticipantCount key={`${topic.updatedAt}/${refresh}`} topicId={topic.id} />
                     </div>
                   )}

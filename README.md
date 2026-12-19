@@ -13,11 +13,13 @@ Nervos Lens is an independent English-language publication about the Nervos CKB 
 - **[Discussions](https://nervoslens.top/?view=feed)** opens on **All sources**, with X posts, new Nervos Talk topics and Reddit threads in order of publication, newest first. The default window is seven days. Choose the past 24 hours, 7 days, 30 days or 60 days. The total above the results reflects the selected range and any search. The four source cards keep their 24-hour, 7-day and 30-day counts. The feeds retain up to 60 days of public posts and replies for Analysis. Telegram has a separate summary page.
 - The **[Daily Briefing Archive](https://nervoslens.top/?view=digest)** lists the latest 17 issues by UTC reporting date. **View more** opens the [permanent GitHub archive](https://github.com/JackyLHH/nervos-lens-archive), where each archived date has a PDF, Markdown, briefing JSON and daily Analysis JSON. Recent editions may still be waiting for the weekly transfer. A [weekly sync](docs/operations.md#preserve-public-editions) runs on Mondays at 03:00 UTC. It adds the previous Monday through Sunday and checks for gaps and late corrections. Open a cover to read the issue in a new tab or download a single-page A4 PDF, a high-resolution JPG or the Markdown text.
 
-Use **Share** to save a JPG or start a post on X. The draft includes the issue link. Attach the downloaded image before posting.
+Use **Aa** to enlarge the text. **Download** offers Markdown, JPG and PDF on both the homepage and dated issues. Select **Print** on the homepage for the single-page print layout. **Share** saves a JPG or opens a draft on X with the issue link. Attach the downloaded image before posting.
+
+From a dated issue, use **Older issue** or **Newer issue** at the foot of the page to move between available editions. The [Methodology guide](https://nervoslens.top/?view=methodology) has a chapter menu and a worked example of how to read the community mood chart.
 
 ## Explore 60 days of [Analysis](https://nervoslens.top/?view=analysis)
 
-Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Topics** and briefing link for that UTC day. Choose **Peak day** to investigate a spike, use the arrows to move a day at a time, or select **Back to latest**. On smaller screens the date stays visible as you scroll through the snapshot. Tap the compact mood and topic preview to reach the details.
+Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Topics** and briefing link for that UTC day. Choose **Peak day** to investigate a spike. Use the left and right arrow keys on the chart to move one day at a time. The rightmost column returns to the latest day. Both headings show the selected date in gray. **Read briefing** appears below **Hot Topics** when an issue is available. On a phone, tap the compact mood and topic preview to reach the details.
 
 - **Stacked bars** show the recorded counts by source. Toggle a source to change the chart and its peak day. Published mood and topics keep their original sample.
 - **Gaps** mean coverage is missing. A date with no published analysis can still have a briefing. Earlier snapshots are readable individually. Comparable rankings and mood trends begin with three-group Telegram coverage on Dec 18, 2026. The trend chart appears after 30 calendar days.
@@ -28,7 +30,7 @@ Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Top
 | [Project Spotlight](https://nervoslens.top/?view=analysis&report=projects) | Search names and aliases, compare mentions and open supporting coverage. |
 | [Forum Follow-ups](https://nervoslens.top/?view=analysis&report=forum) | The overview groups replies by topic. Search individual replies by date, author, thread or available excerpt in the report. |
 | [What to Watch](https://nervoslens.top/?view=analysis&report=watch) | Filter developments by status and open a timeline with sources. |
-| [Daily Figures](https://nervoslens.top/?view=analysis&report=daily) | Compare daily totals, participation, editorial categories, price and mood in sortable tables. |
+| [Daily Figures](https://nervoslens.top/?view=analysis&report=daily) | Compare activity, coverage, prices and mood in sortable tables. Expand date ranges to inspect gaps. Recorded zeroes stay visible. |
 
 Copy a report URL to share its search, filters and sort order. See [Methodology](https://nervoslens.top/?view=methodology#analysis) for definitions, data gaps and limits.
 

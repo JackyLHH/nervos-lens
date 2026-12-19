@@ -20,7 +20,7 @@ export function DiscussionSort<Key extends string>({ label, metrics, value, onCh
           <button key={key} type="button" className="metric-sort-button"
             title={title ?? `Sort by ${label.toLowerCase()}, highest first`}
             aria-pressed={value === key} onClick={() => onChange(key)}>
-            {label}{value === key && <span aria-hidden="true"> ↓</span>}
+            {label}<span aria-hidden="true">↓</span>
           </button>
         ))}
       </div>

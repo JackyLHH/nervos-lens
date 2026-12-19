@@ -73,6 +73,7 @@ function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
         </div>)}
       </div> : series.map(s => <div key={s.name} className="activity-series" data-color={s.color} data-bars={s.bars} aria-hidden="true">
         {!s.bars && <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path d={curve(s, rows, max)} stroke="var(--surface)" strokeWidth="4.5" vectorEffect="non-scaling-stroke" fill="none" strokeLinejoin="round" />
           <path d={curve(s, rows, max)} stroke="currentColor" strokeWidth="2.25" vectorEffect="non-scaling-stroke" fill="none" strokeLinejoin="round" />
         </svg>}
         {s.values.map((v, i) => v === null ? null : <i key={i}
@@ -143,7 +144,7 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
       <div className="analysis-heading">
         <h2>Discussion Activity</h2>
         <span className="activity-total" aria-live="polite">{series.length
-          ? total === null ? "No counts" : count(total) + (total === 1 ? " item" : " items") + (series.length < activitySources.length ? " shown" : " recorded")
+          ? total === null ? (loading ? "Loading…" : "No counts") : count(total) + (total === 1 ? " item" : " items") + (loading ? " so far" : series.length < activitySources.length ? " shown" : " recorded")
           : "Sources hidden"}</span>
       </div>
       <div className="activity-legend" role="group" aria-label="Sources shown on the chart" aria-live="polite" aria-busy={loading}>
@@ -163,27 +164,30 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
                   {checked ? <circle cx="12" cy="12" r="3" /> : <path d="M3 3l18 18" />}
                 </svg>
               </span>
-              <div className="activity-share" data-missing={value === null} aria-hidden="true">
-                {share !== null && <i style={{ width: share + "%" }} />}
-              </div>
               <div className="activity-value">
                 <strong>{count(value)}</strong>
-                {pending[id] && usesFeed(day, id) ? <small>Loading…</small>
+                {!checked ? <small>Hidden</small>
+                  : pending[id] && usesFeed(day, id) ? <small>Loading…</small>
                   : value === null ? <small>{partial(id) ? "Unavailable" : "No data"}</small>
                   : partial(id) ? <small>Partial</small>
                   : id === "reddit" && day.estimated ? <small>Est. date</small>
-                  : delta !== null && <small>{changeLabel.format(delta)}</small>}
+                  : delta !== null && <small title="Change from the previous day">
+                    <span className="sr-only">Change from the previous day </span>{changeLabel.format(delta)}
+                  </small>}
               </div>
-              {share !== null && <span className="sr-only">{Math.round(share)}% of visible items</span>}
               <em>{id === "nervos-talk" && value !== null
                 ? day.topics + (day.topics === 1 ? " topic · " : " topics · ") + day.replies + (day.replies === 1 ? " reply" : " replies") : units[id]}</em>
+              <div className="activity-share" data-missing={value === null} aria-hidden="true">
+                {share !== null && <i style={{ width: share + "%" }} />}
+              </div>
+              {share !== null && <span className="sr-only">{Math.round(share)}% of visible items</span>}
             </label>
           );
         })}
       </div>
       <div className="activity-guide">
-        <span>Select a day to update mood and topics</span>
-        <span>Change vs. previous day</span>
+        <span>Select a day for mood and topics</span>
+        <span>% change from the day before</span>
       </div>
       {!series.length ? <p className="activity-note no-sources">Select a source above or <button type="button" onClick={() => hide([])}>show all sources</button>.</p>
         : <DailyPlot rows={rows} series={series} selected={day.date} select={select} label="Daily discussion counts" stacked />}
@@ -193,9 +197,13 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
         </button> : <span>{loading && "Loading activity…"}</span>}
         <ReportLink report="daily">Compare daily figures</ReportLink>
       </div>
-      <p className="activity-note">Each horizontal bar shows a source’s share of the visible total. Select a source to hide or restore it. A dash means no data.
-        {showBreak && " Telegram coverage changed to three groups on " + stamp(analysisStart) + "."}
-        {!rows[0].snapshot && " The first day may be incomplete."}</p>
+      <details className="analysis-coverage">
+        <summary>How to read this chart</summary>
+        <p>Each column adds up one day’s activity. The bars under the source names show their share of the selected day.
+          Select a source to hide it or bring it back. A dash means no data.</p>
+        {!rows[0].snapshot && <p>The first day may be incomplete.</p>}
+      </details>
+      {showBreak && <p className="activity-note">The dashed line marks the switch to three Telegram groups on {stamp(analysisStart)}.</p>}
     </section>
   );
 }
@@ -276,11 +284,11 @@ export function ForumFollowUps({ end, days, items, available, loading, issues, e
           <dl className="activity-stats" aria-label="All follow-ups in the reporting period">
             <div><dt>Topics</dt><dd>{total(topics.size)}</dd></div>
             <div><dt>Replies</dt><dd>{total(replies.length)}</dd></div>
-            <div><dt>By topic authors</dt><dd>{total(authorReplies)}</dd></div>
+            <div><dt>Author replies</dt><dd>{total(authorReplies)}</dd></div>
           </dl>
           <p className="activity-note">{!loaded && "Partial data. "}
-            {expanded ? "Totals count replies posted after the UTC day a topic opened. Select a reply to read it on Nervos Talk."
-              : "Replies to older Nervos Talk topics. Each link opens the latest matching reply."}</p>
+            {expanded ? "These replies came after the UTC day the topic opened. Author replies are from the people who started those topics."
+              : "Replies to older Nervos Talk topics. The counts include all follow-ups. The list below shows the latest match per topic."}</p>
           {expanded && <ReportTools placeholder="Search replies, topics or authors" noun="replies"
             count={filtered.length} total={replies.length} active={!!replyDate || oldest || filter !== "all"}
             onReset={() => set({ forumFilter: "", replyDate: "", q: "", sort: "" })}>

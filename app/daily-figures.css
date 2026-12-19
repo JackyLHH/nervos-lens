@@ -13,12 +13,13 @@
 .figures :is(td, th) { text-align: right; padding: .83rem .25rem; font: 520 .95rem/1.4 var(--mono); }
 .figures th:first-child { text-align: left; }
 .figures tbody th { font: 600 1.12rem/1.25 var(--serif); }
-.figures tbody a { text-decoration-color: var(--border); }
+.figures tbody a { color: var(--accent-dark); text-decoration-color: var(--border); }
 .figures tbody a:hover { color: var(--accent-dark); }
 .figures th small { display: block; font: 500 .77rem/1.5 var(--font); color: var(--subtle); }
 .figures thead th {
   position: sticky;
   top: 0;
+  z-index: 1;
   padding-block: 0;
   background: var(--grain), var(--surface);
   box-shadow: 0 1px var(--ink);
@@ -27,6 +28,40 @@
 .figures thead :is([aria-sort], button:hover) { color: var(--accent-dark); }
 .figures tbody tr { border-bottom: 1px dotted var(--border); }
 .figures tbody tr:hover { background: #b7a7851f; }
+.figures td[data-empty=true] { color: var(--subtle); }
+.figures td { --measure: #355e7f; position: relative; }
+.figures td:is([data-metric="telegram"], [data-metric="positive"], [data-metric="apps"]) { --measure: var(--positive); }
+.figures td:is([data-metric="topics"], [data-metric="replies"], [data-metric="negative"], [data-metric="funding"]) { --measure: var(--accent); }
+.figures td[data-metric="x"] { --measure: var(--ink); }
+.figures td[data-metric="neutral"] { --measure: var(--neutral); }
+.figures td[data-metric="community"] { --measure: #b37c27; }
+.figures td[data-metric="security"] { --measure: #785571; }
+.figures td[data-metric="other"] { --measure: #787367; }
+.figure-line {
+  position: absolute;
+  width: min(70%, 8rem);
+  height: .2rem;
+  right: .25rem;
+  bottom: .4rem;
+  background-color: #544c3b18;
+}
+.figure-line i { display: block; height: 100%; background-color: var(--measure); }
+.figures .figures-gap td { padding: 0; }
+.figures-gap button {
+  width: 100%;
+  background: #544c3b09;
+  border: 0;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: .3rem 1rem;
+  padding: .95rem .6rem;
+  flex-wrap: wrap;
+  font: 570 .94rem/1.35 var(--font);
+}
+.figures-gap small { color: var(--subtle); font-size: .9rem; font-weight: 480; }
+.figures-gap strong { color: var(--accent-dark); margin-left: auto; font-weight: 630; }
+.figures-gap button:hover strong { text-decoration: underline; text-underline-offset: .2em; }
 @container analysis (max-width: 48rem) {
   .figures table, .figures tbody { display: block; }
   .figures thead { display: none; }
@@ -34,9 +69,13 @@
   .figures-sort select { font-size: 1rem; }
   .figures tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; padding: .8rem 0; border-top: var(--rule); }
   .figures tbody :is(td, th) { padding: 0; text-align: left; }
+  .figure-line { position: static; display: block; width: 95%; margin-top: .18rem; }
   .figures td::before { content: attr(data-label); display: block; color: var(--subtle); font: 530 .85rem/1.4 var(--font); }
   .figures tbody th { grid-column: 1 / -1; }
   .figures tbody a { display: inline-block; padding: .4rem 0; }
+  .figures tbody .figures-gap { display: block; padding: 0; }
+  .figures .figures-gap td { display: block; }
+  .figures-gap button > span { flex-basis: 100%; }
 }
 @container analysis (max-width: 27rem) {
   .figures-groups { display: grid; grid-template-columns: repeat(2, 1fr); gap: .3rem; }
@@ -45,4 +84,7 @@
   .figures-sort label { font-size: .85rem; }
   .figures-sort :is(button,select) { padding-inline: .28rem; }
   .figures-sort button { font-size: .82rem; }
+}
+@container analysis (max-width: 20rem) {
+  .figures-sort label { font-size: 0; }
 }

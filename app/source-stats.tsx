@@ -10,6 +10,7 @@ import "./source-stats.css";
 export type CollectionCounts = { last24Hours: number; last7Days: number; last30Days: number };
 
 type SourceStatsProps = {
+  unit?: "posts" | "threads" | "messages";
   counts: CollectionCounts | null;
   talkReplies?: CollectionCounts | null;
   countsArePartial?: boolean;
@@ -82,6 +83,15 @@ function CollectionTime({ date, timeFormat }: { date: Date | null; timeFormat: I
   return date ? <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time> : <Unavailable />;
 }
 
+function TimeLabel({ label }: { label: string }) {
+  return (
+    <span title={label}>
+      <span className="source-full-time-label">{label}</span>
+      <span className="source-short-time-label" aria-hidden="true">{label.split(" ")[0]}</span>
+    </span>
+  );
+}
+
 function Count({ value, partial }: { value?: number; partial?: boolean }) {
   if (value === undefined || !Number.isSafeInteger(value) || value < 0) return <Unavailable />;
   return (
@@ -94,7 +104,7 @@ function Count({ value, partial }: { value?: number; partial?: boolean }) {
 }
 
 export function SourceStats({
-  counts, talkReplies, countsArePartial, countsAsOf, lastCollectedAt,
+  counts, talkReplies, countsArePartial, countsAsOf, lastCollectedAt, unit = "posts",
   lastCollectedLabel = "Last collection", nextCollectedAt, nextCollectedLabel = "Next collection",
 }: SourceStatsProps) {
   const timeFormat = useLocalTimeFormatter(timeOptions);
@@ -106,18 +116,15 @@ export function SourceStats({
   return (
     <span className="source-stats">
       <span className={talk ? "source-stats-counts talk-counts" : "source-stats-counts"}>
-        {talk && (
-          <span className="talk-count-labels" aria-hidden="true">
-            <span />
-            <span>Active Topics</span>
-            <span>Replies</span>
-          </span>
-        )}
+        <span className="source-stats-head" aria-hidden="true">
+          <span>Past</span>
+          {talk ? <><span title="Active topics"><span className="source-active-prefix">Active </span>Topics</span><span>Replies</span></> : <span>{unit}</span>}
+        </span>
         {windows.map(({ key, label }) => (
           <span className="source-stats-count" key={key}>
-            <span className="source-stats-label"><span className="source-stats-prefix">Past </span>{label}</span>
+            <span className="source-stats-label"><span className="sr-only">Past </span>{label}</span>
             <span className="source-stats-number">
-              {talk && <span className="sr-only">Active Topics </span>}
+              <span className="sr-only">{talk ? "Active topics" : unit} </span>
               <Count value={counts?.[key]} partial={countsArePartial} />
             </span>
             {talk && (
@@ -136,12 +143,12 @@ export function SourceStats({
       )}
       <span className="source-stats-timing">
         <span className="source-stats-time-row">
-          <span>{lastCollectedLabel}</span>
+          <TimeLabel label={lastCollectedLabel} />
           <span className="source-stats-time-value"><CollectionTime date={last} timeFormat={timeFormat} /></span>
         </span>
         {nextCollectedAt !== undefined && (
           <span className="source-stats-time-row">
-            <span>{nextCollectedLabel}</span>
+            <TimeLabel label={nextCollectedLabel} />
             <span className="source-stats-time-value"><CollectionTime date={next} timeFormat={timeFormat} /></span>
           </span>
         )}
@@ -174,7 +181,7 @@ const telegramCounts = telegramLatestDay ? {
 export function TelegramSourceStats({ now }: { now: number | null }) {
   const nextExport = now === null ? null : (Math.floor(now / day) + 1) * day;
   return (
-    <SourceStats counts={telegramCounts} lastCollectedAt={telegramSummaryUpdatedAt}
+    <SourceStats unit="messages" counts={telegramCounts} lastCollectedAt={telegramSummaryUpdatedAt}
       lastCollectedLabel="Last summary" nextCollectedAt={nextExport} />
   );
 }

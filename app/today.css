@@ -268,13 +268,69 @@
 @media screen {
   /* The full-width headline precedes the plate. Longer stories can flow
      under the engraving once their first lines have filled the left side. */
+  .today-overview {
+    --ranking-heading: 700 .79rem/1.5 var(--font);
+    --ranking-entry: 580 calc(1.115rem * var(--body-zoom))/1.22 var(--serif);
+  }
   .front-story-kicker, .front-story h2 { margin-bottom: var(--story-gap); }
+  .front-story h2 { font-weight: 650; line-height: 1.045; letter-spacing: -.038em; text-wrap: balance; }
+  .front-story p { line-height: 1.48; }
+  @container edition (width > 65rem) {
+    .front-story { --story-gap: clamp(1.1rem, 1.5cqi, 1.55rem); }
+    .front-story h2 { font-size: clamp(2.8rem, 4.35cqi, 4.22rem); }
+    .front-story p { font-size: calc(1.08 * var(--article-size)); }
+  }
+  .front-story-kicker { font-size: clamp(.72rem, 1cqi, .87rem); }
+  .story-links { gap: .35em .65em; }
+  .today-summary-source { font-weight: 590; text-decoration-color: #ab442d91; }
+  .today-summary-source:is(:hover, :focus-visible) { text-decoration-thickness: 2px; }
+  .today-summary-group h3 { font-weight: 640; line-height: 1.13; }
+  .today-summary-group h3 span { font-size: .56em; }
+  .press-heading, .today-events-heading h2 { font-weight: 665; letter-spacing: -.04em; }
+  .today-summary-metadata {
+    --dateline-size: clamp(.84rem, 1.15cqi, 1rem);
+    font-variant-numeric: tabular-nums;
+    padding-block: .75rem;
+  }
+  .today-summary-metadata > div:not(.edition-markets) { flex-direction: column; gap: .22em; }
+  .today-summary-metadata > div:last-child { text-align: right; align-items: flex-end; }
+  .today-summary-metadata span { font: 600 clamp(.7rem, .96cqi, .81rem)/1.35 var(--mono); letter-spacing: .048em; }
+  .today-summary-metadata time { font-weight: 620; }
+  .today-summary-metadata .edition-markets {
+    display: grid;
+    grid-template-columns: auto 1px auto 1px auto;
+    column-gap: clamp(.8rem, 2.45cqi, 2.7rem);
+    font-size: clamp(.87rem, 1.24cqi, 1.08rem);
+    justify-content: space-evenly;
+    align-items: stretch;
+  }
+  .edition-markets b { background: var(--border); margin-block: .26rem; }
+  .edition-markets b::before { content: none; }
+  .edition-markets a {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: space-between;
+    justify-content: center;
+    gap: .17rem .38em;
+  }
+  .edition-markets a span { text-align: center; grid-column: 1 / -1; }
+  .edition-markets a strong:only-of-type:last-child { grid-column: 1 / -1; text-align: center; }
+  .edition-markets small { font-size: .8em; }
+  @container edition (46rem < width <= 65rem) {
+    .today-summary-metadata { grid-template-columns: 1fr auto 1fr; gap: .5rem; }
+    .today-summary-metadata .edition-markets { grid-area: auto; column-gap: 1.5cqi; font-size: 1.58cqi; }
+    .today-summary-metadata span { font-size: max(.65rem, 1.17cqi); letter-spacing: .02em; }
+    .today-summary-metadata time { font-size: max(.75rem, 1.45cqi); }
+  }
   .lead-plate {
     float: right;
     width: min(44%, 31rem);
     margin: 0 0 .15rem max(1rem, 1.65cqi);
   }
-  @container edition (max-width: 42rem) {
+  @container edition (max-width: 46rem) {
+    .today-summary-metadata { padding-block: .6rem; }
+    .today-summary-metadata span { font-size: clamp(.63rem, 2.78cqi, .74rem); letter-spacing: .01em; }
+    .today-summary-metadata time { font-size: clamp(.72rem, 3.6cqi, .9rem); }
     .today-summary-metadata .edition-markets {
       justify-content: space-around;
       width: 100%;
@@ -283,7 +339,9 @@
       border-top: 1px solid var(--border);
       gap: .26rem;
     }
-    .edition-markets a { flex-direction: column; align-items: center; gap: .27em; }
+    .edition-markets a { grid-template-columns: auto; justify-items: center; gap: .18rem; }
+    .edition-markets a strong { font-size: clamp(.75rem, 4cqi, 1.03rem); }
+    .edition-markets small { font-size: clamp(.68rem, 3.36cqi, .84rem); }
   }
   @container edition (max-width: 46rem) {
     .summary-columns { --section-space: 1.3rem; grid-template-columns: minmax(0, 1fr); }
@@ -295,7 +353,7 @@
     .with-sentiment .front-story h2 { font-size: clamp(1.8rem, 3.78cqi, 2.55rem); }
   }
   @container edition (max-width: 35rem) {
-    .front-story h2 { font-size: clamp(2rem, 10cqi, 3.25rem); }
+    .front-story h2 { font-size: clamp(1.9rem, 10.4cqi, 3.25rem); }
     .lead-plate { width: min(78%, 19rem); float: none; margin: 0 auto var(--story-gap); }
   }
 }
@@ -436,14 +494,69 @@
 .sentiment-period p { font: italic 450 1rem/1.32 var(--serif); margin-block: .5rem; }
 @media screen {
   .with-sentiment { grid-template-columns: minmax(0, 1fr) max(30%, 19rem); }
-  .sentiment-period h3 ~ h3 { margin-top: 2rem; }
+  .sentiment-column h2 { letter-spacing: -.037em; }
+  .sentiment-switch { margin-block: 1rem; border-color: #8f887b; }
+  .sentiment-switch label:not(:has(:checked)):hover { background: #80704c12; }
+  .sentiment-period h3 { display: flex; align-items: center; padding-bottom: .33rem; }
+  .sentiment-period h3 ~ h3 { margin-top: 1.85rem; }
+  .sentiment-period li { padding-block: .425rem; }
+  .sentiment-period li:has(.topic-open) { padding-block: 0; }
+  .sentiment-period .topic-open { padding-block: .425rem; }
+  .sentiment-period li:is(:hover,:focus-within):has(.topic-open) { background: #a68c5814; }
+  .sentiment-period .topic-open::after, .today-content .question-open::after {
+    flex: none;
+    width: .4em;
+    height: .4em;
+    border: solid currentColor;
+    border-width: 1.6px 1.6px 0 0;
+    margin: 0 .22em 0 0;
+    transform: translateY(-.14em) rotate(45deg);
+    content: "";
+  }
+  .sentiment-scale { --tone: #246753; --quiet: #aaa18e; }
+  .sentiment-scale > div { margin-block: .8rem .72rem; }
+  .sentiment-scale i { height: .72rem; background-color: var(--tone); }
+  .sentiment-scale i:nth-child(2) { background-color: var(--quiet); }
+  .sentiment-scale dl { font: 550 .82rem/1.35 var(--font); }
+  .sentiment-scale dt::before {
+    content: "";
+    display: inline-block;
+    width: .56em;
+    height: .56em;
+    vertical-align: .06em;
+    margin-right: .36em;
+    background: var(--tone);
+  }
+  .sentiment-scale dl div:nth-child(2) dt::before { background: var(--quiet); }
+  .sentiment-scale dl div:last-child dt::before { background: var(--accent); }
+  .sentiment-scale dd { font: 660 clamp(1.43rem, 2.1cqi, 1.92rem)/1.08 var(--serif); margin-top: .2em; }
+  @container edition (46rem < width <= 58rem) {
+    .with-sentiment { grid-template-columns: minmax(0, 1fr) 17rem; }
+    .with-sentiment .lead-plate { width: 46%; }
+  }
   .sentiment-column:not(:has(input[value="week"]:checked)) .sentiment-period:last-child,
   .sentiment-column:has(input[value="week"]:checked) .sentiment-period:first-child { display: none; }
   @container edition (max-width: 46rem) {
     .with-sentiment { grid-template-columns: minmax(0, 1fr); gap: 1.3rem; }
     .sentiment-column { padding: 1rem 0 0; border-left: 0; border-top: 4px double; }
     .sentiment-column h2 { font-size: 1.65rem; }
-    .sentiment-period li { padding-block: .5rem; }
+    .sentiment-period li, .sentiment-period .topic-open { padding-block: .68rem; }
+  }
+  /* At tablet widths the story fills the page. Give both parts of the
+     sentiment report a consistent reading order in the row below it. */
+  @container edition (35rem < width <= 46rem) {
+    .sentiment-column { display: grid; grid-template-columns: 1fr 46%; align-items: center; gap: .5rem 1rem; }
+    .sentiment-switch { margin: 0; }
+    .sentiment-periods { grid-column: 1 / -1; }
+    .sentiment-period { display: grid; grid-template-columns: 1fr 46%; grid-template-rows: auto 1fr; gap: 0 1rem; }
+    .sentiment-period h3 ~ h3 { grid-area: 1 / 2; margin-top: .83rem; }
+    .sentiment-period > :nth-child(2) { grid-area: 2 / 1; }
+    .sentiment-period > :nth-child(4) { grid-area: 2 / 2; }
+    .sentiment-scale dl { display: grid; }
+    .sentiment-scale dl div { display: flex; align-items: baseline; justify-content: space-between; padding-block: .4rem; }
+    .sentiment-scale dl div + div { border-top: 1px dotted var(--border); }
+    .sentiment-scale dt { font-size: .94rem; }
+    .sentiment-period li, .sentiment-period .topic-open { padding-block: .5rem; }
   }
 }
 @media print {

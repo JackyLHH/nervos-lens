@@ -46,7 +46,7 @@ function DownloadEdition({ files }: { files: EditionFiles }) {
   ];
   return (
     <>
-      <button type="button" aria-label="Download edition" title="Download edition" aria-haspopup="dialog"
+      <button type="button" aria-label="Download edition" aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}>
         <ToolIcon name="download" />
       </button>
@@ -83,7 +83,7 @@ function PrintEdition({ files }: { files: EditionFiles }) {
 
   return (
     <>
-      <button type="button" className="print-tool" aria-label="Print edition" title={loading ? "Preparing print…" : "Print edition"}
+      <button type="button" className="print-tool" aria-label={loading ? "Preparing print…" : "Print edition"}
         aria-busy={loading} disabled={loading} onClick={print}>
         <ToolIcon name="print" />
       </button>
@@ -132,7 +132,7 @@ function ShareEdition({ files }: { files: EditionFiles }) {
 
   return (
     <>
-      <button type="button" aria-label="Share edition" title="Share edition" aria-haspopup="dialog"
+      <button type="button" aria-label="Share edition" aria-haspopup="dialog"
         onClick={() => { setOpened(true); dialog.current?.showModal(); }}>
         <ToolIcon name="share" />
       </button>
@@ -184,18 +184,12 @@ export function ReadingTools({ files }: { files: EditionFiles | null }) {
   return (
     <div className="reading-tools" role="group" aria-label="Reading tools">
       <button type="button" className="type-switch" onClick={() => setLarger(value => !value)}
-        title={larger ? "Use standard text" : "Enlarge text"} aria-label="Enlarge text" aria-pressed={larger}>
+        aria-label={larger ? "Use standard text" : "Enlarge text"} aria-pressed={larger}>
         Aa
       </button>
       {files && <>
-        {files.home ? <>
-          <DownloadEdition files={files} key={files.markdown} />
-          <PrintEdition files={files} key={files.print} />
-        </> : (
-          <a className="pdf-tool" download={files.name + ".pdf"} href={files.pdf} title="Download PDF" aria-label="Download PDF">
-            <ToolIcon name="download" />
-          </a>
-        )}
+        <DownloadEdition files={files} key={files.markdown} />
+        {files.home && <PrintEdition files={files} key={files.print} />}
         <ShareEdition files={files} key={files.jpg} />
       </>}
     </div>
