@@ -5,9 +5,18 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-18T00:31:15.913Z";
+export const telegramSummaryUpdatedAt = "2026-12-19T00:39:44.188Z";
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    date: "2026-12-18",
+    messageCount: 63,
+    participantCount: 16,
+    paragraphs: [
+      "Participants discussed funding more community communications work. They suggested assessing contributor quality up front and finding ways for independent contributors and official channels to build on each other's work. Others invited builders to collaborate on a shared project.",
+      "Governance updates covered voting on QuotaCell and CKAutomata and a correction to KeyMe’s proposal record. A builder also shared an Android testnet prototype that runs a Fiber node on the phone.",
+    ],
+  },
   {
     date: "2026-12-17",
     messageCount: 66,
