@@ -2,16 +2,17 @@
 
 # Nervos Lens
 
-[**nervoslens.top**](https://nervoslens.top) · [Discussions](https://nervoslens.top/?view=feed) · [Archive](https://nervoslens.top/?view=digest) · [Methodology](https://nervoslens.top/?view=methodology)
+[**nervoslens.top**](https://nervoslens.top) · [Discussions](https://nervoslens.top/?view=feed) · [Analysis](https://nervoslens.top/?view=analysis) · [Archive](https://nervoslens.top/?view=digest) · [Methodology](https://nervoslens.top/?view=methodology)
 
 Nervos Lens is an independent English-language publication about the Nervos CKB ecosystem. Read the day's lead story, follow a proposal back to the forum, or see what developers and community members are discussing.
 
 ## Read the newspaper
 
 - **[Nervos Today](https://nervoslens.top)** opens with the top story and an illustrated front page. **[Community Sentiment](docs/community-sentiment.md)** compares hot topics and community mood for the issue date and the past seven days. The **Ecosystem Digest** groups updates by topic and links to the original posts. The homepage labels the newest **Telegram Summary** as **Latest available** and shows its own date. Archived issues and downloads include only a matching summary.
-- Select a **Hot Topic** marked › to see coverage from Today or the past seven days. Below Telegram Summary, **Open Questions** tracks recent questions about projects, funding and the network. Expand one to see dated evidence, responses and resolutions. These interactive features appear on the web only.
+- Select a **Hot Topic** marked › to see coverage from Today or the past seven days. Below Telegram Summary, **What to Watch** follows questions, events and milestones. Open a headline to see its timeline, sources, responses and outcomes. These interactive features appear on the web only.
 - **[Discussions](https://nervoslens.top/?view=feed)** opens on **All sources**, with X posts, new Nervos Talk topics and Reddit threads in order of publication, newest first. The default window is seven days. Switch to the past 24 hours or 30 days, or select a source to explore it. Telegram has a separate summary page.
-- **[Analysis](https://nervoslens.top/?view=analysis)** shows daily topic rankings, changes since the preceding UTC day and community mood. Its 30-day chart starts once the three-group reporting period spans 30 calendar days. Gaps stay visible.
+- **[Analysis](https://nervoslens.top/?view=analysis)** compares 7 or 30 UTC days of discussion activity, Telegram participation, editorial coverage, forum follow-ups, project mentions and price alongside sentiment. Select a date, source, project or category to inspect the evidence. Daily topic ranks and mood use the three-group series starting Dec 18, 2026. The 30-day mood chart preserves missing dates.
+- **What to Watch** on Analysis searches the retained 100-day archive for updates. **Developer Momentum** uses the [CKB Pulse monthly digest](https://pulse.lusocryptolabs.com/digest?p=month&lang=en) for live rolling 30-day GitHub rankings. Read the [methodology](https://nervoslens.top/?view=methodology#analysis) for definitions and limitations.
 - The **[Daily Briefing Archive](https://nervoslens.top/?view=digest)** keeps 100 days of issues, newest first. Each title uses the UTC reporting date, such as **Dec 17, 2026 Daily Briefing**. Open a cover to read the issue in a new tab or download a single-page A4 PDF, a high-resolution JPG or the Markdown text.
 
 Use **Share** to save a JPG or start a post on X. The draft includes the issue link. Attach the downloaded image before posting.

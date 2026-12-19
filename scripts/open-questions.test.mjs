@@ -30,3 +30,25 @@ test("no quota, no untracked resolutions, no Telegram substitution", () => {
   assert.throws(() => checkQuestions(context, draft({ ...question, sources: [telegramRef("Other")] })), /cited/);
   assert.equal(checkQuestions(context, draft({ ...question, sources: [telegramRef("Published")] })).updates, 1);
 });
+
+test("an ongoing event can have a milestone without implying an answer or resolution", () => {
+  const event = { ...question, question: "Wallet beta testing begins next week." };
+  const earlier = { ...draft(event), windowStart: "2026-12-17T00:00:00.000Z" };
+  const context = questionContext(day, { issues: [earlier] }, []);
+  assert.equal(checkQuestions(context, draft({ ...event, status: "updated", question: "Wallet testing has begun." })).updates, 1);
+  assert.throws(() => checkQuestions(context, draft({ ...event, id: "other", status: "updated" })), /start open/);
+});
+
+test("project feedback requires a known project, explicit stance and a public article link", () => {
+  const context = questionContext(day, { issues: [] }, [{ date: day, paragraphs: ["Public"] }]);
+  const issue = draft();
+  const feedback = { project: context.projectNames[0], stance: "negative", sources: [url] };
+  issue.highlights[0].detail = "One user reported a problem with " + feedback.project + ".";
+  issue.discussionNotes.projectFeedback = [feedback];
+  assert.equal(checkQuestions(context, issue).updates, 0);
+  for (const change of [{ project: "made-up-project" }, { project: context.projectNames[1] }, { sources: [telegramRef("Public")] },
+    { stance: "unknown" }, { sources: [] }, { raw: "private" }]) {
+    issue.discussionNotes.projectFeedback = [{ ...feedback, ...change }];
+    assert.throws(() => checkQuestions(context, issue));
+  }
+});

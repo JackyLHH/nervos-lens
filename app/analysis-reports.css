@@ -1,0 +1,107 @@
+.analysis-footnote, .mix-dates, .momentum-options, .price-reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .4rem .75rem;
+  color: var(--subtle);
+  font: 530 .86rem/1.4 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.analysis-footnote { border-top: var(--rule); padding-top: .65rem; margin-top: .65rem; }
+.analysis-footnote a, .mix-dates button:enabled { color: var(--accent-dark); font-weight: 650; }
+.analysis :is(.momentum-options, .mix-dates, .mix-bars, .mix-key) button {
+  background: none;
+  padding: 0;
+  border: 0;
+}
+.momentum-totals { display: flex; gap: 1rem; justify-content: space-between; margin: 1.15rem 0; }
+.momentum-totals div { display: grid; }
+.momentum-totals dt { font: var(--caption); text-transform: uppercase; color: var(--subtle); }
+.momentum-totals dd { grid-row: 1; font: 640 clamp(1.6rem, 3.1cqi, 2.45rem)/1 var(--serif); margin: 0; }
+.momentum-options { border-bottom: var(--rule); justify-content: flex-start; }
+.momentum-options span { margin-left:auto; }
+.momentum-options button { font-weight: 670; padding-block: .4rem; border-bottom: 2px solid transparent; }
+.momentum-options button[aria-pressed=true] { border-color: currentColor; color: var(--accent-dark); }
+.momentum-ranking, .mix-key { list-style: none; margin: 0; padding: 0; }
+.momentum-ranking li {
+  display: flex;
+  align-items: baseline;
+  gap: .7rem;
+  padding-block: .64rem;
+  font: 570 calc(1.15rem * var(--body-zoom))/1.23 var(--serif);
+}
+.momentum-ranking li + li, .mix-key li + li { border-top: 1px dotted var(--border); }
+.momentum-ranking li > span { color: var(--accent-dark); font: var(--caption); }
+.momentum-ranking a { overflow-wrap: anywhere; text-decoration: none; }
+.momentum-ranking a:hover { text-decoration: underline; }
+.momentum-ranking small { font: 520 .83rem/1 var(--font); color: var(--subtle); }
+.momentum-ranking b { margin-left: auto; font: 600 .95rem var(--mono); }
+.mix-bars {
+  display: flex;
+  gap: clamp(2px,.38cqi,6px);
+  margin-top: 1.1rem;
+  height: 6.8rem;
+  border-bottom: var(--rule);
+  background: linear-gradient(transparent calc(50% - .5px),var(--border) 50%,transparent calc(50% + .5px));
+}
+.mix-bars button { flex: 1; display: flex; flex-direction: column-reverse; align-items: stretch; }
+.mix-bars button:disabled { background: repeating-linear-gradient(130deg,transparent 0 5px,#80796a38 5px 6px); }
+.mix-bars button:enabled:is([aria-pressed=true],:hover) { outline: 1px solid; outline-offset: 1px; }
+.mix-dates { padding-block: .4rem; }
+.mix-dates button:disabled { color: var(--ink); }
+.mix-key button {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  grid-template-columns: .65rem minmax(0, 1fr) auto 3.2rem;
+  align-items: center;
+  gap: .55rem;
+  font: 510 calc(1.05rem * var(--body-zoom))/1.2 var(--serif);
+  padding-block: .47rem;
+}
+.mix-key button:enabled:hover span { text-decoration: underline; }
+.mix-key i { height: .65rem; }
+.mix-key strong, .mix-key small { text-align: right; font: 600 .87rem/1.4 var(--mono); }
+.mix-key small { color: var(--subtle); font-size: .81rem; }
+.price-reading { margin: 1.2rem 0; justify-content: flex-start; gap: .6rem 2rem; }
+.price-reading time { font: var(--caption); color: var(--accent-dark); }
+.price-reading strong { font: 610 1.4rem var(--serif); color: var(--ink); margin-left: .3em; }
+.price-reading small { font: inherit; margin-left: auto; }
+.price-plane { display: grid; grid-template-columns: 4.3rem 1fr; gap: .8rem; margin: 1rem 0 2.25rem; }
+.price-plane, .price-dates { color: var(--subtle); font: 530 .78rem/1.2 var(--mono); }
+.price-scale, .price-plots { position: relative; height: clamp(13rem, 24cqi, 19rem); }
+.price-scale span { position: absolute; right: 0; transform: translateY(-50%); }
+.price-scale span:nth-child(1) { top: 4%; }
+.price-scale span:nth-child(2) { top: 46%; }
+.price-scale span:nth-child(3) { top: 54%; }
+.price-scale span:nth-child(4) { top: 75%; }
+.price-scale span:nth-child(5) { top: 98%; }
+.price-plots { color: var(--ink); border-block: var(--rule); }
+.price-plots::after, .price-plots::before { content: ""; position: absolute; top: 75%; width: 100%; border-top: var(--rule); pointer-events: none; }
+.price-plots::before { top: 50%; border-top-style: dashed; }
+.price-plots svg { position: absolute; width: 100%; height: 50%; }
+.price-targets { position: absolute; inset: 0; display: flex; }
+.price-targets label { position: relative; flex: 1; }
+.price-targets input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; appearance: none; border-radius: 0; }
+.price-targets input:checked { background: #826a4519; }
+.price-targets input:hover { background: #826a4529; }
+.price-targets i { position: absolute; left: 50%; pointer-events: none; }
+.price-point { border: 1.5px solid; background: var(--surface); transform: translate(-50%, -50%); border-radius: 50%; width: .48rem; height: .48rem; }
+.price-targets input:checked ~ .price-point { background: currentColor; }
+.price-net { z-index: 1; width: min(70%, 3.5rem); transform: translateX(-50%); }
+.price-dates { position: absolute; inset: calc(100% + .5rem) 0 auto; }
+.price-dates span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.price-dates span:first-child { transform: translateX(-15%); }
+.price-dates span:last-child { transform: translateX(-85%); }
+.price-dates:has(:nth-child(8)) span:not(:first-child,:last-child,:nth-child(5n)) { display: none; }
+.price-dates:has(:nth-child(8)) span:nth-last-child(6) { display: none; }
+@container analysis (max-width: 42rem) {
+  .price-dates span:not(:first-child,:last-child,:nth-child(4),:nth-child(15)), .price-dates:has(:nth-child(8)) span:nth-child(4) { display: none; }
+  .price-plane { gap: .4rem; grid-template-columns: 3.6rem 1fr; font-size: .71rem; }
+  .price-reading { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+  .price-reading time { grid-column: 1 / -1; }
+  .price-reading strong { display: block; margin: .2rem 0 0; }
+  .price-reading small { grid-column: 1 / -1; margin-left: 0; }
+  .price-point { width: .37rem; height: .37rem; }
+}

@@ -54,3 +54,34 @@ export function analysisDays(issues: readonly PublishedDiscussionSummary[]): Ana
   }
   return days;
 }
+
+export function reportingDates(end: string, count: 7 | 30) {
+  const last = Date.parse(end);
+  return Array.from({ length: count }, (_, i) => new Date(last - (count - i - 1) * dayMs).toISOString().slice(0, 10));
+}
+
+// Keep missing editions distinct from published days with no stories. One
+// editorial entry is one story even when it cites multiple platforms.
+export function editionBreakdown(issues: readonly PublishedDiscussionSummary[], dates: readonly string[]) {
+  const byDate = new Map(issues.map(issue => [issue.windowStart.slice(0, 10), issue]));
+  return dates.map(date => {
+    const issue = byDate.get(date);
+    const stories = issue?.highlights;
+    const categorized = stories?.every(story => Boolean(story.category));
+    return { date, stories: categorized ? stories! : null, issueDay: issue?.windowEnd.slice(0, 10) };
+  });
+}
+
+export function priceSeries(dates: readonly string[], history: readonly AnalysisDay[],
+  quote: (date: string) => { closeUsd: number | null } | null) {
+  const byDate = new Map(history.map(d => [d.date, d]));
+  return dates.map(date => {
+    const close = quote(date)?.closeUsd;
+    const day = byDate.get(date);
+    return {
+      date, close: close && Number.isFinite(close) && close > 0 ? close : null,
+      balance: day?.mood ? day.mood.positive - day.mood.negative : null,
+      partial: !!day?.partial,
+    };
+  });
+}

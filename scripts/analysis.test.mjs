@@ -82,3 +82,29 @@ test("show up to 30 consecutive days ending on the newest issue, independent of 
   assert.equal(days.at(-1).previousAvailable, false);
   assert.equal(analysisDays([issue(2)]).length, 3);
 });
+
+import { reportingDates, editionBreakdown, priceSeries } from "../lib/analysis.ts";
+
+test("start and end include seven or thirty complete UTC days, even across years", () => {
+  assert.equal(reportingDates("2027-01-01", 7)[0], "2026-12-26");
+  assert.equal(reportingDates("2027-01-16", 30)[0], "2026-12-18");
+  assert.equal(reportingDates("2027-01-16", 30).at(-1), "2027-01-16");
+});
+
+test("one cross-platform story counts once, with no counts inferred for a missing edition", () => {
+  const dates = [0, 1, 2, 3].map(i => utc(i).slice(0, 10));
+  const rows = editionBreakdown([
+    {...issue(0), highlights: [{ category: "Others", urls: ["one", "two"] }]},
+    {...issue(2), highlights: []}, {...issue(3), highlights: [{detail: "Legacy"}]},
+  ], dates);
+  assert.deepEqual(rows.map(row => row.stories?.length), [1, undefined, 0, undefined]);
+  assert.equal(rows[0].issueDay, "2026-12-19");
+});
+
+test("price and net sentiment match on UTC day and retain independent gaps and a true zero", () => {
+  const dates = [-1, 0, 1, 2].map(n => utc(n).slice(0, 10));
+  const history = analysisDays([issue(-1), issue(0), issue(2, [], { mood: { positive: 40, neutral: 20, negative: 40 } })]);
+  const series = priceSeries(dates, history, d => d === dates[1] ? null : {closeUsd: .002});
+  assert.deepEqual(series.map(s => s.balance), [null, 50, null, 0]);
+  assert.deepEqual(series.map(s => s.close), [.002, null, .002, .002]);
+});

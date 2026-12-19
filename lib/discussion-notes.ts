@@ -6,10 +6,11 @@ type TopicSources = { name: string; sources: string[]; comparison?: string };
 type FollowUp = {
   id: string;
   question: string;
-  status: "open" | "responded" | "resolved";
+  status: "open" | "updated" | "responded" | "resolved";
   sources: string[];
 };
-export type DiscussionNotes = { topics: TopicSources[]; followUps: FollowUp[] };
+type ProjectFeedback = { project: string; stance: "positive" | "negative"; sources: string[] };
+export type DiscussionNotes = { topics: TopicSources[]; followUps: FollowUp[]; projectFeedback?: ProjectFeedback[] };
 
 type DiscussionStory = { detail: string; urls: string[] };
 type Coverage = { date: string; stories: DiscussionStory[] };
@@ -48,7 +49,16 @@ export function isDiscussionNotes(value: unknown, urls: Set<string>, telegramRef
       && refs.every(ref => typeof ref === "string" && (urls.has(ref)
         || (/^telegram:[0-9a-f]{16}$/.test(ref) && (!telegramRefs || telegramRefs.has(ref)))));
   }
-  return exact(value, ["topics", "followUps"])
+  // Only public briefing links can support a project-specific opinion. Keep
+  // Telegram paragraph references limited to coverage and follow-ups.
+  return (exact(value, ["topics", "followUps"]) || (
+    exact(value, ["topics", "followUps", "projectFeedback"])
+    && Array.isArray(value.projectFeedback) && value.projectFeedback.length <= 12
+    && value.projectFeedback.every(entry => exact(entry, ["project", "stance", "sources"])
+      && publicText(entry.project, 64) && (entry.stance === "positive" || entry.stance === "negative")
+      && validSources(entry.sources) && entry.sources.every(url => urls.has(url)))
+    && new Set(value.projectFeedback.map(entry => entry.project.toLowerCase() + ":" + entry.stance)).size === value.projectFeedback.length
+  ))
     && Array.isArray(value.topics) && value.topics.length <= 10
     && value.topics.every(item => (exact(item, ["name", "sources"]) || exact(item, ["name", "sources", "comparison"]))
       && publicText(item.name, 64) && validSources(item.sources)
@@ -58,17 +68,18 @@ export function isDiscussionNotes(value: unknown, urls: Set<string>, telegramRef
     && value.followUps.every(item => exact(item, ["id", "question", "status", "sources"])
       && publicText(item.id, 64) && /^[a-z][a-z0-9-]*$/.test(item.id)
       && publicText(item.question, 160) && validSources(item.sources)
-      && (item.status === "open" || item.status === "responded" || item.status === "resolved"))
+      && (item.status === "open" || item.status === "updated" || item.status === "responded" || item.status === "resolved"))
     && new Set(value.followUps.map(f => f.id)).size === value.followUps.length;
 }
 
 type Issue = Pick<PublishedDiscussionSummary, "windowStart" | "highlights" | "discussionNotes">;
 type Telegram = Pick<TelegramDailySummary, "date" | "paragraphs">;
+const dayMs = 86_400_000;
 
-export function discussionContext(issues: readonly Issue[], telegram: readonly Telegram[], end: string) {
+function discussionIndex(issues: readonly Issue[], telegram: readonly Telegram[], end: string) {
   const topics = new Map<string, TopicDay[]>();
   const threads = new Map<string, IssueThread>();
-  const weekStart = new Date(Date.parse(end) - 6 * 86400000).toISOString().slice(0, 10);
+  const weekStart = new Date(Date.parse(end) - 6 * dayMs).toISOString().slice(0, 10);
   // The archive is newest first. Never let a response change an earlier edition.
   for (const issue of issues) {
     const date = issue.windowStart.slice(0, 10);
@@ -100,7 +111,6 @@ export function discussionContext(issues: readonly Issue[], telegram: readonly T
       }
     }
     for (const { id, status, question, sources } of notes.followUps) {
-      if (date < weekStart && !threads.has(id)) continue;
       const entries = resolve(sources);
       if (!entries.length) continue;
       const thread: IssueThread = threads.get(id) ?? { id, question, updates: [] };
@@ -109,10 +119,37 @@ export function discussionContext(issues: readonly Issue[], telegram: readonly T
     }
   }
 
+  return { topics, threads: [...threads.values()], weekStart };
+}
+
+export function discussionContext(issues: readonly Issue[], telegram: readonly Telegram[], end: string) {
+  const { topics, threads, weekStart } = discussionIndex(issues, telegram, end);
   return {
     forTopic: (name: string, start: string) => (topics.get(name.toLowerCase()) ?? []).filter(day => day.date >= start),
-    threads: [...threads.values()].slice(0, 5),
+    threads: threads.filter(thread => thread.updates[0].date >= weekStart).slice(0, 5),
   };
 }
 
 export type DiscussionContext = ReturnType<typeof discussionContext>;
+
+// These are UTC reporting dates with retained evidence, not estimates of
+// when an event occurred. A resolution need not have a separate response.
+export function questionDates(thread: IssueThread) {
+  const oldestFirst = thread.updates.slice().reverse();
+  return {
+    first: oldestFirst[0].date,
+    response: oldestFirst.find(update => update.status === "responded")?.date,
+    resolution: oldestFirst.find(update => update.status === "resolved")?.date,
+  };
+}
+
+export function questionHistory(issues: readonly Issue[], telegram: readonly Telegram[], end: string, days: number) {
+  const start = Date.parse(end) - (days - 1) * dayMs;
+  const archive = issues.filter(issue => Date.parse(issue.windowStart) >= start);
+  const { threads } = discussionIndex(archive, telegram, end);
+  return threads.map(thread => ({
+    thread,
+    status: thread.updates[0].status,
+    daysSinceUpdate: (Date.parse(end) - Date.parse(thread.updates[0].date)) / dayMs,
+  }));
+}

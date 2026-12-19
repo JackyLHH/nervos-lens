@@ -1,0 +1,121 @@
+/* Use one key and scale for a chart and its daily readout. */
+.discussion-activity, .community-participation, .forum-follow-ups {
+  container: activity / inline-size;
+  --chart-teal: #256956;
+  --chart-blue: #3c6081;
+}
+.discussion-activity [data-color="x"] { --series: var(--ink); }
+:is(.discussion-activity,.community-participation) [data-color="nervos-talk"] { --series: var(--accent); }
+.discussion-activity [data-color="reddit"] { --series: var(--chart-blue); }
+:is(.discussion-activity,.community-participation) [data-color="telegram"] { --series: var(--chart-teal); }
+.community-participation .activity-series:not([data-bars]) { --series: var(--accent); }
+.activity-date, .activity-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  font: var(--caption);
+  color: var(--accent-dark);
+}
+.activity-date select, .activity-filter {
+  border: 1px solid var(--border);
+  background-color: transparent;
+  color: var(--ink);
+  font: var(--caption);
+  padding: .35rem .4rem;
+  cursor: pointer;
+}
+.activity-legend, .activity-stats {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  margin: 1.15rem 0 .7rem;
+  font: 570 .9rem/1.25 var(--font);
+}
+.activity-legend label {
+  color: var(--series);
+  cursor: pointer;
+  padding-inline-start: clamp(.8rem,2.25cqi,2rem);
+  border-left: var(--rule);
+}
+.activity-legend label:first-child { padding-left: 0; border-left: none; }
+.activity-legend label[data-checked="false"] { color: var(--subtle); }
+.activity-legend label[data-checked="false"] > span { text-decoration: line-through; }
+.activity-legend span {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding-bottom: .45rem;
+}
+.activity-legend input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--series); cursor: pointer; }
+.activity-legend strong, .activity-stats dd {
+  margin: 0;
+  font: 660 clamp(1.8rem,3.6cqi,2.9rem)/1 var(--serif);
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+.activity-legend em { display: block; color: var(--subtle); font: 500 .84rem/1.4 var(--font); }
+.activity-legend small { margin-left: .5rem; font: 580 .77rem/1.3 var(--mono); }
+.activity-stats { grid-template-columns: repeat(3,1fr); margin-bottom: .25rem; gap: .35rem; }
+.activity-stats dt { display: flex; align-items: center; gap: .4rem; font: 570 .85rem/1.25 var(--font); color: var(--subtle); margin-bottom: .4rem; }
+.activity-stats dt[data-color]::before { content: ""; width: .65rem; height: .65rem; background: var(--series); flex-shrink: 0; }
+.activity-stats dt[data-color="nervos-talk"]::before { border-radius: 50%; }
+.activity-plot {
+  position: relative;
+  margin: 1.8rem 1.2rem 2.4rem 2.65rem;
+  height: clamp(10rem,20cqi,16rem);
+  color: var(--subtle);
+  font: 520 .73rem/1 var(--mono);
+}
+.activity-rule, .activity-axis, .activity-series, .activity-hit, .activity-series svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.activity-rule { border-top: 1px dotted var(--border); }
+.activity-rule span { position: absolute; right: calc(100% + .6rem); transform: translateY(-50%); }
+.activity-axis { top: calc(100% + .7rem); }
+.activity-axis time { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.activity-series, .activity-series svg, .activity-hit { inset: 0; height: 100%; }
+.activity-series { color: var(--series); }
+.activity-series i { position: absolute; background: currentColor; }
+.activity-dot { width: .4rem; height: .4rem; transform: translate(-50%,50%); border-radius: 50%; }
+.activity-dot[data-current="true"] { width: .64rem; height: .64rem; box-shadow: 0 0 0 2px var(--surface); }
+.activity-bar { opacity: .55; transform: translateX(-50%); bottom: 0; min-height: 1px; }
+.activity-bar[data-current="true"] { opacity: 1; }
+.activity-break { position: absolute; inset-block: 0; border-left: 1px dashed var(--ink); }
+.activity-hit { display: flex; }
+.activity-hit input {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 0;
+}
+.activity-hit input:hover { background: #1d1c180d; }
+.activity-hit input:checked { background: linear-gradient(to right, transparent calc(50% - .5px), #1d1c1850 calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)), #1d1c1808; }
+.analysis-panel .activity-note { margin: .5rem 0 0; color: var(--subtle); font: 480 .85rem/1.5 var(--font); }
+.activity-replies { list-style: none; margin: .6rem 0 0; padding: 0; }
+.activity-replies li { padding: .8rem 0; border-top: 1px dotted var(--border); }
+.activity-replies a { display: block; overflow-wrap: anywhere; text-decoration: none; }
+.activity-replies span { display: block; color: var(--accent-dark); font: var(--caption); text-transform: uppercase; }
+.activity-replies strong, .activity-replies p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.activity-replies strong { margin-block: .22rem .14rem; font: 640 calc(1.19rem * var(--body-zoom))/1.16 var(--serif); }
+.activity-replies p { color: var(--subtle); font: 450 calc(1.02rem * var(--body-zoom))/1.32 var(--serif); }
+.activity-replies a:is(:hover,:focus-visible) strong { color: var(--accent-dark); text-decoration: underline; }
+.activity-pagination { display: flex; align-items: center; justify-content: space-between; border-top: var(--rule); font: var(--caption); }
+.activity-pagination button { background: transparent; border: none; padding: .75rem 0; }
+.activity-pagination button:not(:disabled):hover { color: var(--accent-dark); }
+.activity-pagination button:disabled { color: var(--subtle); cursor: default; opacity: .65; }
+@container activity (width < 45rem) {
+  .activity-legend { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 1rem; }
+  .activity-legend label:nth-child(3) { border: 0; padding: 0; }
+  .activity-legend em { font-size: .78rem; }
+}
+@container activity (width < 25rem) {
+  .activity-axis time:nth-child(even) { display: none; }
+  .activity-stats dt { font-size: .74rem; gap: .2rem; }
+  .activity-stats dt[data-color]::before { width: .43rem; height: .43rem; }
+  .activity-legend small { margin-left: .25rem; font-size: .68rem; }
+  .activity-plot { margin-inline: 2rem 1.2rem; }
+}

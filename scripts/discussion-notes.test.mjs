@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { discussionContext, isDiscussionNotes, telegramRef } from "../lib/discussion-notes.ts";
+import { discussionContext, isDiscussionNotes, questionDates, questionHistory, telegramRef } from "../lib/discussion-notes.ts";
+import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categories.ts";
 
 const x = "https://x.com/example/status/1";
 const talk = "https://talk.nervos.org/t/321/2";
@@ -134,4 +135,63 @@ test("stable IDs attach the earlier history to recent updates without leaking la
   assert.deepEqual(history("2026-12-25"), []);
   const legacy = { ...archive[0], discussionNotes: undefined };
   assert.deepEqual(discussionContext([legacy], [], "2026-12-18").threads, []);
+});
+
+test("the tracker retains quiet questions for 100 UTC days, without treating silence as a resolution", () => {
+  const end = "2026-12-18";
+  function older(days, id) {
+    const date = new Date(Date.parse(end) - days * 86400000).toISOString().slice(0, 10);
+    const row = issue(date);
+    row.discussionNotes.followUps[0].id = id;
+    return row;
+  }
+  const archive = [0, 1, 2, 3, 4, 5, 6, 7, 99, 100].map(n => older(n, "question-" + n));
+  assert.equal(discussionContext(archive, [], end).threads.length, 5);
+  const history = questionHistory(archive, [], end, discussionSummaryArchiveDays);
+  assert.deepEqual(history.map(t => t.daysSinceUpdate), [0, 1, 2, 3, 4, 5, 6, 7, 99]);
+  assert.ok(history.every(t => t.status === "open"));
+  assert.equal(history.at(-1).thread.id, "question-99");
+});
+
+test("first response and resolution use recorded dates, even after another response or reopening", () => {
+  const archive = [issue("2026-12-20"), issue("2026-12-18", "resolved"), issue("2026-12-17", "responded"),
+    issue("2026-12-16", "responded"), issue("2026-11-28")];
+  const lookup = date => questionHistory(archive, [], date, discussionSummaryArchiveDays)[0];
+  const current = lookup("2026-12-20");
+  assert.equal(current.status, "open");
+  assert.deepEqual(questionDates(current.thread), {
+    first: "2026-11-28", response: "2026-12-16", resolution: "2026-12-18",
+  });
+  assert.equal(lookup("2026-12-19").status, "resolved");
+  assert.equal(lookup("2026-12-17").status, "responded");
+  assert.equal(questionDates(lookup("2026-12-17").thread).resolution, undefined);
+  const [direct] = questionHistory([archive[1], archive[4]], [], "2026-12-18", discussionSummaryArchiveDays);
+  assert.equal(questionDates(direct.thread).response, undefined);
+});
+
+test("a withdrawn Telegram paragraph cannot supply evidence of a resolution", () => {
+  const end = "2026-12-18";
+  const confirmation = issue(end, "resolved");
+  confirmation.discussionNotes.followUps[0].sources = [ref];
+  const history = telegram => questionHistory([confirmation, issue("2026-12-01")], telegram, end, discussionSummaryArchiveDays);
+  assert.equal(history([{ date: end, paragraphs: [paragraph] }])[0].status, "resolved");
+  const [previous] = history([{ date: end, paragraphs: ["Corrected text"] }]);
+  assert.equal(previous.status, "open");
+  assert.equal(previous.daysSinceUpdate, 17);
+});
+
+test("a watch item can report progress without being a question, reply or resolution", () => {
+  const day = "2026-12-18";
+  const current = issue(day, "updated");
+  const previous = issue("2026-12-12");
+  const label = "Fiber Studio ships its first Android testnet build.";
+  current.discussionNotes.followUps[0].question = label;
+  previous.discussionNotes.followUps[0].question = "Fiber Studio is testing a mobile wallet.";
+  assert.ok(isDiscussionNotes(current.discussionNotes, cited, new Set([ref])));
+  const history = [current, previous];
+  const [latest] = questionHistory(history, [], day, discussionSummaryArchiveDays);
+  assert.equal(latest.thread.question, label);
+  assert.equal(latest.status, "updated");
+  assert.deepEqual(questionDates(latest.thread), { first: "2026-12-12", response: undefined, resolution: undefined });
+  assert.equal(discussionContext(history, [], "2026-12-12").threads[0].question, previous.discussionNotes.followUps[0].question);
 });

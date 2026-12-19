@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
-import type { IssueThread, TopicDay } from "../lib/discussion-notes";
+import { questionDates, type IssueThread, type TopicDay } from "../lib/discussion-notes";
 import "./discussion-notes.css";
 
 function platform(url: string) {
@@ -26,67 +26,97 @@ function SourceNotes({ date, stories }: TopicDay) {
   ));
 }
 
-export type TopicSelection = { name: string; start: string; end: string; days: TopicDay[] };
-
-export function TopicDialog({ topic, onClose }: { topic: TopicSelection; onClose: () => void }) {
+function CoverageDialog({ title, dateline, className = "", onClose, children }: {
+  title: string; dateline: string; className?: string; onClose: () => void; children: ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  const { name, start, end, days } = topic;
   useEffect(() => {
     const node = dialog.current;
     if (node && !node.open) node.showModal();
   }, []);
   return (
-    <dialog className="edition-dialog topic-dialog" ref={dialog} aria-labelledby={heading} onClose={onClose}
+    <dialog className={`edition-dialog topic-dialog ${className}`} ref={dialog} aria-labelledby={heading} onClose={onClose}
       onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
       <section className="topic-sheet">
         <header className="topic-heading">
           <button type="button" className="share-dismiss" aria-label="Close" onClick={() => dialog.current?.close()}>×</button>
-          <p className="share-dateline">Related coverage · {start !== end && formatBriefingDate(start) + " – "}{formatBriefingDate(end)}</p>
-          <h2 id={heading}>{name}</h2>
+          <p className="share-dateline">{dateline}</p>
+          <h2 id={heading}>{title}</h2>
         </header>
-        {days.map(({ date, comparison, stories }) => (
-          <div className="topic-day" key={date}>
-            {start !== end && <h3><time dateTime={date}>{formatBriefingDate(date)}</time></h3>}
-            {comparison && <p className="topic-comparison">{comparison}</p>}
-            <SourceNotes date={date} stories={stories} />
-          </div>
-        ))}
+        {children}
       </section>
     </dialog>
   );
 }
 
-const statusLabel = { open: null, responded: "Response received", resolved: "Resolved" };
+export type TopicSelection = { name: string; start: string; end: string; days: TopicDay[] };
+
+export function TopicDialog({ topic, onClose }: { topic: TopicSelection; onClose: () => void }) {
+  const { name, start, end, days } = topic;
+  const period = (start !== end ? formatBriefingDate(start) + " – " : "") + formatBriefingDate(end);
+  return (
+    <CoverageDialog title={name} dateline={`Related coverage · ${period}`} onClose={onClose}>
+      {days.map(({ date, comparison, stories }) => (
+        <div className="topic-day" key={date}>
+          {start !== end && <h3><time dateTime={date}>{formatBriefingDate(date)}</time></h3>}
+          {comparison && <p className="topic-comparison">{comparison}</p>}
+          <SourceNotes date={date} stories={stories} />
+        </div>
+      ))}
+    </CoverageDialog>
+  );
+}
+
+const statusLabel = { open: null, updated: "Updated", responded: "Response received", resolved: "Resolved" };
+
+export function QuestionDialog({ thread, onClose }: { thread: IssueThread; onClose: () => void }) {
+  const { first, response, resolution } = questionDates(thread);
+  return (
+    <CoverageDialog className="question-dialog" title={thread.question} dateline="Timeline · UTC" onClose={onClose}>
+      {thread.updates.length > 1 && (
+        <dl className="question-milestones">
+          <div><dt>First recorded</dt><dd>{formatBriefingDate(first)}</dd></div>
+          {response && <div><dt>First response</dt><dd>{formatBriefingDate(response)}</dd></div>}
+          {resolution && <div><dt>First resolution</dt><dd>{formatBriefingDate(resolution)}</dd></div>}
+        </dl>
+      )}
+      {thread.updates.map(({ date, status, stories }) => (
+        <div className="topic-day" key={date}>
+          <h3>
+            <time dateTime={date}>{formatBriefingDate(date)}</time>
+            {statusLabel[status] && ` · ${statusLabel[status]}`}
+          </h3>
+          <SourceNotes date={date} stories={stories} />
+        </div>
+      ))}
+    </CoverageDialog>
+  );
+}
 
 export function FollowUps({ threads }: { threads: IssueThread[] }) {
   const heading = useId();
+  const [selected, select] = useState<string | null>(null);
+  const active = threads.find(thread => thread.id === selected);
   if (!threads.length) return null;
   return (
     <section className="follow-ups" aria-labelledby={heading}>
-      <h2 className="press-heading" id={heading}>Open Questions</h2>
+      <h2 className="press-heading" id={heading}>What to Watch</h2>
       <ul className="today-summary-items" role="list">
         {threads.map(({ id, question, updates }) => (
           <li key={id}>
-            <details>
-              <summary>
+            <p>
+              <button className="question-open" type="button" aria-haspopup="dialog"
+                onClick={event => { event.currentTarget.focus({ preventScroll: true }); select(id); }}>
                 <span>{question}{updates[0].status !== "open" && (
                   <span className="follow-status"> {statusLabel[updates[0].status]}</span>
                 )}</span>
-              </summary>
-              {updates.map(({ date, status, stories }) => (
-                <div className="follow-update" key={date}>
-                  <h3>
-                    <time dateTime={date}>{formatBriefingDate(date)}</time>
-                    {updates.length > 1 && status !== "open" && ` · ${statusLabel[status]}`}
-                  </h3>
-                  <SourceNotes date={date} stories={stories} />
-                </div>
-              ))}
-            </details>
+              </button>
+            </p>
           </li>
         ))}
       </ul>
+      {active && <QuestionDialog thread={active} onClose={() => select(null)} />}
     </section>
   );
 }

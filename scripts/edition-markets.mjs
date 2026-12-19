@@ -20,6 +20,17 @@ export function marketDays(archive) {
   return [...days].sort();
 }
 
+// Use the same market response to fill the chart even if the newspaper
+// archive is younger than a month or skips a date.
+export function analysisMarketDays(archive) {
+  const days = marketDays(archive);
+  const latest = days.at(-1);
+  if (!latest) return [];
+  const chart = Array.from({ length: 30 }, (_, i) =>
+    new Date(Date.parse(latest) - i * 86400000).toISOString().slice(0, 10));
+  return [...new Set([...days, ...chart])].sort();
+}
+
 export function matchFigures(day, chart, statistics, previous = {}) {
   // CoinGecko's table uses the opening market cap and the *closing* price.
   // Only take exact UTC boundaries, never the extra intraday point.
@@ -51,8 +62,10 @@ export async function collectMarkets(refresh = false) {
   const file = new URL("../data/edition-markets.json", import.meta.url);
   const saved = JSON.parse(await readFile(file, "utf8"));
   const archive = JSON.parse(await readFile(new URL("../data/discussion-summary.json", import.meta.url), "utf8"));
-  const days = marketDays(archive);
-  const missing = key => refresh || days.some(day => !positive(saved[day]?.[key]));
+  const days = analysisMarketDays(archive);
+  const editionDates = new Set(marketDays(archive));
+  const missing = key => refresh || days.some(day =>
+    (key === "closeUsd" || editionDates.has(day)) && !positive(saved[day]?.[key]));
   const [chart, statistics] = await Promise.all([
     missing("closeUsd") || missing("marketCapUsd") ? load(marketEndpoint, { Accept: "application/json" }) : null,
     missing("hashRatePhs") ? load(hashEndpoint, {
@@ -61,7 +74,7 @@ export async function collectMarkets(refresh = false) {
   ]);
   const snapshot = Object.fromEntries(days.map(day => [day, matchFigures(day, chart, statistics, saved[day])]));
   for (const [day, row] of Object.entries(snapshot)) {
-    const absent = Object.keys(row).filter(key => row[key] === null);
+    const absent = Object.keys(row).filter(key => (key === "closeUsd" || editionDates.has(day)) && row[key] === null);
     if (absent.length) console.warn(day, "Missing figures:", absent.join(", "));
   }
   if (JSON.stringify(snapshot) !== JSON.stringify(saved)) {

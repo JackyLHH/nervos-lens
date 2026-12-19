@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { activityDays, dailyChange, forumFollowUps } from "../lib/analysis-activity.ts";
+
+const end = "2026-12-18";
+const opening = { source: "nervos-talk", id: "t:2", publishedAt: "2026-12-17T23:59:59Z", replyCount: 500 };
+const reply = { id: 13, url: "https://talk.nervos.org/t/2/13", postNumber: 13, isTopicAuthor: true,
+  publishedAt: "2026-12-18T00:00:00Z", summary: "Week one progress update" };
+const day = (date, messageCount, participantCount) => ({ date, messageCount, participantCount });
+const post = (source, id, publishedAt) => ({ source, id, publishedAt });
+
+test("UTC activity includes posts and real replies once, independent of the thread's total count", () => {
+  const items = [
+    { ...opening, talkReplies: [reply, reply, { ...reply, postNumber: 1, id: 14 }] },
+    { ...opening, talkReplies: [reply] },
+    { ...opening, id: "older", publishedAt: "2022-01-01", talkReplies: [
+      { ...reply, id: 15, publishedAt: "2026-12-18T10:30:00-03:30" },
+      { ...reply, id: 16, publishedAt: "2026-12-19T00:00:00Z" },
+    ] },
+    post("x", 1, "2026-12-19T01:00:00+03:00"), post("x", 1, end),
+    post("reddit", 1, end), post("telegram", 1, end), post("x", 2, "not-a-date"),
+    post("x", 3, "2026-12-12T00:00:00Z"), post("x", 4, "2026-12-11T23:59:59Z"),
+  ];
+  const rows = activityDays(items, [day(end, 63, 16)], end, 7);
+  assert.equal(rows.length, 7);
+  assert.equal(rows[0].date, "2026-12-12");
+  assert.equal(rows[0].counts.x, 1);
+  assert.equal(rows.at(-2).topics, 1);
+  assert.equal(rows.at(-2).counts["nervos-talk"], 1);
+  assert.equal(rows.at(-1).topics, 0);
+  assert.equal(rows.at(-1).replies, 2);
+  assert.equal(rows.at(-1).participants, 16);
+  assert.deepEqual(rows.at(-1).counts, { x: 1, reddit: 1, "nervos-talk": 2, telegram: 63 });
+});
+
+test("explicit Telegram zero differs from missing coverage and participants are daily only", () => {
+  const rows = activityDays([], [day(end, 0, 0), day("2026-12-16", 41, 24)], end, 30);
+  assert.equal(rows.length, 30);
+  assert.equal(rows[0].date, "2026-11-19");
+  assert.equal(rows.at(-1).counts.telegram, 0);
+  assert.equal(rows.at(-1).participants, 0);
+  assert.equal(rows.at(-2).participants, null);
+  assert.ok(Object.values(rows.at(-2).counts).every(n => n === null));
+  assert.equal(rows.at(-3).participants, 24);
+});
+
+test("do not fabricate a growth rate across gaps, zero bases, estimated Reddit dates or Telegram changes", () => {
+  const [a, b, c, d] = activityDays([
+    post("reddit", 1, "2026-12-17"), { ...post("reddit", 2, end), publishedAtEstimated: true },
+  ], [day("2026-12-15", 0, 0), day("2026-12-16", 4, 2), day("2026-12-17", 7, 2), day(end, 5, 3)], end, 7).slice(-4);
+  assert.equal(dailyChange(b, a, "telegram", end, []), null);
+  assert.equal(dailyChange(c, b, "telegram", end, []), .75);
+  assert.equal(dailyChange(c, b, "telegram", end, [b.date]), null);
+  assert.equal(dailyChange(c, b, "telegram", end, [c.date]), null);
+  assert.equal(dailyChange(c, a, "telegram", end, []), null);
+  assert.equal(dailyChange(d, c, "telegram", end, []), null);
+  assert.equal(dailyChange(d, c, "reddit", end, []), null);
+  assert.equal(dailyChange(d, c, "x", end, []), null);
+});
+
+test("an older topic means earlier than its reply's own UTC day, including within the selected week", () => {
+  const sameDay = { ...reply, id: 11, publishedAt: "2026-12-17T23:59:59.999Z" };
+  const later = { ...reply, id: 14, url: "https://talk.nervos.org/t/2/14",
+    publishedAt: "2026-12-18T09:00:00Z", isTopicAuthor: false, summary: "When will voting start?" };
+  const topics = [{ ...opening, talkReplies: [sameDay, reply, later, reply] }];
+  const result = forumFollowUps(topics, end, 7, [
+    { windowStart: end, highlights: [{ urls: [reply.url, "https://talk.nervos.org/t/2"] }] },
+    { windowStart: "2026-12-19", highlights: [{ urls: [later.url] }] },
+  ]);
+  assert.deepEqual(result.map(r => [r.reply.id, r.kind, r.picked, r.reply.isTopicAuthor]), [
+    [14, "Question", false, false], [13, "Update", true, true],
+  ]);
+  assert.equal(forumFollowUps(topics, "2026-12-17", 7).length, 0);
+  assert.equal(forumFollowUps(topics, "2026-12-25", 7).length, 0);
+});
+
+test("an edited title and missing excerpt never classify an ordinary reply as progress", () => {
+  const [item] = forumFollowUps([{ ...opening, title: "Progress update", talkReplies: [{ ...reply, summary: null }] }], end, 30);
+  assert.equal(item.kind, "Reply");
+  assert.equal(item.picked, false);
+});
