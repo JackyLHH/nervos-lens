@@ -51,12 +51,13 @@ export function DailyDigest({ issues, day }: DailyDigestProps) {
                 <a href={`${archiveHref}&day=${routeDay}`} target="_blank" rel="noopener noreferrer">
                   <span className="digest-cover">
                     <Image src={cover} fill alt=""
-                      sizes="(max-width: 590px) 90vw, (max-width: 800px) 43vw, (max-width: 1030px) 28vw, (max-width: 1720px) 20vw, 330px" />
+                      sizes="(max-width: 429px) 44vw, (max-width: 555px) 30vw, (max-width: 685px) 22vw, (max-width: 809px) 18vw, (max-width: 989px) 15vw, (max-width: 1720px) 11vw, 190px" />
                   </span>
                   <span className="digest-issue-title">
-                    <time dateTime={reportingDay}>{formatBriefingDate(reportingDay)}</time> Daily Briefing
+                    <time dateTime={reportingDay}>{formatBriefingDate(reportingDay)}</time>
                     <span aria-hidden="true">↗</span>
                   </span>
+                  <span className="sr-only">Open briefing in a new tab</span>
                 </a>
               </li>
             ))}
