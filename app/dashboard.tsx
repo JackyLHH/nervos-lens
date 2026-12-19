@@ -3,20 +3,20 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
+import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, type SourceId, type Topic } from "../lib/briefing";
 import { siteArchiveIssues } from "../lib/briefing-archive";
 import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
 import { editionFiles, telegramSummaryTitle } from "../lib/edition";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
-import { isInDiscussionWindow } from "../lib/discussion-window";
-import { countTalkActivity, selectTalkTopics, type TalkMode } from "../lib/talk-feed";
+import { discussionDayMs, isInDiscussionWindow } from "../lib/discussion-window";
+import { countTalkActivity, countTalkReplies, matchesTalkTopic, selectTalkTopics, type TalkMode } from "../lib/talk-feed";
 import { Analysis } from "./analysis";
 import { Methodology } from "./methodology";
 import { DailyDigest } from "./daily-digest";
 import { AudienceTracker } from "./audience-tracker";
 import { EventDetail } from "./event-detail";
-import { defaultFeedAgeRange, FeedAgeFilter, type FeedAgeRange } from "./feed-age-filter";
+import { defaultFeedAgeRange, FeedAgeFilter, FeedResultCount, type FeedAgeRange } from "./feed-age-filter";
 import { PlatformIcon, SourceStats, TelegramSourceStats, XSourceStats, type CollectionCounts } from "./source-stats";
 import { LensMark, ReadingTools } from "./press-tools";
 import { TelegramSummary } from "./telegram-summary";
@@ -291,20 +291,24 @@ export default function Dashboard({ publishedIssues, activity }: {
   const normalizedQuery = query.trim().toLowerCase();
   const feedAgeRange = feedAgeSelection?.source === sourceId ? feedAgeSelection.range : defaultFeedAgeRange;
   const rangeDays = feedAgeRange.days;
-  const topics = useMemo(() => {
-    if (isTalkFeed) return now !== null && snapshot
-      ? selectTalkTopics(snapshot.items, now, rangeDays, talkMode, normalizedQuery) : [];
+  const rangeTopics = useMemo(() => {
+    if (view !== "feed" || now === null || sourceId === "telegram") return [];
+    if (isTalkFeed) return snapshot ? selectTalkTopics(snapshot.items, now, rangeDays, talkMode) : [];
     const matching = [...overviewTopics, ...(redditSnapshot?.items ?? [])].filter((topic) => {
-      const matchesSource = isAllFeed ? allFeedSources.has(topic.source) : sourceId === "all" || topic.source === sourceId;
-      const attribution = topic.subreddit ? `r/${topic.subreddit}` : topic.author ? `@${topic.author}` : "";
-      return matchesSource &&
-        (now === null || isInDiscussionWindow(topic.publishedAt, now, rangeDays)) &&
-        `${topic.title} ${attribution}`.toLowerCase().includes(normalizedQuery);
+      const matchesSource = isAllFeed ? allFeedSources.has(topic.source) : topic.source === sourceId;
+      return matchesSource && isInDiscussionWindow(topic.publishedAt, now, rangeDays);
     });
     return isAllFeed || isRedditView
       ? matching.sort((first, second) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt) || first.id.localeCompare(second.id))
       : matching.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
-  }, [overviewTopics, redditSnapshot, isAllFeed, isRedditView, sourceId, normalizedQuery, now, rangeDays, isTalkFeed, talkMode, snapshot]);
+  }, [view, overviewTopics, redditSnapshot, isAllFeed, isRedditView, sourceId, now, rangeDays, isTalkFeed, talkMode, snapshot]);
+  // Count every match in the selected window, independently of sorting and
+  // the number of X embeds mounted by the card view.
+  const topics = useMemo(() => !normalizedQuery ? rangeTopics : rangeTopics.filter(topic => {
+    if (isTalkFeed) return matchesTalkTopic(topic, normalizedQuery);
+    const attribution = topic.subreddit ? `r/${topic.subreddit}` : topic.author ? `@${topic.author}` : "";
+    return `${topic.title} ${attribution}`.toLowerCase().includes(normalizedQuery);
+  }), [rangeTopics, isTalkFeed, normalizedQuery]);
   const showsTopicCount = isForumView && (snapshot !== null || (isAllFeed && (xSnapshot !== null || redditAvailable)));
   const feedLoading = (isForumView && loading) || ((isAllFeed || isXView) && xLoading)
     || ((isAllFeed || isRedditView) && redditLoading);
@@ -347,14 +351,19 @@ export default function Dashboard({ publishedIssues, activity }: {
     const showsXPostCount = isXView && xConnected && now !== null;
     const countLabel = showsXPostCount || (isRedditView && redditAvailable) ? "post"
       : showsTopicCount ? isAllFeed ? "discussion" : "topic" : null;
+    const xTruncated = (isXView || isAllFeed) && now !== null && !!xSnapshot?.hasMore
+      && !xSnapshot.items.some(item => Date.parse(item.publishedAt) < now - rangeDays * discussionDayMs);
+    const partial = xTruncated || (isForumView && snapshot?.collection?.complete === false)
+      || (isAllFeed && (!xConnected || !redditAvailable || !snapshot));
     const searchPlaceholder = isRedditView ? "Search titles or communities" : "Search topics or authors";
     return (
       <>
         <div className="feed-toolbar">
           <div className="feed-scope">
             <h2>{sourceId === "all" ? "All sources" : feedTitles[sourceId]}</h2>
-            {countLabel && (
-              <span className="topic-count">{topicCountFormat.format(topics.length)} {countLabel}{topics.length === 1 ? "" : "s"}</span>
+            {countLabel && !feedLoading && now !== null && (
+              <FeedResultCount count={topics.length} total={normalizedQuery ? rangeTopics.length : undefined}
+                noun={countLabel} partial={partial} replies={isTalkFeed ? countTalkReplies(topics) : undefined} />
             )}
             {isAllFeed && topics.length > 0 && <span className="discussion-sort-order">Newest first</span>}
           </div>
@@ -378,8 +387,8 @@ export default function Dashboard({ publishedIssues, activity }: {
             )}
           </div>
         </div>
-        {isXView && xSnapshot?.hasMore && (
-          <p className="x-sort-note">Only the most recent posts fit in the current X snapshot.</p>
+        {xTruncated && (
+          <p className="x-sort-note">Some older X posts may be missing from this period.</p>
         )}
       </>
     );
@@ -552,7 +561,8 @@ export default function Dashboard({ publishedIssues, activity }: {
                   ? "Reddit could not refresh. Showing the latest available posts."
                   : "Reddit collection is temporarily unavailable."}</p>
               )}
-              {sourceId === "telegram" ? <TelegramSummary /> : (
+              {sourceId === "telegram" ? <TelegramSummary range={feedAgeRange}
+                onRangeChange={(range) => setFeedAgeSelection({ source: sourceId, range })} /> : (
                 <section className="feed-panel" aria-label="Topic list" aria-busy={feedLoading}>
                   {renderFeed()}
                 </section>

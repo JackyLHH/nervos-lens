@@ -54,7 +54,7 @@ The [Vercel schedule](../vercel.json) covers the forum refresh, Reddit searches 
 
 ### Analysis retention
 
-Analysis covers 60 UTC dates. The website lists the latest 17 published editions. The [public archive](https://github.com/JackyLHH/nervos-lens-archive) has no automatic expiry. The three public feeds expire records by each post or reply timestamp after 60 rolling days. The Discussions controls and card counts remain 24 hours, seven days and 30 days. CKB Pulse supplies its own monthly rankings.
+Analysis covers 60 UTC dates. The website lists the latest 17 published editions. The [public archive](https://github.com/JackyLHH/nervos-lens-archive) has no automatic expiry. The three public feeds expire records by each post or reply timestamp after 60 rolling days. Discussions opens on seven days and also offers 24 hours, 30 days and 60 days. Totals follow the selected range, forum mode and search. Source cards always show 24 hours, seven days and 30 days. CKB Pulse supplies its own monthly rankings.
 
 The daily `--append` command records `dailyActivity` from verified pre-selection totals. It saves counts and coverage flags only. Never derive totals from the selected stories. Older editions without these fields use available public records. Missing records must not become artificial zeroes. The existing archive expiry removes the associated metrics with each expired date. The separate Telegram daily summaries provide aggregate participant and message counts.
 
@@ -119,6 +119,24 @@ The optional `/admin` archive accepts one Telegram Desktop single-chat `result.j
 Choose **Archive** to open the [Daily Briefing Archive](https://nervoslens.top/?view=digest). Check that the newest cover, issue heading and Markdown title all use the same UTC reporting date, for example **Dec 17, 2026 Daily Briefing**. Keep the archive URL `/?view=digest` and its analytics path `/daily-briefing` stable.
 
 The maintainer's Codex desktop task is scheduled to start at 00:30 UTC and covers the previous UTC calendar day. Publication follows validation and deployment. The visible title and downloaded filenames use that day's date. The preparation script's `--date` option and the website's `day` query parameter use the **exclusive end date**, one day later.
+
+### Preserve public editions
+
+A separate macOS LaunchAgent runs on Mondays at 10:00 Beijing time (02:00 UTC). It copies the previous Monday through Sunday UTC to the [permanent archive](https://github.com/JackyLHH/nervos-lens-archive). The daily 00:30 UTC publisher and 01:30 UTC check do not write to this repository.
+
+To install or update the job on the signed-in Mac, keep the system time zone set to Beijing and run `/bin/bash scripts/install-archive-agent.sh` from a reviewed publisher checkout after `npm ci`. The job uses Node 24, local GitHub credentials and a dedicated Git checkout outside Documents. It calls no AI service and stores no credentials in the project. Reinstall after changing archive scripts or the reporting schema.
+
+The script reads [the public issue index](https://nervoslens.top/editions/briefings.json) and checks the contents of earlier editions still in the 17-issue window. It skips complete, unchanged editions, verifies dated files, fills gaps and uses the same UTC reporting date for all four files. A missing date never becomes a fabricated issue. Each new PDF must be one A4 page. The matching `analysis.json` includes aggregate figures and the hash of the briefing JSON. Raw messages, private collection files and secrets stay out of the repository. Live CKB Pulse monthly rankings are not historical daily observations.
+
+An isolated worktree protects the archive checkout. A failed download or verification does not publish a partial batch. The script only pushes fast-forward updates. It never expires older files. Revisions remain in Git history. After verifying the remote commit, it checks all dates since the first publication against the cutoff. Missing dates are logged and cause exit code 2 after available issues have been preserved. The next run checks them again. Investigate older gaps before they leave the 17-issue download window.
+
+Check `launchctl print "gui/$UID/com.nervoslens.weekly-archive"` and `~/Library/Application Support/Nervos Lens/Archive/weekly.log`. The last audit is in `nervos-lens-archive/.git/archive-status.json` under that directory. For a manual retry, use `launchctl kickstart "gui/$UID/com.nervoslens.weekly-archive"`. This does not republish the website.
+
+### Delivery and retention
+
+Vercel preview deployments are configured for one day and production deployments for seven days. These settings are independent of the 17-issue website and 60-day Analysis windows. Public X and Reddit reads share a five-minute cache with invalidation on writes. The publisher keeps a local copy of the latest front page and generates small WebP covers for the list.
+
+The [media workflow](../.github/workflows/edition-archive.yml) publishes the latest 17 issues to GitHub Pages. It validates the size, signatures and checksums of public images and PDFs. A Vercel build can use older downloads from that mirror only when their inputs, template and artwork match. When the index is missing or a template has changed, that build keeps its own full copies until a later matching build. The media mirror and temporary deployments may expire without removing the permanent archive above.
 
 ### Prepare the evidence
 

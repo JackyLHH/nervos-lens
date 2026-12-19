@@ -1,5 +1,6 @@
 // Run from the publisher checkout. Only the public editions and index are copied.
 // Git review, commits and pushes belong to the calling task.
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, lstat, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
@@ -9,6 +10,7 @@ import { isCommunitySentiment } from '../lib/community-sentiment.ts';
 import { siteOrigin } from '../lib/site-origins.ts';
 
 const formats = ['pdf', 'md', 'json'];
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const stem = day => 'Nervos-Today-' + day;
 const folder = day => day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day;
 const nextDay = day => new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10);
@@ -20,12 +22,15 @@ function validDate(day) {
     && new Date(day).toISOString().slice(0, 10) === day;
 }
 
-function publishedDates(bytes) {
+function publishedDates(bytes, through) {
   const data = JSON.parse(bytes);
-  const { dates } = data ?? {};
+  const { dates, editionSha256 = {} } = data ?? {};
   if (data?.version !== 1 || !Array.isArray(dates) || dates.length < 1 || dates.length > siteArchiveLimit
     || new Set(dates).size !== dates.length || !dates.every(validDate)) throw new Error('Invalid briefing index.');
-  return dates.sort().reverse();
+  if (!editionSha256 || typeof editionSha256 !== 'object' || Array.isArray(editionSha256)
+    || Object.entries(editionSha256).some(([day, hash]) => !dates.includes(day)
+      || typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) throw new Error('Invalid briefing index hashes.');
+  return { days: dates.filter(day => through === undefined || day <= through).sort().reverse(), editionSha256 };
 }
 
 async function download(fetcher, path, type, limit = 1024 * 1024) {
@@ -148,7 +153,7 @@ function readme(days, analysis) {
     'Dates refer to the reporting day in UTC. Previous revisions remain in Git history.', '',
     '**Latest · ' + latest + '**  —  ' + links.join(' · '), '',
     '## Archive · ' + days.length + (days.length === 1 ? ' issue' : ' issues'), '',
-    'Select a day to open the edition folder or choose Analysis for its daily statistics.', '',
+    'Select a day to open its folder. The last column links to a snapshot of the daily figures. Missing observations remain unknown. Coverage flags identify partial inputs.', '',
   ];
   for (const [year, issues] of Object.entries(Object.groupBy(days, day => day.slice(0, 4))).reverse()) {
     lines.push('### ' + year, '');
@@ -157,9 +162,12 @@ function readme(days, analysis) {
       lines.push('<details' + (dates[0] === latest ? ' open' : '') + '>', '<summary>'
         + month.format(Date.parse(dates[0])) + ' ' + year + ' · ' + dates.length
         + (dates.length === 1 ? ' issue' : ' issues') + '</summary>', '',
-        '| Reporting day | Daily statistics |', '| --- | --- |');
+        '| Reporting day | PDF | Markdown | JSON | Daily statistics |', '| --- | --- | --- | --- | --- |');
       for (const day of dates) {
-        lines.push('| [' + day + '](' + folder(day) + '/) | ' + (analysis.has(day) ? analysisLink(day) : '—') + ' |');
+        const links = formats.map((ext, i) => '[' + ['PDF', 'Markdown', 'JSON'][i] + ']('
+          + folder(day) + '/' + stem(day) + '.' + ext + ')');
+        lines.push('| [' + day + '](' + folder(day) + '/) | ' + links.join(' | ') + ' | '
+          + (analysis.has(day) ? analysisLink(day) : '—') + ' |');
       }
       lines.push('', '</details>', '');
     }
@@ -167,16 +175,28 @@ function readme(days, analysis) {
   return lines.join('\n');
 }
 
-export async function preserveBriefings(repo, fetcher = fetch, indexOnly = false) {
+export async function preserveBriefings(repo, fetcher = fetch, indexOnly = false, through) {
+  if (through !== undefined && !validDate(through)) throw new Error('Expected --through YYYY-MM-DD (UTC).');
   const root = resolve(repo);
   const { found, analysis } = await inventory(root);
-  const days = indexOnly ? [] : publishedDates(await download(fetcher, '/editions/briefings.json', 'application/json'));
+  const { days, editionSha256 } = indexOnly ? { days: [] }
+    : publishedDates(await download(fetcher, '/editions/briefings.json', 'application/json'), through);
   const complete = day => found.get(day)?.size === formats.length;
-  const pending = days.filter(day => day === days[0] || !complete(day));
   for (const [day, files] of found) {
-    if (!files.size) found.delete(day);
+    if (!files.size || (through && day > through && !complete(day))) found.delete(day);
     else if (!complete(day) && !days.includes(day)) throw new Error('Incomplete historical issue: ' + day);
   }
+  const pending = [];
+  for (const day of days) {
+    // The weekly job also catches older gaps and corrections still in the live
+    // index. Legacy indexes have no hashes, so only fill gaps in weekly mode.
+    if (!complete(day) || (!through && day === days[0])) pending.push(day);
+    else if (through && editionSha256[day]) {
+      const local = await readFile(join(root, folder(day), stem(day) + '.json'));
+      if (sha(local) !== editionSha256[day]) pending.push(day);
+    }
+  }
+  if (through && !indexOnly && !days.length && !found.size) return { archived: 0, latest: null, changed: [] };
 
   // Stage and validate every pending edition before touching any existing files.
   const stage = await mkdtemp(join(root, '.preserve-'));
@@ -190,6 +210,10 @@ export async function preserveBriefings(repo, fetcher = fetch, indexOnly = false
         download(fetcher, '/api/briefings?day=' + nextDay(day), 'text/markdown'),
       ]);
       const data = checkTexts(day, json, md);
+      const pretty = JSON.stringify(data, null, 2) + '\n';
+      if (editionSha256[day] && sha(pretty) !== editionSha256[day]) {
+        throw new Error('Briefing JSON does not match the published index for ' + day);
+      }
       const old = found.get(day);
       const mdChanged = old?.has('md') && !(await readFile(join(dest, name + '.md'))).equals(md);
       const jsonChanged = old?.has('json') && !isDeepStrictEqual(JSON.parse(await readFile(join(dest, name + '.json'))), data);
@@ -203,7 +227,7 @@ export async function preserveBriefings(repo, fetcher = fetch, indexOnly = false
         await checkPdf(day, files.pdf);
       }
       if (!old?.has('md') || mdChanged) files.md = md;
-      if (!old?.has('json') || jsonChanged) files.json = JSON.stringify(data, null, 2) + '\n';
+      if (!old?.has('json') || jsonChanged) files.json = pretty;
       for (const [ext, bytes] of Object.entries(files)) {
         await writeFile(join(stage, name + '.' + ext), bytes, { flag: 'wx' });
       }
@@ -228,7 +252,9 @@ export async function preserveBriefings(repo, fetcher = fetch, indexOnly = false
 }
 
 if (import.meta.main) {
-  const { values } = parseArgs({ options: { repo: { type: 'string' }, 'index-only': { type: 'boolean' } } });
-  if (!values.repo) throw new Error('Usage: node scripts/preserve-briefings.mjs --repo <archive-checkout> [--index-only]');
-  console.log(JSON.stringify(await preserveBriefings(values.repo, fetch, values['index-only'])));
+  const { values } = parseArgs({ options: {
+    repo: { type: 'string' }, 'index-only': { type: 'boolean' }, through: { type: 'string' },
+  } });
+  if (!values.repo) throw new Error('Usage: node scripts/preserve-briefings.mjs --repo <archive-checkout> [--through YYYY-MM-DD] [--index-only]');
+  console.log(JSON.stringify(await preserveBriefings(values.repo, fetch, values['index-only'], values.through)));
 }

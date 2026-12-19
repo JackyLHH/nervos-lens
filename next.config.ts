@@ -4,12 +4,13 @@ import { existsSync, readFileSync } from "node:fs";
 // Re-rendered editions retain their download names. Version only the cached thumbnails.
 function editionManifest(name: string) {
   const file = `public/editions/${name}.json`;
-  return existsSync(file) ? readFileSync(file, "utf8") : "{}";
+  return existsSync(file) ? readFileSync(file, "utf8") : name === "downloads" ? "[]" : "{}";
 }
 
 const config: NextConfig = {
   env: {
     EDITION_COVERS: editionManifest("covers"),
+    EDITION_DOWNLOADS: editionManifest("downloads"),
     EDITION_DIGEST_LAYOUTS: editionManifest("digest-layouts"),
   },
   images: {

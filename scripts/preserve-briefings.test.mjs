@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,12 +23,23 @@ async function checkout(t) {
 
 function source(dates, options = {}) {
   const calls = [];
+  const edition = day => ({
+    publication: 'Nervos Lens', reportingDate: day, windowStart: day + 'T00:00:00Z',
+    windowEnd: next(day) + 'T00:00:00Z', generatedAt: next(day) + 'T02:00:00Z',
+    url: origin + '/?view=digest&day=' + next(day), sources: ['x'],
+    downloads: { markdown: origin + '/api/briefings?day=' + next(day), pdf: origin + '/editions/' + name(day) + '.pdf' },
+    market: null, topStory: null, highlights: [], telegram: null, sentiment: null,
+    ...options.json, ...options.revisions?.[day],
+  });
+  const editionSha256 = options.hashed ? Object.fromEntries(dates.map(day => [
+    day, createHash('sha256').update(JSON.stringify(edition(day), null, 2) + '\n').digest('hex'),
+  ])) : options.editionSha256;
   const fetcher = async (url, init) => {
     assert.equal(init.redirect, 'error');
     const { origin: host, pathname, search } = new URL(url);
     assert.equal(host, origin);
     calls.push(pathname + search);
-    if (pathname === '/editions/briefings.json') return Response.json({ version: 1, dates });
+    if (pathname === '/editions/briefings.json') return Response.json({ version: 1, dates, editionSha256 });
     const day = dates.find(day => pathname.startsWith('/editions/' + name(day) + '.') || search === '?day=' + next(day));
     assert.ok(day, url);
     if (pathname === '/api/briefings') {
@@ -35,17 +47,7 @@ function source(dates, options = {}) {
       const md = '# ' + label + ' Daily Briefing\n\nReporting window (UTC): ' + label + '\n\n## Ecosystem Digest\n';
       return new Response(options.markdown ?? md + (options.append ?? ''), { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
     }
-    if (pathname.endsWith('.json')) {
-      const data = {
-        publication: 'Nervos Lens', reportingDate: day, windowStart: day + 'T00:00:00Z',
-        windowEnd: next(day) + 'T00:00:00Z', generatedAt: next(day) + 'T02:00:00Z',
-        url: origin + '/?view=digest&day=' + next(day), sources: ['x'],
-        downloads: { markdown: origin + '/api/briefings?day=' + next(day), pdf: origin + '/editions/' + name(day) + '.pdf' },
-        market: null, topStory: null, highlights: [], telegram: null, sentiment: null,
-        ...options.json,
-      };
-      return Response.json(data);
-    }
+    if (pathname.endsWith('.json')) return Response.json(edition(day));
     assert.equal(pathname, '/editions/' + name(day) + '.pdf');
     const pdf = await PDFDocument.create();
     pdf.setTitle('Nervos Today · ' + (options.pdfDate ?? day));
@@ -102,10 +104,56 @@ test('checks only the newest complete issue, backfills holes and never prunes ol
   assert.deepEqual(await readFile(file(repo, older, 'pdf')), oldPdf);
 });
 
+test('weekly cutoff includes Sunday and older gaps, skips future issues, preserves other editions and detects corrections', async t => {
+  const repo = await checkout(t);
+  const sunday = '2027-01-03';
+  const week = ['2026-12-28', '2026-12-29', '2026-12-30', older, newest, '2027-01-02', sunday];
+  const gap = '2026-12-23';
+  const untouched = '2026-11-08';
+  const future = '2027-01-05';
+  const dates = [future, ...week, next(sunday), gap];
+  await preserveBriefings(repo, source([untouched, older, future]).fetcher);
+  const initial = source(dates, { hashed: true });
+  const result = await preserveBriefings(repo, initial.fetcher, false, sunday);
+  assert.deepEqual(result.changed, [...week.filter(day => day !== older).reverse(), gap]);
+  assert.equal(result.archived, 10);
+  assert.equal(initial.calls.length, 1 + 7 * 3);
+  assert.ok(initial.calls.includes('/api/briefings?day=2027-01-04'));
+  assert.ok(initial.calls.every(url => !url.includes(name(next(sunday))) && !url.includes(name(future))));
+  assert.match(await readFile(join(repo, 'README.md'), 'utf8'), /Reporting day \| PDF \| Markdown \| JSON/);
+  for (const day of [future, untouched]) assert.ok((await readFile(join(repo, 'README.md'), 'utf8')).includes(day));
+
+  for (const hashed of [true, false]) {
+    const check = source(dates, { hashed });
+    assert.deepEqual((await preserveBriefings(repo, check.fetcher, false, sunday)).changed, []);
+    assert.deepEqual(check.calls, ['/editions/briefings.json']);
+  }
+  const revised = source(dates, { hashed: true, revisions: { [gap]: { sources: ['reddit'] }, [future]: { sources: ['reddit'] } } });
+  assert.deepEqual((await preserveBriefings(repo, revised.fetcher, false, sunday)).changed, [gap]);
+  assert.equal(revised.calls.length, 4);
+  assert.deepEqual(JSON.parse(await readFile(file(repo, gap, 'json'))).sources, ['reddit']);
+  assert.deepEqual(JSON.parse(await readFile(file(repo, future, 'json'))).sources, ['x']);
+});
+
+test('through rejects unsafe dates, inconsistent manifests and edition races without changing the archive', async t => {
+  const repo = await checkout(t);
+  const noFetch = () => assert.fail('invalid date made a request');
+  for (const value of ['', '../escape', '2026-02-29', '2027-01-01T00:00:00Z', null]) {
+    await assert.rejects(preserveBriefings(repo, noFetch, false, value), /through/);
+  }
+  const beyond = source([newest]);
+  assert.deepEqual(await preserveBriefings(repo, beyond.fetcher, false, older), { archived: 0, latest: null, changed: [] });
+  assert.equal(beyond.calls.length, 1);
+  for (const editionSha256 of [[], null, { [older]: 'not-a-hash' }, { [newest]: '0'.repeat(64) }, { [older]: '0'.repeat(64) }]) {
+    await assert.rejects(preserveBriefings(repo, source([older], { editionSha256 }).fetcher, false, older), /index/);
+  }
+  assert.deepEqual(await readdir(repo), []);
+});
+
 test('invalid index, unexpected fields and mismatched or incomplete downloads leave no partial updates', async t => {
   const repo = await checkout(t);
   await writeFile(join(repo, 'README.md'), 'original');
-  for (const dates of [[], ['../escape'], ['2026-11-31'], [older, older], Array.from({ length: 31 }, (_, i) => '2026-10-' + String(i + 1).padStart(2, '0'))]) {
+  for (const dates of [[], ['../escape'], ['2026-11-31'], [older, older], Array.from({ length: 18 }, (_, i) => '2026-10-' + String(i + 1).padStart(2, '0'))]) {
     await assert.rejects(preserveBriefings(repo, source(dates).fetcher), /index/);
   }
   for (const bad of [

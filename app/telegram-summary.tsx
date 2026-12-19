@@ -2,7 +2,9 @@ import { useId } from "react";
 import { topicCountFormat } from "../lib/briefing";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
 import { telegramSummaryTitle } from "../lib/edition";
+import { selectTelegramDays } from "../lib/telegram-feed";
 import { telegramSummaries, type TelegramDailySummary } from "../lib/today-content";
+import { FeedAgeFilter, FeedResultCount, type FeedAgeRange } from "./feed-age-filter";
 import "./telegram-summary.css";
 
 function TelegramDailyCard({ summary, latest, edition = false }: {
@@ -55,15 +57,29 @@ export function TelegramSummarySection({ summary, latest }: { summary: TelegramD
   );
 }
 
-export function TelegramSummary() {
+export function TelegramSummary({ range, onRangeChange }: {
+  range: FeedAgeRange;
+  onRangeChange: (range: FeedAgeRange) => void;
+}) {
+  const { items, messages } = selectTelegramDays(telegramSummaries, range.days);
+  const latest = items[0]?.date;
   return (
     <section className="telegram-summary" aria-labelledby="telegram-summary-title">
-      <header className="telegram-summary-header">
-        <h2 id="telegram-summary-title">{telegramSummaryTitle}</h2>
+      <header className="feed-toolbar">
+        <div className="feed-scope">
+          <h2 id="telegram-summary-title">{telegramSummaryTitle}</h2>
+          <FeedResultCount count={items.length} noun="daily summary" messages={messages} />
+        </div>
+        <div className="feed-controls">
+          <FeedAgeFilter label="Filter by completed UTC days" range={range} onChange={onRangeChange} />
+        </div>
       </header>
 
+      {latest ? (
+        <p className="telegram-range-note">Complete UTC days through <time dateTime={latest}>{formatBriefingDate(latest)}</time></p>
+      ) : <p className="empty-state" role="status">No Telegram summaries are available for this period.</p>}
       <ol className="telegram-summary-days" role="list">
-        {telegramSummaries.map((summary) => (
+        {items.map((summary) => (
           <li key={summary.date}>
             <TelegramDailyCard summary={summary} />
           </li>

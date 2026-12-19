@@ -93,7 +93,7 @@
   border-bottom: 2px solid var(--ink);
 }
 .discussion-page .feed-scope { gap: 0.25rem 0.65rem; }
-.discussion-page .feed-scope h2, .discussion-page .telegram-summary-header h2 {
+.discussion-page .feed-scope h2 {
   font: 700 clamp(1.48rem, 2.6cqi, 2rem)/1.15 var(--serif);
   letter-spacing: -0.04em;
 }
@@ -102,6 +102,8 @@
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
+.discussion-page .topic-count { white-space: normal; text-wrap: balance; }
+.discussion-page .topic-count strong { color: var(--ink); }
 .discussion-sort-order::before {
   display: inline-block;
   margin-inline-end: 0.65rem;
@@ -229,7 +231,7 @@
 .topic-list-forum .discussion-row-metrics > div:last-child { min-width: 7.4rem; }
 
 /* Telegram issues */
-.discussion-page .telegram-summary-header { padding-bottom: 0.89rem; border-bottom: 2px solid var(--ink); }
+.discussion-page .telegram-range-note { margin-top: .8rem; color: var(--subtle); font-size: .82rem; }
 .discussion-page .telegram-summary-days { gap: 0; }
 .discussion-page .telegram-summary-days > li {
   min-width: 0;
@@ -317,6 +319,14 @@
   .discussion-page .telegram-summary-stats > div { gap: 1rem; }
   .discussion-results-sort, .discussion-sort-options { gap: 0 0.74rem; }
   .discussion-row-meta { gap: 0.1rem 0.6rem; }
+}
+@container (max-width: 26rem) {
+  .discussion-page .feed-age-ranges {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .discussion-page .feed-age-ranges button:nth-child(odd) { border-inline-start: 0; }
+  .discussion-page .feed-age-ranges button:nth-child(n+3) { border-top: 1px solid var(--border); }
 }
 @container (max-width: 22rem) {
   .discussion-results-sort, .discussion-sort-options { column-gap: .5rem; }
