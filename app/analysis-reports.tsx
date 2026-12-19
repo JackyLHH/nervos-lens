@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { editionBreakdown, priceSeries, type AnalysisDay } from "../lib/analysis";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { discussionSummaryCategories as categories } from "../lib/discussion-summary-categories";
 import { editionMarket } from "../lib/edition";
+import { ReportLink } from "./analysis-navigation";
+import { PickDate } from "./analysis-activity";
 import { TopicDialog, type TopicSelection } from "./discussion-notes";
 import "./analysis-reports.css";
 
@@ -24,12 +26,14 @@ export function DeveloperMomentum({ activity }: { activity: DeveloperActivitySna
           {(["updates", "projects", "people"] as const).map(key =>
             <div key={key}><dt>{key}</dt><dd>{number(month[key])}</dd></div>)}
         </dl>
-        <div className="momentum-options" role="group" aria-label="GitHub activity rankings">
-          <button type="button" aria-pressed={list === "repos"} onClick={() => setList("repos")}>Projects</button>
-          <button type="button" aria-pressed={list === "contributors"} onClick={() => setList("contributors")}>People</button>
+        <div className="momentum-options">
+          <div role="group" aria-label="GitHub activity rankings">
+            <button type="button" aria-pressed={list === "repos"} onClick={() => setList("repos")}>Projects</button>
+            <button type="button" aria-pressed={list === "contributors"} onClick={() => setList("contributors")}>People</button>
+          </div>
           <span>Updates</span>
         </div>
-        <ol className="momentum-ranking">
+        <ol className="momentum-ranking" aria-label={list === "repos" ? "Most active projects" : "Most active people"}>
           {month[list].map(({ name, updates }, i) => {
             const project = list === "repos";
             const [owner, repo] = name.split("/");
@@ -38,8 +42,9 @@ export function DeveloperMomentum({ activity }: { activity: DeveloperActivitySna
               <span>{String(i + 1).padStart(2, "0")}</span>
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {project ? <>{repo} <small>@{owner}</small></> : "@" + name}
+                <span className="sr-only"> on CKB Pulse (opens in a new tab)</span>
               </a>
-              <b>{number(updates)}</b>
+              <b>{number(updates)}<span className="sr-only"> updates</span></b>
             </li>;
           })}
         </ol>
@@ -58,32 +63,42 @@ type Period = { dates: readonly string[]; issues: readonly PublishedDiscussionSu
 
 export function EcosystemBreakdown({ issues, dates }: Period) {
   const rows = editionBreakdown(issues, dates);
+  const group = useId();
   const [picked, choose] = useState("");
   const [topic, open] = useState<TopicSelection | null>(null);
   const selected = rows.find(row => row.date === picked);
   const visible = selected ? [selected] : rows;
   const total = visible.reduce((count, row) => count + (row.stories?.length ?? 0), 0);
   const editions = rows.filter(row => row.stories !== null).length;
+  const missing = !editions || selected?.stories === null;
   const peak = Math.max(1, ...rows.map(row => row.stories?.length ?? 0));
   return (
     <section className="analysis-panel coverage-mix">
-      <div className="analysis-heading"><h2>Ecosystem Breakdown</h2><span>{editions} of {rows.length} editions</span></div>
-      <div className="mix-bars" role="group" aria-label="Filter stories by UTC date">
-        {rows.map(({ date, stories }) => <button type="button" key={date} disabled={!stories}
-          title={shortDay(date) + (stories ? " · " + stories.length + " stories" : " · No classified edition")}
-          aria-label={formatBriefingDate(date) + (stories ? ", " + stories.length + " stories" : ", unavailable")}
-          aria-pressed={selected?.date === date} onClick={() => choose(date === picked ? "" : date)}>
-          {stories && categories.map((label, i) => <i key={label} style={{
-            background: inks[i], height: (100 * stories.filter(s => s.category === label).length / peak) + "%",
-          }} />)}
-        </button>)}
+      <div className="analysis-heading">
+        <h2>Ecosystem Breakdown</h2>
+        <PickDate label="Ecosystem breakdown date in UTC" rows={rows} selected={selected?.date ?? ""} select={choose} allDays />
+      </div>
+      <div className="mix-bars" role="radiogroup" aria-label="Filter stories by UTC date">
+        {rows.map(({ date, stories }) => {
+          const desc = formatBriefingDate(date) + " · " + (stories ? stories.length + (stories.length === 1 ? " story" : " stories") : "No classified edition");
+          return <label key={date} title={desc} data-missing={!stories}>
+            <input type="radio" name={group} value={date} aria-label={desc}
+              checked={selected?.date === date} onChange={() => choose(date)} />
+            {stories && categories.map((label, i) => <i key={label} style={{
+              background: inks[i], height: (100 * stories.filter(s => s.category === label).length / peak) + "%",
+            }} />)}
+          </label>;
+        })}
       </div>
       <div className="mix-dates">
         <span>{shortDay(dates[0])}</span>
-        <button type="button" disabled={!selected} onClick={() => choose("")}>
-          {selected ? shortDay(selected.date) + " · Reset" : total + " stories"}
-        </button>
+        <span role="status">{missing ? "No data" : total + (total === 1 ? " story" : " stories")}</span>
         <span>{shortDay(dates[dates.length - 1])}</span>
+      </div>
+      <div className="mix-key-heading">
+        {selected ? <button type="button" onClick={() => choose("")}>All {rows.length} days</button>
+          : <span>{editions} of {rows.length} editions</span>}
+        <span>Stories</span><span>Share</span>
       </div>
       <ul className="mix-key">
         {categories.map((name, i) => {
@@ -98,23 +113,29 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
               open({ name, days, start: visible[0].date, end: visible[visible.length - 1].date });
             }}>
               <i style={{ background: inks[i] }} /><span>{name}</span>
-              <strong>{editions ? count : "—"}</strong><small>{total ? Math.round(100 * count / total) + "%" : "—"}</small>
+              <strong>{missing ? "—" : count}<span className="sr-only"> {count === 1 ? "story" : "stories"}</span></strong>
+              <small>{total ? Math.round(100 * count / total) + "%" : "—"}</small>
             </button>
           </li>;
         })}
       </ul>
-      <footer className="analysis-footnote">Briefing stories, including the lead. Select a category to read its coverage.</footer>
+      <footer className="analysis-footnote">
+        {missing ? "No categorized briefing is available for this selection."
+          : "Shares are based on all briefing stories, including the lead. Select a category to read them."}
+      </footer>
+      <ReportLink report="daily" metric="coverage">Compare daily coverage</ReportLink>
       {topic && <TopicDialog topic={topic} onClose={() => open(null)} />}
     </section>
   );
 }
 
-const price = (value: number | null) => value === null ? "—" : "$" + value.toFixed(5);
-const net = (value: number | null) => value === null ? "—" : (value > 0 ? "+" : "") + value + " pp";
+const price = (value: number | null) => value === null ? "No data" : "$" + value.toFixed(5);
+const net = (value: number | null) => value === null ? "No data" : (value > 0 ? "+" : "") + value + " pp";
 
 // Use a common UTC x-axis and independent labelled y-axes. Missing prices
 // break the line. Missing estimates never appear as neutral sentiment.
 export function PriceSentiment({ dates, history }: { dates: readonly string[]; history: readonly AnalysisDay[] }) {
+  const group = useId();
   const series = priceSeries(dates, history, editionMarket);
   const [picked, choose] = useState("");
   const active = series.find(row => row.date === picked) ?? series[series.length - 1];
@@ -126,22 +147,24 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
   const y = (value: number) => max === min ? 50 : 92 - 84 * (value - min) / (max - min);
   const curve = series.map(({ close }, i) => close === null ? "" :
     (series[i - 1]?.close != null ? "L" : "M") + x(i) + " " + y(close)).join(" ");
-  const label = (row: typeof active) => [formatBriefingDate(row.date), "Close " + price(row.close),
-    "Net sentiment " + net(row.balance), row.partial && "Partial coverage"].filter(Boolean).join(" · ");
+  const label = (row: typeof active) => [formatBriefingDate(row.date), "Close " + (row.close === null ? "unavailable" : price(row.close)),
+    "Net sentiment " + (row.balance === null ? "unavailable" : row.balance + " percentage points"),
+    row.balance !== null && row.partial && "Partial coverage"].filter(Boolean).join(" · ");
   return (
     <section className="analysis-panel price-mood">
       <div className="analysis-heading"><h2>Price &amp; Sentiment</h2>
-        <a href="https://www.coingecko.com/en/coins/nervos-network/historical_data" target="_blank" rel="noopener noreferrer">CoinGecko ↗</a>
+        <PickDate label="Price and sentiment date in UTC" rows={series} selected={active.date} select={choose} />
       </div>
       <div className="price-reading" aria-live="polite">
-        <time dateTime={active.date}>{formatBriefingDate(active.date)} · UTC</time>
         <span>CKB close <strong>{price(active.close)}</strong></span>
         <span>Net sentiment <strong>{net(active.balance)}</strong></span>
-        {active.partial && <small>Partial coverage</small>}
+        {active.partial && active.balance !== null && <small>Partial sentiment coverage</small>}
+        <a href="https://www.coingecko.com/en/coins/nervos-network/historical_data" target="_blank" rel="noopener noreferrer">CoinGecko ↗</a>
       </div>
       <div className="price-plane">
         <div className="price-scale" aria-hidden="true">
-          <span>{prices.length ? price(max) : "—"}</span><span>{min < max && price(min)}</span>
+          <span style={min === max ? { top: "25%" } : undefined}>{prices.length ? price(max) : "—"}</span>
+          <span>{min < max && price(min)}</span>
           <span>+100 pp</span><span>0</span><span>−100 pp</span>
         </div>
         <div className="price-plots">
@@ -150,7 +173,7 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
           </svg>
           <div className="price-targets" role="radiogroup" aria-label="Inspect CKB price and net sentiment by day">
             {series.map(row => <label key={row.date} title={label(row)}>
-              <input type="radio" name="price-day" checked={active.date === row.date} aria-label={label(row)}
+              <input type="radio" name={group} value={row.date} checked={active.date === row.date} aria-label={label(row)}
                 onChange={() => choose(row.date)} />
               {row.close !== null && <i className="price-point" style={{top: (y(row.close) / 2) + "%"}} />}
               {row.balance !== null && <i className="price-net" style={{
@@ -160,15 +183,16 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
               }} />}
             </label>)}
           </div>
-          <div className="price-dates">{dates.map((date, i) =>
+          <div className="price-dates" aria-hidden="true">{dates.map((date, i) =>
             <span key={date} style={{left:x(i) + "%"}}>{shortDay(date)}</span>
           )}</div>
         </div>
       </div>
       <footer className="analysis-footnote">
-        <span>Net sentiment is the positive share minus the negative share, in percentage points.</span>
+        <span>The line shows CKB’s closing price. Bars show the positive share minus the negative share in percentage points (pp).</span>
         <span>{series.filter(row => row.close && row.balance !== null).length} of {series.length} days with both readings</span>
       </footer>
+      <ReportLink report="daily" metric="mood">Compare daily price and mood</ReportLink>
     </section>
   );
 }

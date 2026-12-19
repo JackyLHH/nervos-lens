@@ -200,3 +200,20 @@ export function projectCoverage(
   }
   return [...storiesByDay].sort(([a], [b]) => b.localeCompare(a)).map(([date, stories]) => ({ date, stories }));
 }
+
+// Search can match part of a name or handle. Counting mentions above still
+// uses exact, bounded terms so an abbreviated search never changes totals.
+export function filterProjects(rows: ReturnType<typeof projectSpotlight>["rows"], query: string, platform: string, sort: string) {
+  const part = normalize(query).replace(/^@/, "").replaceAll(" ", "");
+  const matches = new Set<string>();
+  if (part) {
+    for (const [alias, canonical] of aliases) {
+      if (alias.includes(part)) matches.add(canonical);
+    }
+  }
+  const filtered = rows.filter(row => (!part || matches.has(row.name)) &&
+    (!platform || (platform === "briefing" ? !row.platforms.length : row.platforms.some(source => source === platform))));
+  if (sort === "name") filtered.sort((a, b) => a.name.localeCompare(b.name, "en"));
+  if (sort === "platforms") filtered.sort((a, b) => b.platforms.length - a.platforms.length);
+  return filtered;
+}

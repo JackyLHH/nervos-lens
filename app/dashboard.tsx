@@ -128,7 +128,9 @@ export default function Dashboard({ publishedIssues, activity }: {
   const [now, setNow] = useState<number | null>(null);
   const requestedView = params.get("view");
   const isRemovedCoverage = requestedView === "coverage";
-  const visitKey = `${repeatVisit}:${isRemovedCoverage ? "" : params.toString()}`;
+  // Reports share the same source snapshots. Typing, sorting and changing
+  // dates must not trigger a router refresh or three new feed requests.
+  const visitKey = `${repeatVisit}:${requestedView === "analysis" ? "analysis" : isRemovedCoverage ? "" : params.toString()}`;
   const previousVisit = useRef(visitKey);
   const view: View = requestedView === "event" ? "event" : navigation.find(([id]) => id === requestedView)?.[0] ?? "today";
   const requestedDay = params.get("day");
@@ -322,11 +324,12 @@ export default function Dashboard({ publishedIssues, activity }: {
     const path = nextParams.size ? `/?${nextParams.toString()}` : "/";
     if (path !== window.location.pathname + window.location.search) {
       window.history.pushState(null, "", path);
+      if (next === "analysis" && isAnalysis) setRepeatVisit(count => count + 1);
     } else {
       if (window.location.hash) window.history.replaceState(null, "", path);
       setRepeatVisit((count) => count + 1);
     }
-    if (next !== view) window.scrollTo({ top: 0, behavior: "instant" });
+    if (next !== view || next === "analysis") window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   function openFeed(source: FeedSource = "all") {
@@ -497,7 +500,7 @@ export default function Dashboard({ publishedIssues, activity }: {
             <TodayOverview issues={issues} activity={activity} />
           )}
 
-          {isAnalysis && <Analysis issues={issues} activity={activity} {...analysisSources}
+          {isAnalysis && <Analysis issues={issues} activity={activity} {...analysisSources} forumLoading={talkActivity?.visitKey !== visitKey}
             loading={xLoading || redditLoading || talkActivity?.visitKey !== visitKey} />}
           {view === "methodology" && <Methodology latest={publishedSummary} />}
 
