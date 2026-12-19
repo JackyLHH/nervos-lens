@@ -11,6 +11,7 @@
     "prebuild": "npm run editions",
     "dev": "next dev",
     "build": "next build",
+    "build:hosted": "node scripts/render-editions.mjs --hosted && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"

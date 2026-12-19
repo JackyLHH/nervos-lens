@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build:hosted",
   "crons": [
     { "path": "/api/grok-x/published", "schedule": "0 18 * * *" },
     { "path": "/api/reddit", "schedule": "0 0 * * *" },
