@@ -160,27 +160,31 @@ export async function searchRedditTopics(
   collectedAt: number,
   searchDays: number,
   maxSearches: number,
-): Promise<{ items: RedditTopic[]; exhausted: boolean; completedSearches: number }> {
+): Promise<{ items: RedditTopic[]; exhausted: boolean; completedSearches: number; returned: number; dated: number }> {
   if (!Number.isFinite(new Date(collectedAt).getTime()) || !Number.isInteger(searchDays)
     || searchDays < 1 || searchDays > discussionRetentionDays) throw new Error("Invalid Reddit search window.");
   if (!Number.isSafeInteger(maxSearches) || maxSearches < 0) throw new Error("Invalid Tavily search budget.");
-  if (maxSearches === 0) return { items: [], exhausted: true, completedSearches: 0 };
   const start = Math.floor(collectedAt / discussionDayMs) * discussionDayMs - searchDays * discussionDayMs;
   const startDate = new Date(start).toISOString().slice(0, 10);
   const batches = await Promise.all(searches.slice(0, maxSearches).map(async (search) => ({
     scope: search.scope, results: await requestResults(apiKey, search, startDate),
   })));
   const topics = new Map<string, RedditTopic>();
+  let completedSearches = 0, returned = 0, dated = 0;
   for (const { scope, results } of batches) {
     if (results === null) continue;
+    completedSearches++;
+    returned += results.length;
     for (const value of results) {
       const item = record(value);
       if (!item || typeof item.url !== "string" || typeof item.title !== "string") {
         throw new Error("Tavily returned an invalid search result.");
       }
-      const link = threadLink(item.url);
       const timestamp = publishedTime(item.published_date);
-      if (!link || !Number.isFinite(timestamp) || timestamp < start || timestamp > collectedAt) continue;
+      if (!Number.isFinite(timestamp) || timestamp < start || timestamp > collectedAt) continue;
+      dated++;
+      const link = threadLink(item.url);
+      if (!link) continue;
       const title = titleText(item.title, link.subreddit);
       const text = `${title} | ${typeof item.content === "string" ? item.content : ""}`;
       if (!title || !matchesScope(scope, link.subreddit, text)) continue;
@@ -204,6 +208,6 @@ export async function searchRedditTopics(
   }
   const items = [...topics.values()].sort((left, right) =>
     right.publishedAt.localeCompare(left.publishedAt) || left.id.localeCompare(right.id));
-  const completedSearches = batches.filter(({ results }) => results !== null).length;
-  return { items, exhausted: completedSearches < batches.length, completedSearches };
+  // A limited budget can omit entire scopes before any request is sent.
+  return { items, exhausted: completedSearches < searches.length, completedSearches, returned, dated };
 }

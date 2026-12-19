@@ -11,18 +11,32 @@ Nervos Lens is an independent English-language publication about the Nervos CKB 
 - **[Nervos Today](https://nervoslens.top)** opens with the top story and an illustrated front page. **[Community Sentiment](docs/community-sentiment.md)** compares hot topics and community mood for the issue date and the past seven days. The **Ecosystem Digest** groups updates by topic and links to the original posts. The homepage labels the newest **Telegram Summary** as **Latest available** and shows its own date. Archived issues and downloads include only a matching summary.
 - Select a **Hot Topic** marked › to see coverage from Today or the past seven days. Below Telegram Summary, **What to Watch** follows questions, events and milestones. Open a headline to see its timeline, sources, responses and outcomes. These interactive features appear on the web only.
 - **[Discussions](https://nervoslens.top/?view=feed)** opens on **All sources**, with X posts, new Nervos Talk topics and Reddit threads in order of publication, newest first. The default window is seven days. Choose the past 24 hours, 7 days, 30 days or 60 days. The total above the results reflects the selected range and any search. The four source cards keep their 24-hour, 7-day and 30-day counts. The feeds retain up to 60 days of public posts and replies for Analysis. Telegram has a separate summary page.
-- **[Analysis](https://nervoslens.top/?view=analysis)** compares 60 UTC days of discussion activity, Telegram participation, editorial coverage, forum follow-ups, project mentions and price alongside sentiment. Select a day on a chart to see its figures. Open a project or category to inspect the evidence. Daily topic ranks and mood use the three-group series starting Dec 18, 2026. The trend expands from 30 to 60 days and marks gaps. Each briefing saves daily counts before the underlying records expire.
-- **Full reports** open from the top of Analysis or below each preview. Search [Project Spotlight](https://nervoslens.top/?view=analysis&report=projects) by name or alias, [Forum Follow-ups](https://nervoslens.top/?view=analysis&report=forum) by date, topic, author or available reply text, and [What to Watch](https://nervoslens.top/?view=analysis&report=watch) across 60 days of updates. [Daily Figures](https://nervoslens.top/?view=analysis&report=daily) compares daily totals, participation, editorial coverage, price and mood. Copy the URL to share the current search, filters and sort order.
-- **What to Watch** tracks open questions, decisions and milestones. **Developer Momentum** uses the [CKB Pulse monthly digest](https://pulse.lusocryptolabs.com/digest?p=month&lang=en) for live rolling 30-day GitHub rankings. Read the [methodology](https://nervoslens.top/?view=methodology#analysis) for definitions and limitations.
-- The **[Daily Briefing Archive](https://nervoslens.top/?view=digest)** lists the latest 17 issues by UTC reporting date. **View more** opens the [permanent GitHub archive](https://github.com/JackyLHH/nervos-lens-archive), with a PDF, Markdown, briefing JSON and daily Analysis JSON for each issue. A [weekly sync](docs/operations.md#preserve-public-editions) adds the previous UTC week each Monday and checks for missing dates. Open a cover to read the issue in a new tab or download a single-page A4 PDF, a high-resolution JPG or the Markdown text.
+- The **[Daily Briefing Archive](https://nervoslens.top/?view=digest)** lists the latest 17 issues by UTC reporting date. **View more** opens the [permanent GitHub archive](https://github.com/JackyLHH/nervos-lens-archive), where each archived date has a PDF, Markdown, briefing JSON and daily Analysis JSON. Recent editions may still be waiting for the weekly transfer. A [weekly sync](docs/operations.md#preserve-public-editions) runs on Mondays at 03:00 UTC. It adds the previous Monday through Sunday and checks for gaps and late corrections. Open a cover to read the issue in a new tab or download a single-page A4 PDF, a high-resolution JPG or the Markdown text.
 
 Use **Share** to save a JPG or start a post on X. The draft includes the issue link. Attach the downloaded image before posting.
 
-### Read the latest briefing as JSON
+## Explore 60 days of [Analysis](https://nervoslens.top/?view=analysis)
+
+Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Topics** and briefing link for that UTC day. Choose **Peak day** to investigate a spike, use the arrows to move a day at a time, or select **Back to latest**. On smaller screens the date stays visible as you scroll through the snapshot. Tap the compact mood and topic preview to reach the details.
+
+- **Stacked bars** show the recorded counts by source. Toggle a source to change the chart and its peak day. Published mood and topics keep their original sample.
+- **Gaps** mean coverage is missing. A date with no published analysis can still have a briefing. Earlier snapshots are readable individually. Comparable rankings and mood trends begin with three-group Telegram coverage on Dec 18, 2026. The trend chart appears after 30 calendar days.
+- **Ecosystem Breakdown** counts stories by category. **Telegram Participation** compares messages with distinct senders. **Price & Sentiment** pairs CKB's close with the difference between positive and negative opinion shares. **Developer Momentum** follows [CKB Pulse](https://pulse.lusocryptolabs.com/digest?p=month&lang=en) over its own rolling 30 days.
+
+| Full report | What to look for |
+| --- | --- |
+| [Project Spotlight](https://nervoslens.top/?view=analysis&report=projects) | Search names and aliases, compare mentions and open supporting coverage. |
+| [Forum Follow-ups](https://nervoslens.top/?view=analysis&report=forum) | The overview groups replies by topic. Search individual replies by date, author, thread or available excerpt in the report. |
+| [What to Watch](https://nervoslens.top/?view=analysis&report=watch) | Filter developments by status and open a timeline with sources. |
+| [Daily Figures](https://nervoslens.top/?view=analysis&report=daily) | Compare daily totals, participation, editorial categories, price and mood in sortable tables. |
+
+Copy a report URL to share its search, filters and sort order. See [Methodology](https://nervoslens.top/?view=methodology#analysis) for definitions, data gaps and limits.
+
+## Read the latest briefing as JSON
 
 Agents can fetch [latest.json](https://nervoslens.top/editions/latest.json) directly without authentication. Each build exports the newest available Daily Briefing. Check `reportingDate` and `generatedAt` for freshness, and use `url` for the dated edition. The lead appears once in `topStory`. The remaining `highlights` include original source links.
 
-The file includes numeric market figures, daily and weekly sentiment, the reporting day's public Telegram summary and download links. Missing data is `null`. If no issue is available, the entire file contains `null`.
+The [edition index](https://nervoslens.top/editions/briefings.json) lists available reporting dates and their JSON checksums. Fetch a dated issue at `/editions/Nervos-Today-YYYY-MM-DD.json` using the UTC reporting date. The file includes numeric market figures, daily and weekly sentiment, the reporting day's public Telegram summary and download links. Missing data is `null`. If no issue is available, the entire file contains `null`.
 
 ## Explore the sources
 
@@ -31,9 +45,9 @@ The file includes numeric market figures, daily and weekly sentiment, the report
 | [X](https://nervoslens.top/?view=feed&source=x) | English summaries in List view and original-language X embeds in Cards view. Sort by views, replies, likes, reposts or date. | 00:00 and 12:00 |
 | [Nervos Talk](https://nervoslens.top/?view=feed&source=nervos-talk) | **Active Topics** opens in order of **Last Activity**. Switch to **New Topics** for threads opened in the selected period, ranked by views by default. | Hourly |
 | [Reddit](https://nervoslens.top/?view=feed&source=reddit) | Threads from r/NervosNetwork and across Reddit, ranked by score by default. Dates can be estimates and some engagement counts are unavailable. | 00:00 and 12:00 while free Tavily credits are available |
-| [Telegram](https://nervoslens.top/?view=feed&source=telegram) | Daily summaries with message counts and distinct senders across the groups covered. | Local bot export at 00:00, supplemented by Telegram Desktop exports |
+| [Telegram](https://nervoslens.top/?view=feed&source=telegram) | Daily summaries with message counts and distinct senders across the groups covered. | Bot exports at 00:00 for all three groups, with authorized Telegram Desktop supplements for gaps |
 
-The daily editorial task starts at 00:30 UTC for the previous UTC day. Publication follows source checks, illustration and layout review. The newspaper uses UTC for reporting dates and generation times. The discussion feed shows timestamps in your local time zone. Original posts and forum titles retain their own language.
+The daily editorial task starts at 01:00 UTC for the previous UTC day. Publication follows source checks, illustration and layout review. A separate 02:00 UTC check looks for late collection, publication gaps and problems with the deployed issue. See the [operating schedule](docs/operations.md#operating-schedule). The newspaper uses UTC for reporting dates and generation times. The discussion feed shows timestamps in your local time zone. Original posts and forum titles retain their own language.
 
 ### Follow a forum thread
 
@@ -43,7 +57,7 @@ The latest reply appears under the topic. Expand earlier replies from the same p
 
 ### Telegram coverage
 
-New summaries and sentiment analysis use only authorized messages from [CKB CN](https://t.me/CKBCNCommunity), [Nervos Nation](https://t.me/NervosNation) and [Nervos Network](https://t.me/NervosNetwork). The [local collection workflow](docs/operations.md#telegram) combines bot exports with manual Telegram Desktop supplements and counts each message once. Missing groups reduce coverage. Readers see anonymous summaries and aggregate counts. Earlier editions retain their original coverage.
+New summaries and sentiment analysis use only authorized messages from [CKB CN](https://t.me/CKBCNCommunity), [Nervos Nation](https://t.me/NervosNation) and [Nervos Network](https://t.me/NervosNetwork). The [local collection workflow](docs/operations.md#telegram) exports all three groups automatically. It combines bot records with approved manual supplements and counts each message once. Missing groups reduce coverage. Readers see anonymous summaries and aggregate counts. Earlier editions retain their original coverage.
 
 ## Run locally
 
@@ -71,12 +85,12 @@ Run these checks before opening a pull request against `main`.
 ```sh
 npm run lint
 npm run typecheck
-node --test scripts/edition-markets.test.mjs
+node --test scripts/*.test.mjs
 node scripts/validate-discussion-summary.mjs
 npm run build
 ```
 
-Both development and production builds generate newspaper files. See the [maintainer guide](docs/operations.md) for deployment, scheduled collection, editorial checks, illustrations and Telegram exports. Keep credentials, private exports and unpublished drafts out of the repository.
+Development and production builds generate newspaper files. Vercel runs `npm run build:hosted` to offload verified older downloads to the GitHub Pages [media mirror](docs/operations.md#delivery-and-retention). The separate weekly archive preserves each issue indefinitely. See the [maintainer guide](docs/operations.md) for deployment, scheduled collection, editorial checks, illustrations and Telegram exports. Keep credentials, private exports and unpublished drafts out of the repository.
 
 ## License
 

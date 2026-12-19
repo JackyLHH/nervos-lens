@@ -4,7 +4,7 @@
 
 ## Deployment
 
-Use the repository root, the Next.js preset and Node.js 24 on Vercel. Run `npm run build` so the `prebuild` step renders the newspaper. Changes pushed to a branch get a protected preview. Merging a reviewed pull request into `main` updates the public site.
+Use the repository root, the Next.js preset and Node.js 24 on Vercel. Keep the [configured build command](../vercel.json) at `npm run build:hosted`. It explicitly renders the newspapers with `--hosted`, checks the media mirror, then runs `next build`. Use `npm run build` locally for a full render via `prebuild`. Changes pushed to a branch get a protected preview. Merging a reviewed pull request into `main` updates the public site.
 
 [lib/site-origins.ts](../lib/site-origins.ts) defines the public origin for share links, the newspaper footer, local feed previews and daily briefing inputs. The `www` host redirects to the root domain. The original Vercel production alias remains available for existing integrations.
 
@@ -48,9 +48,24 @@ Use a dedicated Supabase project. Keep `lens_stats` out of the exposed schemas. 
 
 Enable Vercel Web Analytics on the project, use the production domains in `lib/site-origins.ts` and enable Vercel's system environment variables. Run `node --test scripts/audience.test.mjs scripts/reading-timer.test.mjs`. Confirm the private report rejects unauthenticated requests and the public site can submit measurements.
 
-## Collection
+## Operating schedule
 
-The [Vercel schedule](../vercel.json) covers the forum refresh, Reddit searches and X cleanup. The Grok collector and daily editorial task run separately. All times below use UTC.
+The times below are UTC targets. Inspect delivery timestamps and outputs to confirm a completed run. A schedule entry or HTTP 200 alone cannot establish coverage.
+
+| When | Runner | Expected result |
+| --- | --- | --- |
+| Hourly at :00 | [Vercel](../vercel.json) | Refresh the Nervos Talk topic list and start the independent activity refresh. |
+| Hourly at :02 and login | Mac LaunchAgent | Update the private public-post cache for [Nervos Talk](#nervos-talk) replies. |
+| 00:00 and 12:00 | Grok and the external X publisher | Collect new posts for the preceding 12 hours and publish each batch. Check [both receipts](#x). |
+| 00:00 and 12:00 | Vercel cron | Search [Reddit](#reddit) within the remaining free Tavily allowance. |
+| 00:00 | Mac Telegram exporter | Export the previous UTC day for [three approved groups](#telegram). |
+| 01:00 | Codex desktop | [Prepare the briefing](#publish-a-daily-briefing) for the completed UTC day, including illustration and sentiment. |
+| 02:00 | Codex desktop | [Recheck sources and publication](#check-the-morning-release) and recover late arrivals. |
+| Mondays 03:00 | Mac LaunchAgent | [Preserve the previous UTC week](#preserve-public-editions) in the permanent GitHub repository and check older gaps. |
+| 03:17 | GitHub Actions | [Check the media mirror](#delivery-and-retention) for missing or expired dates. Relevant pushes to `main` also trigger a build. |
+| 18:00 | Vercel cron | Remove expired X records. |
+
+## Collection
 
 ### Analysis retention
 
@@ -60,13 +75,15 @@ The daily `--append` command records `dailyActivity` from verified pre-selection
 
 ### X
 
-Grok runs at 00:00 and 12:00. Each run covers the preceding 12 hours, including the start and excluding the end. The external publisher automatically sends the public snapshot to [the X receiver](../app/api/grok-x/published/route.ts) via `PUT /api/grok-x/published`. Grok accepts up to 2,000 posts per run. The receiver takes the latest 60 days of published posts, up to 6,000 posts and 4 MiB per snapshot. Check the truncation flag before treating coverage as complete. The 18:00 job removes expired posts. It does not collect a third batch.
+Grok runs at 00:00 and 12:00. Each run covers the preceding 12 hours, including the start and excluding the end. The external publisher automatically sends the public snapshot to [the X receiver](../app/api/grok-x/published/route.ts) via `PUT /api/grok-x/published`. Grok accepts up to 2,000 posts per run. The receiver takes the latest 60 days of published posts, up to 6,000 posts and 4 MiB per snapshot. Check `hasMore` for truncation and `countsArePartial` for the three shorter card windows. New posts take priority over refreshing older engagement totals. Metrics reflect their last observation. The 18:00 job removes expired posts.
+
+For reporting date D, the **evening** receipt on D covers 00:00–12:00, and the **morning** receipt on D+1 covers 12:00–24:00. The slot labels use the collector's local schedule. Compare both approved counts with their non-overlapping UTC windows in [the public feed](https://nervoslens.top/api/grok-x/published). `lastCollectedAt` must cover both receipts. A snapshot refreshed during cleanup or a metric update cannot replace a receipt.
 
 ### Nervos Talk
 
 #### Public feed
 
-Vercel refreshes two independent caches in the [forum route](../app/api/nervos-talk/route.ts) every hour.
+The hourly [forum route](../app/api/nervos-talk/route.ts) refresh uses [Vercel Schedules](https://vercel.com/docs/schedules). Look for `nervos-talk-hourly` in the `default` namespace under `schedules` in [vercel.json](../vercel.json). The separate `crons` list covers only X cleanup and Reddit. From a checkout linked to the production project, run `vercel schedules list` and `vercel schedules executions list nervos-talk-hourly --since 24h --limit 24`. Check for an active schedule and successful scheduled runs. Actual start times can vary by a few minutes. Verify both independent caches after the run.
 
 - [`scope=combined`](https://nervoslens.top/api/nervos-talk?scope=combined) supplies topic metadata for **All sources** and the briefing. It covers topics created in the last 60 days. A new reply cannot move an older topic into this list.
 - [`scope=activity`](https://nervoslens.top/api/nervos-talk?scope=activity) powers the Nervos Talk card and forum view. It joins public posts to visible topics, including older threads with recent replies. The hourly refresh starts this work in the background. Check `collection.complete`, `collection.lastCollectedAt` and the reported source status independently of the combined response. Treat incomplete counts as lower bounds.
@@ -87,7 +104,21 @@ For the briefing, review all replies on the reporting date. Prioritize verifiabl
 
 [The Reddit collector](../lib/reddit-collection.ts) searches r/NervosNetwork and relevant threads elsewhere on Reddit at 00:00 and 12:00. It runs up to four basic searches per slot. The Fiber search requires the phrase “Fiber Network” and relevant CKB or Nervos context. Results are deduplicated by Reddit post ID.
 
-The first successful search covers seven days. Later searches overlap three days to catch late indexing. After an interruption the search window can grow to 60 days, subject to the provider’s result limits. The first-week counter tracks progress only. Searches continue after that week, pause when free credits run out and resume on a scheduled run once credits return. Scheduled runs still expire old posts during a quota pause.
+The first search covers the previous seven days. If it cannot complete all four queries, the next pass also covers that initial week within the 60-day limit. Later searches overlap at least three days to catch late indexing. After an interruption the search window can grow to 60 days, subject to the provider’s result limits. The first-week counter tracks progress only. Searches continue after that week, pause when free credits run out and resume on a scheduled run once credits return. Scheduled runs still expire old posts during a quota pause.
+
+The [scheduled route](../app/api/reddit/route.ts) claims a half-day slot before querying Tavily. Duplicate deliveries can return `already-attempted` without a new search. Check `collectionStarted`, `lastCollectedAt` and `status` on the [public feed](https://nervoslens.top/api/reddit) and verify the actual scheduled run. A paused or degraded feed can still contain older results. Avoid repeated manual requests against a claimed slot.
+
+The public feed’s `lastSearch` describes the latest attempt. Older records, searches in progress and failed attempts can return `null`. The counts cover the entire search window, which may span several reporting days.
+
+| Field | Meaning |
+| --- | --- |
+| `completedSearches` | Successful queries out of four |
+| `returned` | Raw search results, including duplicates |
+| `dated` | Results with a usable date in the search window |
+| `found` | Relevant threads after filtering and deduplication |
+| `added` | New thread IDs added to storage |
+
+If only one to three queries fit the free allowance or the provider reports quota exhaustion, the collector saves any new threads and marks the feed `paused`. Only a full pass advances `lastCollectedAt`. Once credits return, the next scheduled pass covers the outstanding window within the retention limit. If `returned` is positive but `dated` is zero, flag the date gap. Even a successful search with `added` at zero can have matching posts already in storage.
 
 Tavily-only dates are estimates in UTC. A missing score or reply count is unknown. The [initial snapshot](../data/reddit-backfill.ts) ages out of the 60-day feed. For current data, use the [live preview option](../README.md#run-locally).
 
@@ -95,9 +126,9 @@ Tavily-only dates are estimates in UTC. A missing score or reply count is unknow
 
 Limit new collection, manual supplements and coverage checks to [CKB CN](https://t.me/CKBCNCommunity), [Nervos Nation](https://t.me/NervosNation) and [Nervos Network](https://t.me/NervosNetwork). Apply this same scope to the reporting day, the seven-day sample and the preceding comparison week. Exclude other groups from every input, including older files and recovery checkpoints. Only these three groups can count as missing. Leave previously published issues unchanged.
 
-The bot and its scheduler run on the operator’s Mac, outside this repository. The bot receives new messages from authorized groups after it joins and gains access. At 00:00 UTC the local export job writes one JSON file per connected group for the previous UTC day. Use the interval from 00:00 inclusive to the next 00:00 exclusive. A daily export can cover only the messages the bot received.
+The bot and its scheduler run on the operator’s Mac, outside this repository. All three groups use the bot for new messages. It can collect only messages made visible to it after it joined. At 00:00 UTC the local export job targets one JSON file per group for the previous UTC day in the private `Approved` folder. Use the interval from 00:00 inclusive to the next 00:00 exclusive. A daily export can cover only the messages the bot received.
 
-Before preparing the issue, check the export dates, group coverage and collector status. For groups awaiting an invitation, partial first days or collection gaps, add the authorized [Telegram Desktop JSON](https://core.telegram.org/import-export#chat) for the same dates to the private local input folder. Check that each export includes other participants’ messages. Keep the original files intact. Use the same group and sender ID format for both sources so overlaps count once.
+Before preparing the issue, check the export dates, group coverage and collector status. For partial first days, outages or collection gaps, add the authorized [Telegram Desktop JSON](https://core.telegram.org/import-export#chat) for the same dates to the private local input folder. Check that each export includes other participants’ messages. Keep the original files intact. Use the same group and sender ID format for both sources so overlaps count once.
 
 Use only messages approved for the intended AI analysis and public summary. For each completed day, record missing or partial groups privately and summarize the available material. If no approved text is available, omit that day’s Telegram section and continue with the other sources. A missing file is not evidence of a quiet day. If a late file changes coverage, rebuild the affected private inputs before any correction.
 
@@ -118,11 +149,32 @@ The optional `/admin` archive accepts one Telegram Desktop single-chat `result.j
 
 Choose **Archive** to open the [Daily Briefing Archive](https://nervoslens.top/?view=digest). Check that the newest cover, issue heading and Markdown title all use the same UTC reporting date, for example **Dec 17, 2026 Daily Briefing**. Keep the archive URL `/?view=digest` and its analytics path `/daily-briefing` stable.
 
-The maintainer's Codex desktop task is scheduled to start at 00:30 UTC and covers the previous UTC calendar day. Publication follows validation and deployment. The visible title and downloaded filenames use that day's date. The preparation script's `--date` option and the website's `day` query parameter use the **exclusive end date**, one day later.
+The maintainer's Codex desktop task is scheduled to start at 01:00 UTC and covers the previous UTC calendar day. Publication follows validation and deployment. The visible title and downloaded filenames use that day's date. The preparation script's `--date` option and the website's `day` query parameter use the **exclusive end date**, one day later.
+
+Check sources in parallel. Proceed as soon as the required inputs and available supplements are ready. For late data, use these UTC cutoffs in the first run.
+
+| Wait until | Source | If still missing |
+| --- | --- | --- |
+| 01:10 | Telegram | Use approved messages from the groups available. Record gaps and omit the day's summary if there is no approved text. |
+| 01:15 | Reddit | Use verified in-window threads, record the coverage gap and continue. |
+| 01:50 | X and Nervos Talk topics | Keep the draft private if either X receipt or the complete post-cutoff topic snapshot is missing. Retry during the 02:00 review. |
+
+### Check the morning release
+
+At 02:00 UTC, start with the completed reporting date. Compare the private run record with the public result, including days where the first attempt already published an issue.
+
+1. Recheck both X receipts and their matching published windows. Inspect the forum topic timestamp and the private reply snapshot independently. Recheck Reddit for a completed collection since midnight. Compare its retained in-window post IDs and coverage status with the morning evidence. Distinguish a confirmed empty result from a failed, paused or late run.
+2. Check all three Telegram groups, the approved export dates and any manual supplements. If inputs changed, rebuild the affected evidence and sentiment batches, including the Telegram summary and participation counts where applicable. Preserve a record of missing coverage. Never treat absent files as zero participation.
+3. Inspect the active GitHub branch or pull request before retrying. Continue unfinished work from verified inputs. If the issue already exists, correct only the latest issue for that same UTC date with fresh evidence. Skip publication if nothing changed. If any earlier records disappeared, the source list changed, a citation is missing or coverage declined, preserve the published issue and flag the difference for review.
+4. Check the merged commit against the production deployment. Verify [latest.json](https://nervoslens.top/editions/latest.json), the matching [Archive](https://nervoslens.top/?view=digest) entry, the Top Story and illustration, both public sentiment periods, the Telegram date and the one-page PDF. On [Analysis](https://nervoslens.top/?view=analysis), choose that day and verify the snapshot and briefing link. Report any remaining gap with its date and the next recovery step.
+
+For a sentiment repair, remove the old `sentiment` from a temporary copy of the issue. If verified additional public posts or replies change the daily totals, also remove `dailyActivity` from that copy before validation. Rebuild sentiment from the same frozen inputs with `finish --issue` without `--link-topics`. Use `--append` with the new evidence to recalculate the counts, then run `--compare-base`. Check that all other fields and earlier issues are unchanged. A sentiment-only repair must preserve the original counts.
+
+A missing required input or failed validation keeps the draft private. Leave the last valid issue online. For a late Telegram file, use the same reporting date for the summary, daily counts and analysis. If an older issue is no longer eligible for the automated correction path, flag it for a separate reviewed repair.
 
 ### Preserve public editions
 
-A separate macOS LaunchAgent runs on Mondays at 10:00 Beijing time (02:00 UTC). It copies the previous Monday through Sunday UTC to the [permanent archive](https://github.com/JackyLHH/nervos-lens-archive). The daily 00:30 UTC publisher and 01:30 UTC check do not write to this repository.
+A separate macOS LaunchAgent runs on Mondays at 03:00 UTC (11:00 in Beijing). It copies the previous Monday through Sunday UTC to the [permanent archive](https://github.com/JackyLHH/nervos-lens-archive). The archive job starts one hour after the daily review. A late release or correction can arrive after the archive reads the index. The next Monday run checks the live index again and picks up recoverable gaps or changes to the published edition JSON. The daily tasks leave archive writes to the weekly job.
 
 To install or update the job on the signed-in Mac, keep the system time zone set to Beijing and run `/bin/bash scripts/install-archive-agent.sh` from a reviewed publisher checkout after `npm ci`. The job uses Node 24, local GitHub credentials and a dedicated Git checkout outside Documents. It calls no AI service and stores no credentials in the project. Reinstall after changing archive scripts or the reporting schema.
 
@@ -134,9 +186,15 @@ Check `launchctl print "gui/$UID/com.nervoslens.weekly-archive"` and `~/Library/
 
 ### Delivery and retention
 
-Vercel preview deployments are configured for one day and production deployments for seven days. These settings are independent of the 17-issue website and 60-day Analysis windows. Public X and Reddit reads share a five-minute cache with invalidation on writes. The publisher keeps a local copy of the latest front page and generates small WebP covers for the list.
+The project’s Vercel `deploymentExpiration` policy sets one day for previews, seven days for production and 30 days for canceled or errored deployments. The project API reports `deploymentsToKeep: 10`, a minimum retention setting for recent deployments. Actual cleanup can take longer and depends on [Vercel’s plan and alias exceptions](https://vercel.com/docs/deployment-retention). These settings are independent of the 17-issue website and 60-day Analysis windows.
 
-The [media workflow](../.github/workflows/edition-archive.yml) publishes the latest 17 issues to GitHub Pages. It validates the size, signatures and checksums of public images and PDFs. A Vercel build can use older downloads from that mirror only when their inputs, template and artwork match. When the index is missing or a template has changed, that build keeps its own full copies until a later matching build. The media mirror and temporary deployments may expire without removing the permanent archive above.
+Public X and Reddit reads share a five-minute cache with invalidation on writes. The [feed cache](../lib/public-feed-cache.ts) coalesces requests within a process for up to ten seconds and compresses eligible public snapshots before caching. Reads fall back to Blob if caching fails. Writes use the underlying store directly. Keep credentials, private imports and write responses out of this cache.
+
+The [media workflow](../.github/workflows/edition-archive.yml) publishes a rolling mirror of up to 17 editions to GitHub Pages. It validates file sizes, signatures and checksums. The scheduled job compares the dates in the public mirror with the expected list and rebuilds on a mismatch or unreadable index. A manual workflow dispatch rebuilds the mirror. This media workflow operates separately from the Monday archive.
+
+The [hosted renderer](../scripts/edition-delivery.mjs) generates small WebP covers. It keeps the homepage and newest dated edition on Vercel, plus the oldest issue when the 17-issue window is full. For other editions, it offloads PDF and JPG downloads only if the mirror matches the edition inputs, template and artwork. It keeps a screen-sized illustration for those pages. If the mirror is unavailable at build time, the build keeps full local downloads. Inspect the build log for `Archived downloads` and `Deployment bytes saved` to verify the result.
+
+The [download handler](../lib/edition-download.ts) serves only files listed for that build. It checks GitHub Pages first and has an additional PDF fallback to the permanent archive when a weekly copy exists. Successful responses allow five minutes of browser caching and an hour at the Vercel CDN, with five minutes of stale-while-revalidate. If both sources fail, check the media workflow, rebuild the mirror and retry the affected links. A JPG relies on the mirror alone when offloaded.
 
 ### Prepare the evidence
 
@@ -147,7 +205,7 @@ node scripts/talk-posts.mjs --freeze "${WORK:?Set WORK to a private directory}/t
 node scripts/prepare-discussion-summary.mjs --x-receipts "$WORK/receipts.json" --talk-posts "$WORK/talk.json" > "$WORK/evidence.json"
 ```
 
-For replays, add `--date` with the exclusive end date to the second command. Freezing uses the hourly cache if it covers the window and otherwise retries the public stream. Exit 2 means a partial file is available. Retry into a new file before the 01:30 UTC review. If coverage remains partial, report the gap and use only the verified records. If no reply file is available, retain the validated topic snapshot and disclose the gap. A last activity time alone cannot establish what anyone wrote.
+For replays, add `--date` with the exclusive end date to the second command. Freezing uses the hourly cache if it covers the window and otherwise retries the public stream. Exit 2 means a partial file is available. Retry into a new file before the 02:00 UTC review. If coverage remains partial, report the gap and use only the verified records. If no reply file is available, retain the validated topic snapshot and disclose the gap. A last activity time alone cannot establish what anyone wrote.
 
 The script checks both X batches and a complete Nervos Talk topic snapshot after the cutoff. It also looks for Reddit topics posted during the same reporting day. Inspect `reddit.status` to distinguish missing coverage from zero matching posts. Use retained posts for partial coverage. If Reddit is unavailable, an issue can still use X and Nervos Talk. If required inputs are late, keep the last valid issue and retry.
 
@@ -237,13 +295,13 @@ For a new illustration, compare its blob SHA at the proposed GitHub commit with 
 
 ## Newspaper files
 
-`npm run editions` renders a one-page A4 PDF and a high-resolution JPG for each retained issue in `public/editions/`. It also versions the archive thumbnails. Restart the development server after editing an issue to regenerate these files and reload the cover and layout manifests. Markdown downloads are generated by [the briefings route](../app/api/briefings/route.ts).
+`npm run editions` renders a one-page A4 PDF and a high-resolution JPG for each of the latest 17 eligible editions in `public/editions/`. It also versions the archive thumbnails. Restart the development server after editing an issue to regenerate these files and reload the cover and layout manifests. Markdown downloads are generated by [the briefings route](../app/api/briefings/route.ts).
 
 Keep the Top Story first in the source data. Assign each update to its subject and leave the Ecosystem Digest numbers to the typesetter. After removing the lead, the renderer measures the remaining sections in the A4 layout and compares all two-column splits. It keeps each category together, minimizes the taller column and favors the original order on ties. The divider can shift by up to four percentage points when that saves space. The homepage, archive, mobile view and exports share the reading order in `digest-layouts.json`, down the left column and then down the right. Do not commit generated manifests.
 
 Before merging a new edition, check the preview PDF at A4 size. Check the section numbers against the web view and make sure all updates, source links and the bottom rule and domain are visible. If the text is crowded, tighten repetitive wording while preserving facts and sources.
 
-Analysis reuses the public feed endpoints and published aggregates. The forum request uses `scope=activity` to include replies. Public trends stop on the latest reporting date. Developer Momentum takes `leaders.month` directly from [CKB Pulse](https://pulse.lusocryptolabs.com/digest?p=month&lang=en) with the provider’s timestamp. Check both rankings and the source link. If the monthly response is missing, do not substitute the daily board. The homepage and rendered edition still use `leaders.day`.
+Analysis reuses the public feed endpoints and published aggregates. Check the [daily snapshot](community-sentiment.md#daily-snapshot-in-analysis) on desktop and mobile when changing chart controls. The forum request uses `scope=activity` to include replies. Public trends stop on the latest reporting date. Developer Momentum takes `leaders.month` directly from [CKB Pulse](https://pulse.lusocryptolabs.com/digest?p=month&lang=en) with the provider’s timestamp. Check both rankings and the source link. If the monthly response is missing, do not substitute the daily board. The homepage and rendered edition still use `leaders.day`.
 
 The homepage download menu offers Markdown, JPG and PDF for the displayed edition. The homepage PDF, JPG and print image use separate `-home` files. Their Developer Activity section records CKB Pulse rankings at build time and links to the source below the projects. The website refreshes the rankings every 15 minutes. A failed Pulse request leaves the Telegram section full width in the rendered edition. The dated archive never inherits today's rankings.
 

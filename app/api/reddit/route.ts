@@ -26,6 +26,9 @@ type Run = {
   startedAt: string;
   finishedAt?: string;
   status: "running" | "success" | "failed" | "quota-paused";
+  completedSearches?: number;
+  returned?: number;
+  dated?: number;
   found?: number;
   added?: number;
 };
@@ -71,11 +74,16 @@ function readSnapshot(value: unknown): Snapshot {
     const topic = readRedditTopic(item);
     if (topic && !topics.has(topic.id)) topics.set(topic.id, topic);
   }
+  // Older quota-paused runs could advance the timestamp after a partial search.
+  // Keep a saved cursor when its successful run has aged out of the log.
+  const savedCursor = isTimestamp(lastCollectedAt)
+    && !runs.some(run => run.status === "quota-paused" && run.finishedAt === lastCollectedAt)
+    ? lastCollectedAt : undefined;
   return {
     runs,
     items: [...topics.values()],
     pilotStartedAt: isTimestamp(pilotStartedAt) ? pilotStartedAt : runs[0].startedAt,
-    lastCollectedAt: isTimestamp(lastCollectedAt) ? lastCollectedAt : runs.findLast(({ status }) => status === "success")?.finishedAt,
+    lastCollectedAt: runs.findLast(({ status }) => status === "success")?.finishedAt ?? savedCursor,
   };
 }
 
@@ -118,6 +126,14 @@ async function writeStored(snapshot: Snapshot, etag?: string) {
   return result;
 }
 
+// Legacy snapshots have no diagnostic counts. Never project arbitrary run fields.
+function searchCounts(run: Run | undefined) {
+  if (!run || (run.status !== "success" && run.status !== "quota-paused")) return null;
+  const { completedSearches, returned, dated, found, added } = run;
+  if (![completedSearches, returned, dated, found, added].every(n => typeof n === "number" && Number.isSafeInteger(n) && n >= 0)) return null;
+  return { completedSearches, returned, dated, found, added };
+}
+
 function projectFeed(snapshot: Snapshot) {
   const now = Date.now();
   const { runs, items, pilotStartedAt } = snapshot;
@@ -135,6 +151,7 @@ function projectFeed(snapshot: Snapshot) {
     status,
     items: visibleItems,
     lastCollectedAt,
+    lastSearch: searchCounts(latestRun),
     collectionStarted: Boolean(pilotStartedAt),
     trial: trialInProgress ? {
       completedDays: Math.min(completedDays, trialDays),
@@ -225,11 +242,11 @@ async function collect(request: Request) {
     let result: Awaited<ReturnType<typeof searchRedditTopics>>;
     try {
       const budget = await readTavilySearchBudget(apiKey);
-      // Keep the normal indexing overlap. After a missed run or quota pause,
-      // search back to the last successful collection without extra requests.
-      const searchDays = snapshot.lastCollectedAt
-        ? Math.min(discussionRetentionDays, Math.max(3, Math.ceil((now - Date.parse(snapshot.lastCollectedAt)) / discussionDayMs)))
-        : 7;
+      // Keep a three-day overlap. If no full pass has succeeded yet, recover
+      // the initial week too, even when the pilot started during a quota pause.
+      const since = snapshot.lastCollectedAt ? Date.parse(snapshot.lastCollectedAt)
+        : Date.parse(claimedSnapshot.pilotStartedAt) - trialDays * discussionDayMs;
+      const searchDays = Math.min(discussionRetentionDays, Math.max(3, Math.ceil((now - since) / discussionDayMs)));
       result = await searchRedditTopics(apiKey, now, searchDays, budget);
     } catch (error) {
       const httpStatus = error instanceof Error
@@ -248,6 +265,9 @@ async function collect(request: Request) {
       ...run,
       status: result.exhausted ? "quota-paused" : "success",
       finishedAt: new Date().toISOString(),
+      completedSearches: result.completedSearches,
+      returned: result.returned,
+      dated: result.dated,
       found: result.items.length,
       added: merged.size - retained.length,
     };
@@ -255,10 +275,12 @@ async function collect(request: Request) {
     await writeStored({
       ...claimedSnapshot,
       items: newest,
-      lastCollectedAt: result.completedSearches > 0 ? complete.finishedAt : snapshot.lastCollectedAt,
+      // Retain new posts from a partial pass, but retry omitted scopes over
+      // the entire outstanding window once the free allowance returns.
+      lastCollectedAt: result.exhausted ? snapshot.lastCollectedAt : complete.finishedAt,
       runs: [...recentRuns, complete],
     }, claim.etag);
-    return collectionResponse(200, { status: complete.status, found: complete.found, added: complete.added });
+    return collectionResponse(200, { status: complete.status, ...searchCounts(complete) });
   } catch (error) {
     if (error instanceof BlobPreconditionFailedError) {
       return collectionResponse(409, { error: "Another Reddit collection changed the snapshot." });

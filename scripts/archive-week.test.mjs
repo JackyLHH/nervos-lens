@@ -2,8 +2,8 @@ import { lastCompleteWeek, auditWeek } from './archive-week.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('Monday in Beijing at 10:00 selects the seven completed UTC dates and is stable on a delayed run', () => {
-  const week = lastCompleteWeek(Date.parse('2026-12-21T10:00:00+08:00'));
+test('Monday in Beijing at 11:00 selects the seven completed UTC dates and is stable on a delayed run', () => {
+  const week = lastCompleteWeek(Date.parse('2026-12-21T11:00:00+08:00'));
   assert.deepEqual(week, [14, 15, 16, 17, 18, 19, 20].map(n => '2026-12-' + n));
   assert.deepEqual(lastCompleteWeek(Date.parse('2026-12-24T02:00:00Z')), week);
   assert.equal(lastCompleteWeek(Date.parse('2027-01-04T02:00:00Z'))[0], '2026-12-28');
