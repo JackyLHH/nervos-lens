@@ -1,6 +1,169 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-18T00:00:00.000Z",
+      "windowEnd": "2026-12-19T00:00:00.000Z",
+      "generatedAt": "2026-12-19T00:38:19.937Z",
+      "sources": [
+        "x",
+        "nervos-talk",
+        "reddit"
+      ],
+      "highlights": [
+        {
+          "category": "DAOs & Funding",
+          "detail": "The Spark Committee temporarily paused new applications while it reviews how it evaluates proposals, what funded projects delivered and how it reports outcomes. Existing applications and active projects will continue as usual. The committee will announce a reopening date after the review.",
+          "urls": [
+            "https://talk.nervos.org/t/8752/13"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "Voting opened on two Community Fund DAO proposals. QuotaCell seeks $7,000. CKAutomata seeks $6,000 to automate collection of Nervos DAO compensation.",
+          "urls": [
+            "https://x.com/ckbdaoupdates/status/2133820625978376479",
+            "https://x.com/ckbdaoupdates/status/2133822975145017777"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "A reply in the Treasury consultation separated completing the proposed treasury mechanism from deciding whether to activate it. Other participants questioned activating it before CKB applications see wider use.",
+          "urls": [
+            "https://talk.nervos.org/t/11489/11",
+            "https://talk.nervos.org/t/11489/13"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "KeyMe’s project lead corrected the proposal record to credit a paid contractor for the PSCT v0 specification and reference implementation.",
+          "urls": [
+            "https://talk.nervos.org/t/11258/28",
+            "https://x.com/ckbdaoupdates/status/2133967923660062934"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Proba’s team announced a CKB mainnet launch. Builders can list steps for people to test, request evidence and pay for each approved step over Fiber.",
+          "urls": [
+            "https://talk.nervos.org/t/11510"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Vowd introduced event reservations backed by a Fiber hold invoice. Check-in cancels the hold. The public demo runs on testnet, and mainnet access is invite-only.",
+          "urls": [
+            "https://talk.nervos.org/t/11512"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "FiberContinuity reported restoring a disposable Fiber testnet node from an encrypted backup while preserving its identity.",
+          "urls": [
+            "https://talk.nervos.org/t/11396/8"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "Spark pauses new applications to review how it funds projects",
+        "alt": "An engraved document sorter with a red shutter over its intake and papers advancing along an inner tray."
+      },
+      "sentiment": {
+        "end": "2026-12-18",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only",
+          "x:legacy"
+        ],
+        "today": {
+          "start": "2026-12-18",
+          "end": "2026-12-18",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 84,
+          "topics": [
+            {
+              "name": "Ecosystem funding",
+              "trend": null
+            },
+            {
+              "name": "Token price",
+              "trend": null
+            },
+            {
+              "name": "DAO governance",
+              "trend": null
+            },
+            {
+              "name": "Treasury design",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 47,
+            "neutral": 36,
+            "negative": 17
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-12",
+          "end": "2026-12-18",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 345,
+          "topics": [
+            {
+              "name": "Quantum security",
+              "trend": null
+            },
+            {
+              "name": "Ecosystem funding",
+              "trend": null
+            },
+            {
+              "name": "DAO governance",
+              "trend": null
+            },
+            {
+              "name": "Token price",
+              "trend": null
+            },
+            {
+              "name": "Builder tools",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 28,
+            "neutral": 42,
+            "negative": 30
+          },
+          "market": "Mixed",
+          "ecosystem": "Mixed",
+          "note": ""
+        }
+      }
+    },
+    {
       "windowStart": "2026-12-17T00:00:00.000Z",
       "windowEnd": "2026-12-18T00:00:00.000Z",
       "generatedAt": "2026-12-18T00:33:19.244Z",
