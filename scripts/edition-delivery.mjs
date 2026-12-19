@@ -3,6 +3,7 @@
 import { mkdir, readdir, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import { siteArchiveLimit } from '../lib/briefing-archive.ts';
 import { readArchiveIndex } from './edition-archive.mjs';
 import { describeAsset, editionKey } from './edition-assets.mjs';
 
@@ -50,18 +51,24 @@ export async function prepareCovers(editions, versions) {
 // Only trim a disposable Vercel build after all full-resolution print work.
 // Never modify the publisher's artwork, preview checkout or GitHub Pages source.
 export async function offload(editions, key, latest) {
-  if (process.env.VERCEL !== '1' || !['production', 'preview'].includes(process.env.VERCEL_ENV)
-      || !/^\/vercel\/path\d+(\/|$)/.test(process.cwd())) return [];
+  if (process.platform !== 'linux' || !process.argv.includes('--hosted') ||
+      !(process.cwd().startsWith('/vercel/') || process.env.VERCEL === '1' || process.env.VERCEL_ENV)) {
+    console.log('Local build: leaving all newspaper assets in place.');
+    return [];
+  }
   const mirror = await publishedMedia();
   const downloads = [];
   const keep = new Set();
+  const dates = editions.filter(e => !e.files.home).map(e => e.files.day).sort();
+  // Keep the outgoing issue while the website and Pages switch on different clocks.
+  const outgoing = dates.length === siteArchiveLimit ? dates[0] : undefined;
   for (const entry of editions) {
     const art = entry.artwork && await describeAsset(entry.artwork);
-    if (matchPublishedMedia(entry, latest, key, art, mirror)) {
+    if (entry.files.day !== outgoing && matchPublishedMedia(entry, latest, key, art, mirror)) {
       downloads.push(entry.files.pdf, entry.files.jpg);
     } else if (art) keep.add(art.path);
   }
-  const dir = 'node_modules/.cache/lens-build-inputs';
+  const dir = 'output/lens-build-inputs';
   await mkdir(dir, { recursive: true });
   let saved = 0;
   for (const path of downloads) {

@@ -159,7 +159,8 @@ if (publishingArchive) {
 }
 const covers = publishingArchive ? {} : await prepareCovers(editions, coverVersions);
 await writeFile(path.join(directory, "covers.json"), JSON.stringify(covers));
-const downloads = publishingArchive ? [] : await offload(editions, templateKey, latest?.reportingDate);
+const downloads = !publishingArchive && process.argv.includes("--hosted")
+  ? await offload(editions, templateKey, latest?.reportingDate) : [];
 await writeFile(path.join(directory, "downloads.json"), JSON.stringify(downloads));
 await writeFile(path.join(directory, "digest-layouts.json"), JSON.stringify(digestLayouts));
 await writeFile(path.join(directory, "latest.json"), JSON.stringify(latest, null, 2) + "\n");
