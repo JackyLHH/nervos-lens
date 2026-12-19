@@ -178,7 +178,6 @@
   border-top: 0;
 }
 .edition-pair > .edition-community { min-width: 0; }
-.edition-community .follow-ups details { container: community / inline-size; }
 .edition-community .today-telegram + .follow-ups { margin-top: 1rem; }
 @container edition (width > 50rem) {
   /* Opening a question must not stretch the adjacent headline or rankings. */

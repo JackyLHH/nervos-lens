@@ -124,7 +124,7 @@
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
-.front-story p, .today-summary-items p, .today-telegram .telegram-summary-text {
+.front-story p, .today-summary-items > li > p, .today-summary-items summary, .today-telegram .telegram-summary-text {
   font: 430 var(--article-size)/1.48 var(--serif);
   overflow-wrap: anywhere;
   text-wrap: pretty;
