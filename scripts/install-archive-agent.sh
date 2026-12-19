@@ -38,7 +38,7 @@ process.stdout.write(JSON.stringify({
   ProgramArguments: ['/bin/bash', base + '/scripts/sync-briefing-library.sh', base + '/nervos-lens-archive'],
   EnvironmentVariables: { PATH: bin + ':/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin' },
   WorkingDirectory: base,
-  StartCalendarInterval: { Weekday: 1, Hour: 10, Minute: 0 },
+  StartCalendarInterval: { Weekday: 1, Hour: 11, Minute: 0 },
   RunAtLoad: false, ProcessType: 'Background', Umask: 0o077,
   StandardOutPath: base + '/weekly.log', StandardErrorPath: base + '/weekly.log'
 }));
@@ -48,4 +48,4 @@ chmod 600 "$tmp"
 mv -f "$tmp" "$plist"
 if launchctl print "$domain/$label" >/dev/null 2>&1; then launchctl bootout "$domain/$label"; fi
 launchctl bootstrap "$domain" "$plist"
-echo "Loaded $label on Mondays at 10:00 local time."
+echo "Loaded $label on Mondays at 11:00 local time."

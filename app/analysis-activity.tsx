@@ -46,8 +46,8 @@ function curve(s: Series, days: ActivityDay[], max: number) {
   }).join(" ");
 }
 
-function DailyPlot({ rows, series, selected, select, label, stacked = false, markDay = false }: {
-  rows: ActivityDay[]; series: Series[]; selected: string; select: (date: string) => void; label: string; stacked?: boolean; markDay?: boolean;
+function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
+  rows: ActivityDay[]; series: Series[]; selected: string; select: (date: string) => void; label: string; stacked?: boolean;
 }) {
   const group = useId();
   const [hover, setHover] = useState<number | null>(null);
@@ -93,7 +93,7 @@ function DailyPlot({ rows, series, selected, select, label, stacked = false, mar
             onChange={() => select(date)} aria-label={desc} />;
         })}
       </div>
-      {markDay && rows.map(({ date }, i) => date === selected &&
+      {stacked && rows.map(({ date }, i) => date === selected &&
         <span key={date} data-edge={i < 8 ? "left" : i >= rows.length - 8 ? "right" : undefined} className="selected-day-marker" aria-hidden="true"
           style={{ left: center(i, length) + "%" }}><b>{stamp(date)}</b></span>)}
       {hoverDay !== null && <div className="activity-tip" aria-hidden="true"
@@ -119,13 +119,13 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
   pending: Partial<Record<SourceId, boolean>>;
 }) {
   const rows = useMemo(() => activityDays(items, telegramSummaries, end, days, issues), [items, end, days, issues]);
-  const [stacked, setStacked] = useState(true);
   const [hidden, hide] = useState<SourceId[]>([]);
   const day = rows.find(d => d.date === selected) ?? rows[rows.length - 1];
   const i = rows.indexOf(day);
   const series = activitySources.filter(id => !hidden.includes(id)).map(id => ({
     color: id, name: sourceLabels[id], values: rows.map(d => d.counts[id]),
   }));
+  const total = sumVisible(series.map(s => s.values[i]));
   const usesFeed = (row: ActivityDay, id: SourceId) => id !== "telegram" &&
     (!row.snapshot || (id === "reddit" && row.snapshot.reddit === null));
   const partial = (id: SourceId) => {
@@ -142,20 +142,16 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
     <section className="analysis-panel discussion-activity">
       <div className="analysis-heading">
         <h2>Discussion Activity</h2>
-        <div className="activity-mode" role="group" aria-label="Chart type">
-          {[true, false].map(bars => <button key={String(bars)} type="button" aria-pressed={bars === stacked}
-            onClick={() => setStacked(bars)}>
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={bars ? 2.6 : 1.7}>
-              <path d={bars ? "M3 14V8 M8 14V2 M13 14V5" : "M1 12l5-6 4 3 5-7"} />
-            </svg>{bars ? "Bars" : "Lines"}
-          </button>)}
-        </div>
+        <span className="activity-total" aria-live="polite">{series.length
+          ? total === null ? "No counts" : count(total) + (total === 1 ? " item" : " items") + (series.length < activitySources.length ? " shown" : " recorded")
+          : "Sources hidden"}</span>
       </div>
       <div className="activity-legend" role="group" aria-label="Sources shown on the chart" aria-live="polite" aria-busy={loading}>
         {activitySources.map(id => {
           const value = day.counts[id];
           const delta = partial(id) || (i === 1 && usesFeed(rows[0], id)) ? null : dailyChange(day, rows[i - 1], id, analysisStart, partialTelegram);
           const checked = !hidden.includes(id);
+          const share = checked && value !== null && total ? value * 100 / total : null;
           return (
             <label key={id} data-color={id} data-checked={checked} title={(checked ? "Hide " : "Show ") + sourceLabels[id]}>
               <span><input type="checkbox" aria-label={sourceLabels[id]} checked={checked} onChange={() =>
@@ -167,6 +163,9 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
                   {checked ? <circle cx="12" cy="12" r="3" /> : <path d="M3 3l18 18" />}
                 </svg>
               </span>
+              <div className="activity-share" data-missing={value === null} aria-hidden="true">
+                {share !== null && <i style={{ width: share + "%" }} />}
+              </div>
               <div className="activity-value">
                 <strong>{count(value)}</strong>
                 {pending[id] && usesFeed(day, id) ? <small>Loading…</small>
@@ -175,6 +174,7 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
                   : id === "reddit" && day.estimated ? <small>Est. date</small>
                   : delta !== null && <small>{changeLabel.format(delta)}</small>}
               </div>
+              {share !== null && <span className="sr-only">{Math.round(share)}% of visible items</span>}
               <em>{id === "nervos-talk" && value !== null
                 ? day.topics + (day.topics === 1 ? " topic · " : " topics · ") + day.replies + (day.replies === 1 ? " reply" : " replies") : units[id]}</em>
             </label>
@@ -186,14 +186,14 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
         <span>Change vs. previous day</span>
       </div>
       {!series.length ? <p className="activity-note no-sources">Select a source above or <button type="button" onClick={() => hide([])}>show all sources</button>.</p>
-        : <DailyPlot rows={rows} series={series} selected={day.date} select={select} label="Daily discussion counts" stacked={stacked} markDay />}
+        : <DailyPlot rows={rows} series={series} selected={day.date} select={select} label="Daily discussion counts" stacked />}
       <div className="activity-readout">
         {peak.date && !loading ? <button type="button" onClick={() => select(peak.date)}>
           <span>Peak day</span> <b>{stamp(peak.date)}</b> · {count(peak.value)} {peak.value === 1 ? "item" : "items"}
         </button> : <span>{loading && "Loading activity…"}</span>}
         <ReportLink report="daily">Compare daily figures</ReportLink>
       </div>
-      <p className="activity-note">Select a source to show or hide it on this chart. A dash means no data.
+      <p className="activity-note">Each horizontal bar shows a source’s share of the visible total. Select a source to hide or restore it. A dash means no data.
         {showBreak && " Telegram coverage changed to three groups on " + stamp(analysisStart) + "."}
         {!rows[0].snapshot && " The first day may be incomplete."}</p>
     </section>

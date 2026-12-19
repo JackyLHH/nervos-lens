@@ -215,6 +215,78 @@ const seedReddit = async () => {
   }));
 };
 
+for (const credits of [1, 2, 3]) {
+  test(`a ${credits}-credit partial pass keeps posts and the last complete Reddit cursor until recovery`, async t => {
+    const last = ago(12 * day);
+    await store.put(redditPath, JSON.stringify({
+      items: [], lastCollectedAt: ago(day),
+      runs: [{ status: "success", startedAt: last, finishedAt: last },
+        { status: "quota-paused", startedAt: ago(day), finishedAt: ago(day) }],
+    }));
+    process.env.TAVILY_API_KEY = "local-test";
+    const starts = [];
+    let remaining = credits;
+    const item = {
+      url: "https://www.reddit.com/r/NervosNetwork/comments/abc/",
+      published_date: ago(day), title: "CKB Nervos Network blockchain", content: "private text",
+    };
+    globalThis.fetch.mock.mockImplementation(async (url, init) => {
+      if (url === "https://api.tavily.com/usage") return Response.json({
+        account: { current_plan: "Researcher", plan_limit: 100, plan_usage: 0 },
+        key: { limit: 100, usage: 100 - remaining },
+      });
+      starts.push(JSON.parse(init.body).start_date);
+      return Response.json({ results: [
+        item, { ...item, published_date: null }, { ...item, url: "https://example.invalid/" },
+        { ...item, published_date: ago(30 * day) },
+      ] });
+    });
+    const run = async () => (await reddit.GET(new Request(local, { headers: cron }))).json();
+    const expected = { completedSearches: credits, returned: 4 * credits, dated: 2 * credits, found: 1, added: 1 };
+    assert.deepEqual(await run(), { status: "quota-paused", ...expected });
+    const partial = await readReddit();
+    assert.equal(partial.status, "paused");
+    assert.equal(partial.lastCollectedAt, last);
+    assert.deepEqual(partial.lastSearch, expected);
+    assert.equal(partial.items.length, 1);
+    assert.doesNotMatch(JSON.stringify(partial), /private text|local-test|startedAt/);
+    assert.equal((await run()).status, "already-attempted");
+    assert.deepEqual(starts, Array(credits).fill(last.slice(0, 10)));
+
+    remaining = 4;
+    t.mock.timers.tick(day);
+    assert.deepEqual(await run(), { status: "success", completedSearches: 4, returned: 16, dated: 8, found: 1, added: 0 });
+    assert.deepEqual(starts.slice(credits), Array(4).fill(last.slice(0, 10)));
+    const recovered = await readReddit();
+    assert.equal(recovered.status, "active");
+    assert.equal(recovered.lastCollectedAt, new Date(Date.now()).toISOString());
+    assert.equal(recovered.items.length, 1);
+    assert.equal((await stored(redditPath)).runs.at(-2).returned, credits * 4);
+  });
+}
+
+test("quota rejection during the first pass preserves the original week for a later full search", async t => {
+  process.env.TAVILY_API_KEY = "local-test";
+  const dates = [];
+  globalThis.fetch.mock.mockImplementation(async (url, init) => {
+    if (url === "https://api.tavily.com/usage") return Response.json({
+      account: { current_plan: "Researcher", plan_limit: 100, plan_usage: 0 }, key: { limit: null, usage: 0 },
+    });
+    dates.push(JSON.parse(init.body).start_date);
+    return dates.length === 2 ? Response.json({}, { status: 433 }) : Response.json({ results: [] });
+  });
+  const run = async () => (await reddit.GET(new Request(local, { headers: cron }))).json();
+  assert.equal((await run()).status, "quota-paused");
+  const partial = await stored(redditPath);
+  assert.equal(partial.lastCollectedAt, undefined);
+  assert.deepEqual((await readReddit()).lastSearch, { completedSearches: 3, returned: 0, dated: 0, found: 0, added: 0 });
+  // A legacy interrupted first pass could leave a cursor despite no full pass.
+  await store.put(redditPath, JSON.stringify({ ...partial, lastCollectedAt: partial.runs[0].finishedAt }));
+  t.mock.timers.tick(10 * day);
+  assert.equal((await run()).status, "success");
+  assert.deepEqual(dates, Array(8).fill(ago(7 * day).slice(0, 10)));
+});
+
 test("parallel visits share one read per source, with private fields and ETags excluded", async t => {
   await store.put(xPath, JSON.stringify(snapshot([{ ...xPost(1, day), private: "hidden", title: "原文" }])));
   await seedReddit();
@@ -223,6 +295,7 @@ test("parallel visits share one read per source, with private fields and ETags e
   ]);
   assert.ok(xs.every(result => result.items[0].title === "English summary unavailable"));
   assert.ok(threads.every(result => result.items[0].source === "reddit"));
+  assert.equal(threads[0].lastSearch, null);
   assert.equal(store.reads.length, 2);
   assert.equal(cache.entries.size, 2);
   for (const [key, { value }] of cache.entries) {
