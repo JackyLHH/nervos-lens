@@ -1,5 +1,5 @@
 import type { Topic } from "./briefing";
-import { discussionDayMs, discussionRetentionDays } from "./discussion-window";
+import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "./discussion-window";
 
 export type RedditTopic = Topic & { source: "reddit"; subreddit: string };
 
@@ -186,6 +186,7 @@ export async function searchRedditTopics(
       if (!title || !matchesScope(scope, link.subreddit, text)) continue;
       // Tavily supplies an estimated publish date, which can come from a page update.
       const publishedAt = new Date(Math.floor(timestamp / discussionDayMs) * discussionDayMs).toISOString();
+      if (!isInDiscussionWindow(publishedAt, collectedAt)) continue;
       const existing = topics.get(link.id);
       if (!existing || publishedAt < existing.publishedAt) {
         topics.set(link.id, {

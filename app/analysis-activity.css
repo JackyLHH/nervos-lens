@@ -9,44 +9,13 @@
 .discussion-activity [data-color="reddit"] { --series: var(--chart-blue); }
 :is(.discussion-activity,.community-participation) [data-color="telegram"] { --series: var(--chart-teal); }
 .community-participation .activity-series:not([data-bars]) { --series: var(--accent); }
-.activity-date, .activity-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: .55rem;
-  font: var(--caption);
-  color: var(--accent-dark);
-}
-.activity-date select, .activity-filter {
+.activity-filter {
   border: 1px solid var(--border);
   background-color: transparent;
   color: var(--ink);
   font: var(--caption);
   padding: .35rem .4rem;
   cursor: pointer;
-}
-.chart-day { max-width: 100%; gap: 0; }
-.chart-day > span:first-child { margin-right: .5rem; }
-.chart-day button, .chart-day select {
-  height: 2.25rem;
-  border-radius: 0;
-  color: var(--ink);
-}
-.chart-day button {
-  border: var(--rule);
-  background: transparent;
-  padding: 0;
-  width: 2.25rem;
-  flex-shrink: 0;
-  font: 600 1.1rem/1 var(--font);
-}
-.chart-day select { border-inline: none; min-width: 0; }
-.chart-day button:disabled { cursor: default; color: var(--border); }
-.chart-day :is(select,button:enabled):hover { background-color: #b7a78540; }
-.chart-day select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (pointer: coarse) {
-  .chart-day button, .chart-day select { height: 2.75rem; }
-  .chart-day button { width: 2.75rem; }
-  .chart-day select { padding-inline: .25rem; font: 550 1rem var(--font); }
 }
 .activity-legend, .activity-stats {
   display: grid;

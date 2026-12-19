@@ -1,8 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categories.ts";
+import { discussionDayMs } from "../lib/discussion-window.ts";
 import { previousMarketDay } from "../lib/market-change.ts";
 
-const marketEndpoint = "https://api.coingecko.com/api/v3/coins/nervos-network/market_chart?vs_currency=usd&days=101&interval=daily";
+const marketEndpoint = "https://api.coingecko.com/api/v3/coins/nervos-network/market_chart?vs_currency=usd&interval=daily";
 const hashEndpoint = "https://mainnet-api.explorer.nervos.org/api/v1/daily_statistics/avg_hash_rate";
 
 function positive(value) {
@@ -20,15 +22,21 @@ export function marketDays(archive) {
   return [...days].sort();
 }
 
-// Use the same market response to fill the chart even if the newspaper
-// archive is younger than a month or skips a date.
+// Fill every chart date, even if the archive is new or skips a publication.
+// Only the edition comparisons can add a date before the chart starts.
 export function analysisMarketDays(archive) {
   const days = marketDays(archive);
   const latest = days.at(-1);
   if (!latest) return [];
-  const chart = Array.from({ length: 30 }, (_, i) =>
-    new Date(Date.parse(latest) - i * 86400000).toISOString().slice(0, 10));
+  const chart = Array.from({ length: discussionSummaryArchiveDays }, (_, i) =>
+    new Date(Date.parse(latest) - i * discussionDayMs).toISOString().slice(0, 10));
   return [...new Set([...days, ...chart])].sort();
+}
+
+// A rolling CoinGecko request can begin after midnight. Include the opening
+// market cap on the oldest comparison date, even when publication is late.
+export function marketLookback(firstDay, now = Date.now()) {
+  return Math.floor((now - Date.parse(firstDay)) / discussionDayMs) + 1;
 }
 
 export function matchFigures(day, chart, statistics, previous = {}) {
@@ -67,7 +75,8 @@ export async function collectMarkets(refresh = false) {
   const missing = key => refresh || days.some(day =>
     (key === "closeUsd" || editionDates.has(day)) && !positive(saved[day]?.[key]));
   const [chart, statistics] = await Promise.all([
-    missing("closeUsd") || missing("marketCapUsd") ? load(marketEndpoint, { Accept: "application/json" }) : null,
+    days.length && (missing("closeUsd") || missing("marketCapUsd"))
+      ? load(marketEndpoint + "&days=" + marketLookback(days[0]), { Accept: "application/json" }) : null,
     missing("hashRatePhs") ? load(hashEndpoint, {
       Accept: "application/vnd.api+json", "Content-Type": "application/vnd.api+json",
     }) : null,

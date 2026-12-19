@@ -2,18 +2,20 @@ import { createReadStream } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { redditDiscussionUrl } from '../lib/discussion-summary-sources.ts';
+import { discussionRetentionDays } from '../lib/discussion-window.ts';
 import { siteOrigin } from '../lib/site-origins.ts';
 import { isTalkTopicAuthor, resolveTalkPosts } from './talk-posts.mjs';
 
 const hourMs = 3_600_000;
 const dayMs = 24 * hourMs;
 const toleranceMs = 60_000;
-const retentionMs = 30 * dayMs;
+const retentionMs = discussionRetentionDays * dayMs;
 const maxReceiptBytes = 16 * 1024;
 const maxReceiptRows = 32;
 const maxResponseBytes = 4 * 1024 * 1024;
-const maxXPosts = 2000;
-const maxTalkTopics = 1000;
+const maxXPosts = 6000;
+const maxXBatch = 2000;
+const maxTalkTopics = 3400;
 const maxRedditPosts = 5000;
 const requestTimeoutMs = 18_000;
 const engagementCandidatesPerGroup = 16;
@@ -53,7 +55,7 @@ function summaryWindow(date, now) {
   if (!Number.isFinite(end)) throw new Error('--date must be the UTC end date in YYYY-MM-DD format.');
   const start = end - dayMs;
   if (end > now) throw new InputNotReady('The midnight UTC cutoff has not passed.');
-  if (start < now - retentionMs) throw new InputNotReady('The full window is no longer covered by the sources’ 30-day retention.');
+  if (start < now - retentionMs) throw new InputNotReady(`The full window is no longer covered by the sources’ ${discussionRetentionDays}-day retention.`);
   return { date, start, end, split: start + 12 * hourMs };
 }
 
@@ -108,7 +110,7 @@ function readReceipts(payload, window, now) {
       if (row?.day !== day || row.published_slot !== slot || row.reviewer_id !== 'automatic:grok') continue;
       const reviewedAt = parseTimestamp(row.reviewed_at);
       if (!Number.isFinite(reviewedAt) || reviewedAt < end || reviewedAt > now + toleranceMs
-        || !integer(row.received_count, maxXPosts) || row.approved_count !== row.received_count) {
+        || !integer(row.received_count, maxXBatch) || row.approved_count !== row.received_count) {
         throw new InputNotReady(`Invalid X publication receipt for ${day} ${slot}.`);
       }
       matching.push({ day, slot, decisionAt: row.reviewed_at, publishedCount: row.approved_count });
@@ -311,6 +313,7 @@ function collectReddit(snapshot, window, now) {
     status: { ...status, status: partialCoverage ? 'partial' : 'included' },
     source: {
       source: 'reddit', lastCollectedAt: snapshot.lastCollectedAt, publishedInWindow: inWindow.length,
+      estimatedDates: inWindow.some(item => item.publishedAtEstimated),
       evidenceCount: evidence.length, evidence,
       scope: 'Public Reddit topic titles and metadata found by the website collector. Search coverage is limited, Tavily-only dates are estimated UTC calendar days, score is not a like count, and body or comment text is unavailable in this snapshot.',
     },

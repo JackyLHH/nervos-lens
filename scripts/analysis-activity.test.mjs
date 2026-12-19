@@ -79,3 +79,24 @@ test("an edited title and missing excerpt never classify an ordinary reply as pr
   assert.equal(item.kind, "Reply");
   assert.equal(item.picked, false);
 });
+
+test("100 UTC days retain verified totals after raw posts expire, with no fabricated missing days", () => {
+  const saved = { x: 11, topics: 2, replies: 8, repliesPartial: false, reddit: 1, redditPartial: false, redditEstimated: true };
+  const issues = ["2026-09-09", "2026-09-10", end].map(windowStart => ({ windowStart, dailyActivity: saved }));
+  const rows = activityDays([post("x", 9, "2026-09-10")], [day(end, 63, 16)], end, 100, issues);
+  assert.equal(rows.length, 100);
+  assert.equal(rows[0].date, "2026-09-10");
+  assert.deepEqual(rows[0].counts, { x: 11, "nervos-talk": 10, reddit: 1, telegram: null });
+  assert.equal(rows[1].counts.x, null);
+  assert.equal(rows.at(-1).participants, 16);
+  assert.equal(rows.at(-1).estimated, true);
+});
+
+test("partial reply coverage cannot imply zero activity or a daily percentage", () => {
+  const dailyActivity = { x: 0, topics: 0, replies: 0, repliesPartial: true, reddit: null, redditPartial: false, redditEstimated: false };
+  const rows = activityDays([opening], [], end, 100, [{ windowStart: end, dailyActivity }]);
+  assert.equal(rows.at(-1).counts["nervos-talk"], null);
+  assert.equal(rows.at(-1).counts.x, 0);
+  assert.equal(rows.at(-1).counts.reddit, null);
+  assert.equal(dailyChange(rows.at(-1), rows.at(-2), "nervos-talk", "", []), null);
+});

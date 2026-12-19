@@ -40,14 +40,14 @@
 .momentum-ranking b { margin-left: auto; font: 600 .95rem var(--mono); }
 .mix-bars {
   display: flex;
-  gap: clamp(2px,.38cqi,6px);
   margin-top: 1.1rem;
   height: 6.8rem;
   border-bottom: var(--rule);
   background: linear-gradient(transparent calc(50% - .5px),var(--border) 50%,transparent calc(50% + .5px));
 }
 .mix-bars label { flex: 1; display: flex; flex-direction: column-reverse; position: relative; }
-.mix-bars label[data-missing=true] { background: repeating-linear-gradient(130deg,transparent 0 5px,#80796a38 5px 6px); }
+.mix-bars label i, .mix-bars label[data-missing=true]::before { margin-inline: min(10%, 1px); pointer-events: none; }
+.mix-bars label[data-missing=true]::before { content: ""; height: 100%; background: repeating-linear-gradient(130deg,transparent 0 5px,#80796a38 5px 6px); }
 .mix-bars input {
   appearance: none;
   cursor: pointer;
@@ -59,7 +59,7 @@
   border-radius: 0;
 }
 .mix-bars input:hover { background: #1d1c180d; }
-.mix-bars input:checked { background: #826a4519; outline: 2px solid var(--ink); outline-offset: 1px; }
+.mix-bars input:checked { background: #826a4519; outline: 2px solid var(--ink); outline-offset: -1px; }
 .mix-bars input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mix-dates { padding-block: .45rem; font-size: .79rem; column-gap: .25rem; }
 .mix-dates [role=status] { color: var(--ink); font-weight: 600; }
@@ -110,23 +110,21 @@
 .price-targets input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; appearance: none; border-radius: 0; }
 .price-targets input:not(:checked):hover { background: #826a4529; }
 .price-targets i { position: absolute; left: 50%; pointer-events: none; }
-.price-point { border: 1.5px solid; background: var(--surface); transform: translate(-50%, -50%); border-radius: 50%; width: .48rem; height: .48rem; }
+.price-point { border: 1.5px solid; background: var(--surface); transform: translate(-50%, -50%); border-radius: 50%; width: min(.48rem, 85%); aspect-ratio: 1; }
 .price-targets input:checked ~ .price-point { background: currentColor; }
 .price-net { z-index: 1; width: min(70%, 3.5rem); transform: translateX(-50%); }
 .price-dates { position: absolute; inset: calc(100% + .5rem) 0 auto; }
 .price-dates span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .price-dates span:first-child { transform: translateX(-15%); }
 .price-dates span:last-child { transform: translateX(-85%); }
-.price-dates:has(:nth-child(8)) span:not(:first-child,:last-child,:nth-child(5n)) { display: none; }
-.price-dates:has(:nth-child(8)) span:nth-last-child(6) { display: none; }
 @container analysis (max-width: 42rem) {
-  .price-dates span:not(:first-child,:last-child,:nth-child(4),:nth-child(15)), .price-dates:has(:nth-child(8)) span:nth-child(4) { display: none; }
+  .price-dates span:nth-child(even) { display: none; }
   .price-plane { gap: .4rem; grid-template-columns: 3.6rem 1fr; font-size: .71rem; }
   .price-reading { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
   .price-reading a { margin-left: 0; }
   .price-reading strong { display: block; margin: .2rem 0 0; }
   .price-reading small { grid-column: 1 / -1; }
-  .price-point { width: .37rem; height: .37rem; }
+  .price-point { border-width: 1px; }
 }
 @media (pointer: coarse) {
   .momentum-options button, .mix-key button, .mix-key-heading { min-height: 2.75rem; }

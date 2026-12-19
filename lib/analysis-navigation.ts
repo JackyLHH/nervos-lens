@@ -15,7 +15,6 @@ export function readReport(name: string | null): Report | null {
 export function analysisHref(from: Pick<URLSearchParams, "get">, to: Report | null) {
   const params = new URLSearchParams({ view: "analysis" });
   if (to) params.set("report", to);
-  if (from.get("days") === "30") params.set("days", "30");
   if (!readReport(from.get("report"))) {
     for (const name of ["forum", "watch"]) {
       const key = name + "Filter";

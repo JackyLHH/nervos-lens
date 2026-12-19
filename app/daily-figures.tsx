@@ -34,7 +34,7 @@ function valueLabel(key: Metric, value: number | null) {
 }
 
 export function DailyFigures({ end, days, items, issues, available, loading, partialTelegram, history }: {
-  end: string; days: 7 | 30; items: readonly Topic[]; issues: readonly PublishedDiscussionSummary[];
+  end: string; days: 7 | 30 | 100; items: readonly Topic[]; issues: readonly PublishedDiscussionSummary[];
   available: readonly SourceId[]; loading: boolean; partialTelegram: readonly string[]; history: AnalysisDay[];
 }) {
   const { get, set } = useAnalysisControls();
@@ -43,11 +43,11 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
   const sort = fields.find(key => key === get("sort")) ?? "date";
   const asc = get("dir") === "asc";
   const sortBy = (key: string, ascending: boolean) => set({ sort: key === "date" ? "" : key, dir: ascending ? "asc" : "" });
-  const activity = activityDays(items, telegramSummaries, end, days);
+  const activity = activityDays(items, telegramSummaries, end, days, issues);
   const dates = activity.map(day => day.date);
   const prices = priceSeries(dates, history, editionMarket);
   const coverage = editionBreakdown(issues, dates);
-  const rows = activity.map(({ date, counts, topics, replies, participants, estimated }, i) => {
+  const rows = activity.map(({ date, counts, topics, replies, participants, estimated, snapshot }, i) => {
     const { close, balance, partial } = prices[i];
     const mood = history.find(day => day.date === date)?.mood;
     const { stories, issueDay } = coverage[i];
@@ -55,7 +55,8 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
       stories?.filter(story => story.category === category).length ?? null);
     const hasTalk = counts["nervos-talk"] !== null;
     const values = {
-      date: Date.parse(date), x: counts.x, topics: hasTalk ? topics : null, replies: hasTalk ? replies : null,
+      date: Date.parse(date), x: counts.x, topics: hasTalk || snapshot ? topics : null,
+      replies: hasTalk && (!snapshot?.repliesPartial || replies > 0) ? replies : null,
       reddit: counts.reddit, telegram: counts.telegram, people: participants,
       average: participants && counts.telegram !== null ? counts.telegram / participants : null,
       protocol, apps, funding, community, security, other,
@@ -63,7 +64,8 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
     };
     const note = group === "telegram" && partialTelegram.includes(date) ? "Partial coverage"
       : group === "mood" && mood && partial ? "Partial mood"
-      : group === "discussion" && estimated ? "Reddit date estimated" : "";
+      : group === "discussion" ? [snapshot?.repliesPartial && "Partial replies", snapshot?.redditPartial && "Partial Reddit",
+        estimated && "Reddit date estimated"].filter(Boolean).join(" · ") : "";
     return { date, values, issue: issueDay, note };
   }).sort((a, b) => compareFigures(a.values[sort], b.values[sort], asc) || b.values.date - a.values.date);
 
@@ -82,7 +84,7 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
       {" "}A dash means no data. Linked dates open the daily briefing.
     </p>
     {group === "discussion" && loading ? <p role="status">Loading daily activity…</p> : <>
-      {days === 30 && group === "discussion" && <p className="activity-note">The oldest day may have partial coverage.</p>}
+      {!activity[0].snapshot && group === "discussion" && <p className="activity-note">The oldest day may have partial coverage.</p>}
       {group === "discussion" && available.filter(s => s !== "telegram").length < 3 &&
         <p className="activity-note">Some sources have partial coverage.</p>}
       <div className="figures-sort">

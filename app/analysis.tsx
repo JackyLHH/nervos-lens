@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { useState } from "react";
-import { CommunityParticipation, DiscussionActivity, ForumFollowUps, PickDate } from "./analysis-activity";
+import { useId, useState } from "react";
+import { CommunityParticipation, DiscussionActivity, ForumFollowUps } from "./analysis-activity";
 import { DeveloperMomentum, EcosystemBreakdown, PriceSentiment } from "./analysis-reports";
 import { QuestionTracker } from "./question-tracker";
 import { ProjectSpotlight } from "./project-spotlight";
 import type { SourceId, Topic } from "../lib/briefing";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
-import { analysisDays, analysisStart, reportingDates, type AnalysisDay } from "../lib/analysis";
+import { analysisDays, analysisStart, analysisWindowDays, reportingDates, type AnalysisDay } from "../lib/analysis";
 import { platformNames } from "../lib/community-sentiment";
 import { formatBriefingDate as formatDay } from "../lib/daily-briefing-date";
 import { discussionContext } from "../lib/discussion-notes";
@@ -17,6 +17,7 @@ import { reports } from "../lib/analysis-navigation";
 import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categories";
 import { ReportNav, ReportLink, useAnalysisControls } from "./analysis-navigation";
 import { DailyFigures } from "./daily-figures";
+import { scrubDays } from "./chart-selection";
 import "./analysis.css";
 
 const tones = ["positive", "neutral", "negative"] as const;
@@ -30,45 +31,46 @@ function moodLabel(day: AnalysisDay) {
 function MoodHistory({ days, selected, select }: {
   days: AnalysisDay[]; selected: string; select: (day: string) => void;
 }) {
+  const group = useId();
   const current = days.find(d => d.date === selected);
-  const ready = days.length === 30;
+  const ready = days.length >= 30;
+  const slots = Math.max(30, days.length);
   const changed = days.filter(day => day.previousAvailable && day.topics.length && day.topics[0].previousRank !== 1);
   return (
     <section className="mood-history" aria-labelledby="trend-title">
       <div className="analysis-heading">
-        <h2 id="trend-title">30-Day Mood Trend</h2>
-        <span>{days.filter(day => day.mood).length} of 30 days with data</span>
+        <h2 id="trend-title">Community Mood Trend</h2>
+        <span>{days.filter(day => day.mood).length} of {slots} days with data</span>
       </div>
-      {ready ? <>
-        <div className="mood-chart" role="group" aria-label="Community mood by UTC date">
-          {days.map(day => {
-            const label = [formatDay(day.date), moodLabel(day), day.topics[0]?.name, day.partial && day.issueDay && "Partial coverage"].filter(Boolean).join(" · ");
-            return (
-              <button key={day.date} type="button" title={label} aria-label={label} aria-pressed={day.date === selected}
-                className={day.mood ? "" : "no-mood"} onClick={() => select(day.date)}>
-                {day.mood && tones.map(t => <i key={t} className={t} style={{ height: day.mood![t] + "%" }} />)}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mood-range"><span>{formatDay(days[0].date)}</span><span>{formatDay(days[29].date)}</span></div>
-        <PickDate label="Mood trend date" rows={days} selected={selected} select={select} />
-        {current && <div className="trend-selection" role="status">
-          {formatDay(current.date)} · {moodLabel(current)}{current.topics[0] && " · No. 1 " + current.topics[0].name}
-        </div>}
-        <p>Choose a day to update Hot Topics and Community Mood above. Stripes mark missing estimates.</p>
-        {changed.length > 0 && <div className="lead-changes">
-          <h3>Changes at No. 1</h3>
-          {changed.map(day => <button type="button" key={day.date} onClick={() => select(day.date)}>
-            <time dateTime={day.date}>{formatDay(day.date)}</time> {day.topics[0].name}
-          </button>)}
-        </div>}
-      </> : <>
-        <div className="mood-progress" aria-hidden="true">
-          {Array.from({ length: 30 }, (_, i) => <i key={i} className={days[i] ? days[i].mood ? "observed" : "no-mood" : ""} />)}
-        </div>
-        <p>The three-group Telegram sample began on {formatDay(analysisStart)}. The chart will appear after 30 calendar days. Stripes mark missing estimates.</p>
-      </>}
+      <div className={ready ? "mood-chart" : "mood-progress"} style={{ gridTemplateColumns: `repeat(${slots}, minmax(0, 1fr))` }}
+        onPointerMove={scrubDays(days, select)} role="radiogroup" aria-label="Community mood by UTC date">
+        {Array.from({ length: slots }, (_, i) => {
+          const day = days[i];
+          if (!day) return <i key={i} aria-hidden="true" />;
+          const label = [formatDay(day.date), moodLabel(day), day.topics[0]?.name, day.partial && day.issueDay && "Partial coverage"].filter(Boolean).join(" · ");
+          return (
+            <label key={day.date} title={label}>
+              <input type="radio" name={group} value={day.date} checked={day.date === selected}
+                aria-label={label} onChange={() => select(day.date)} />
+              {!day.mood ? <i className="no-mood" /> : ready
+                ? tones.map(t => <i key={t} className={t} style={{ height: day.mood![t] + "%" }} />)
+                : <i className="observed" />}
+            </label>
+          );
+        })}
+      </div>
+      {ready && <div className="mood-range"><span>{formatDay(days[0].date)}</span><span>{formatDay(days.at(-1)!.date)}</span></div>}
+      {current && days.length > 1 && <div className="trend-selection" role="status">
+        {formatDay(current.date)} · {moodLabel(current)}{current.topics[0] && " · No. 1 " + current.topics[0].name}
+      </div>}
+      <p>{!ready && "The three-group Telegram sample began on " + formatDay(analysisStart) + ". The chart will appear after 30 calendar days. "}
+        {days.length > 1 && "Select a day on the bar to update Hot Topics and Community Mood above. "}Stripes mark missing estimates.</p>
+      {ready && changed.length > 0 && <div className="lead-changes">
+        <h3>Changes at No. 1</h3>
+        {changed.map(day => <button type="button" key={day.date} onClick={() => select(day.date)}>
+          <time dateTime={day.date}>{formatDay(day.date)}</time> {day.topics[0].name}
+        </button>)}
+      </div>}
     </section>
   );
 }
@@ -86,9 +88,7 @@ function DailySentiment({ issues, days }: { issues: readonly PublishedDiscussion
       <div className="analysis-columns" aria-live="polite">
         <section>
           <div className="analysis-heading"><h2>Hot Topics</h2>
-            {days.length === 1 ? <span>{formatDay(date)} · UTC</span> : (
-              <PickDate label="Hot topics and mood date" rows={days} selected={date} select={select} />
-            )}
+            <time dateTime={date}>{formatDay(date)}</time>
           </div>
           {day.topics.length ? <ol className="analysis-topics">
             {day.topics.map(({ name, rank, previousRank }) => {
@@ -135,8 +135,8 @@ export function Analysis({ issues, activity, items, available, loading, forumLoa
   loading: boolean;
   forumLoading: boolean;
 }) {
-  const { report, get, set } = useAnalysisControls();
-  const days: 7 | 30 = get("days") === "30" ? 30 : 7;
+  const { report } = useAnalysisControls();
+  const days = analysisWindowDays;
   const end = issues[0]?.windowStart.slice(0, 10);
   if (!end) return <section className="analysis"><h1>Analysis</h1><p>No daily data is available yet.</p></section>;
   const dates = reportingDates(end, days);
@@ -145,18 +145,14 @@ export function Analysis({ issues, activity, items, available, loading, forumLoa
     issue.sentiment?.gaps.some(gap => gap.startsWith("telegram:"))).map(issue => issue.windowStart.slice(0, 10));
   const sources = [...available];
   if (telegramSummaries.some(summary => summary.date === end)) sources.push("telegram");
-  const period = { end, days, issues, items, loading, available: sources, partialTelegram };
+  const period = { end, days, issues, items, loading, available: sources, partialTelegram } as const;
   return (
     <div className={report ? "analysis analysis-report" : "analysis"}>
       <header className="analysis-header">
         <h1 tabIndex={-1}>{report ? reports[report] : "Analysis"}</h1>
-        {report === "watch" ? <time dateTime={end}>Past {discussionSummaryArchiveDays} days · Through {formatDay(end)} UTC</time> : <>
-          <time dateTime={end}>{formatDay(dates[0])} – {formatDay(end)} · UTC</time>
-          <div className="analysis-period" role="group" aria-label="Analysis window">
-            {([7, 30] as const).map(n => <button type="button" key={n}
-              aria-pressed={n === days} onClick={() => set({ days: n === 30 ? "30" : "", replyDate: "" })}>Past {n} days</button>)}
-          </div>
-        </>}
+        <time dateTime={end}>{report === "watch"
+          ? `Past ${discussionSummaryArchiveDays} days · Through ${formatDay(end)} UTC`
+          : `${formatDay(dates[0])} – ${formatDay(end)} · UTC`}</time>
       </header>
       <ReportNav report={report} />
       {report === "projects" ? <ProjectSpotlight {...period} expanded />
@@ -164,7 +160,7 @@ export function Analysis({ issues, activity, items, available, loading, forumLoa
         : report === "watch" ? <QuestionTracker issues={issues} expanded />
         : report === "daily" ? <DailyFigures {...period} history={history} />
         : <>
-          <p className="report-intro">The selected period ends on the latest briefing date. Mood, tracked issues and developer rankings show their own dates.</p>
+          <p className="report-intro">Charts cover {days} days through the latest briefing. Select a day on a chart to see its figures.</p>
           <DiscussionActivity {...period} />
           <ReportLink report="daily">Compare daily figures</ReportLink>
           <DailySentiment issues={issues} days={history} />
@@ -177,7 +173,7 @@ export function Analysis({ issues, activity, items, available, loading, forumLoa
             <QuestionTracker issues={issues} />
           </div>
           <div className="analysis-columns">
-            <ProjectSpotlight key={days} {...period} />
+            <ProjectSpotlight {...period} />
             <DeveloperMomentum activity={activity} />
           </div>
           <PriceSentiment dates={dates} history={history} />

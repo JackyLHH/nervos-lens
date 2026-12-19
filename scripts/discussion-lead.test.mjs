@@ -148,7 +148,12 @@ test('the CLI binds the first citation to the requested lead only in private evi
     const issue = { ...incomplete, sentiment };
     const appended = validate('--append', issue);
     assert.equal(appended.status, 0, appended.stderr);
-    assert.deepEqual(JSON.parse(appended.stdout), { issues: [issue] });
+    const dailyActivity = { x: 0, topics: 25, replies: 0, repliesPartial: true,
+      reddit: null, redditPartial: false, redditEstimated: false };
+    assert.deepEqual(JSON.parse(appended.stdout), { issues: [{ ...issue, dailyActivity }] });
+    assert.equal(validate('--compare-base', JSON.parse(appended.stdout)).status, 0);
+    assert.match(validate('--append', { ...issue, dailyActivity: { ...dailyActivity, x: 1 } }).stderr, /full verified input/);
+    assert.match(validate('--append', { ...issue, dailyActivity: { ...dailyActivity, text: 'private' } }).stderr, /Invalid public daily/);
     const other = { ...highlight, urls: [topics[1].url] };
     for (const highlights of [[other, highlight], [{ ...highlight, urls: [topics[1].url, leadUrl] }]]) {
       const invalid = { ...issue, highlights };
@@ -164,7 +169,8 @@ test('the CLI binds the first citation to the requested lead only in private evi
     const updatedIssue = { ...issue, highlights: [{ ...highlight, urls: [reply.url] }] };
     const published = validate('--append', updatedIssue, replyEvidence);
     assert.equal(published.status, 0, published.stderr);
-    assert.deepEqual(JSON.parse(published.stdout), { issues: [updatedIssue] });
+    assert.deepEqual(JSON.parse(published.stdout), { issues: [{ ...updatedIssue,
+      dailyActivity: { ...dailyActivity, replies: 1, repliesPartial: false } }] });
     const row = replyEvidence.sources[1].evidence.find(item => item.kind === 'reply');
     row.publishedAt = stamp(0);
     assert.match(validate('--append', updatedIssue, replyEvidence).stderr, /own permalink and creation time/);

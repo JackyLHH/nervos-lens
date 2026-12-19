@@ -7,12 +7,12 @@ import { isEditionCover } from "../lib/edition-artwork.ts";
 import {
   discussionSummaryArchiveDays, discussionSummaryHighlightLimit, isDiscussionSummaryCategory,
 } from "../lib/discussion-summary-categories.ts";
-import { readDiscussionSummarySources, redditDiscussionUrl } from "../lib/discussion-summary-sources.ts";
+import { isDailyActivity, readDiscussionSummarySources, redditDiscussionUrl } from "../lib/discussion-summary-sources.ts";
 
 const dayMs = 86_400_000;
 const retentionMs = discussionSummaryArchiveDays * dayMs;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "highlights", "featuredDiscussions"];
-const optionalSummaryFields = ["overview", "cover", "sentiment", "discussionNotes"];
+const optionalSummaryFields = ["overview", "cover", "sentiment", "discussionNotes", "dailyActivity"];
 const highlightFields = ["category", "detail", "urls"];
 const featuredFields = ["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount"];
 const optionalFeaturedFields = ["viewCount", "likeCount"];
@@ -108,6 +108,22 @@ function validateFeaturedEvidence(discussions, pool) {
   }
 }
 
+function activityFromEvidence(evidence) {
+  const source = id => evidence.sources.find(row => row.source === id);
+  const x = source("x"), talk = source("nervos-talk"), reddit = source("reddit");
+  // Legacy evidence contains only a curated sample. It cannot establish daily totals.
+  if (x.publishedInWindow === undefined || talk.repliesInWindow === undefined) return;
+  const result = {
+    x: x.publishedInWindow, topics: talk.publishedInWindow, replies: talk.repliesInWindow,
+    repliesPartial: talk.replyCoverage !== "complete",
+    reddit: reddit ? reddit.publishedInWindow : null,
+    redditPartial: !!reddit && evidence.reddit?.status !== "included",
+    redditEstimated: reddit?.estimatedDates ?? !!reddit?.evidence.some(item => item.publishedAtEstimated),
+  };
+  requireValid(isDailyActivity(result), "Invalid daily activity in the verified input.");
+  return result;
+}
+
 function validateSummary(summary, evidence, checkTelegram = false) {
   requireValid(hasFields(summary, summaryFields, optionalSummaryFields), "Expected only the public discussion summary fields.");
   const start = summaryTime(summary.windowStart);
@@ -119,6 +135,10 @@ function validateSummary(summary, evidence, checkTelegram = false) {
     "Community Sentiment requires public aggregates aligned to this issue.");
   const summarySources = readDiscussionSummarySources(summary.sources);
   requireValid(summarySources, "Expected X and Nervos Talk sources, with Reddit when available.");
+  if (Object.hasOwn(summary, "dailyActivity")) {
+    requireValid(isDailyActivity(summary.dailyActivity)
+      && (summary.dailyActivity.reddit !== null) === summarySources.includes("reddit"), "Invalid public daily activity.");
+  }
   if (Object.hasOwn(summary, "overview")) {
     requireValid(summaryText(summary.overview, 800), "A legacy overview must be between 1 and 800 characters.");
   }
@@ -155,6 +175,8 @@ function validateSummary(summary, evidence, checkTelegram = false) {
     requireValid(Array.isArray(evidence.sources) && evidence.sources.every((source) => Array.isArray(source?.evidence))
       && isDeepStrictEqual(summarySources, readDiscussionSummarySources(evidence.sources.map(({ source }) => source))),
       "The published source list must match the verified topic lists.");
+    if (summary.dailyActivity) requireValid(isDeepStrictEqual(summary.dailyActivity, activityFromEvidence(evidence)),
+      "Daily activity must match the full verified input.");
     const pool = evidence.sources.flatMap((source) => source.evidence);
     for (const item of pool) {
       if (item.kind !== "reply") continue;
@@ -230,7 +252,13 @@ function archiveWithIssue(base, issue, evidence) {
   requireValid(end > utcToday() - retentionMs, "A new or corrected issue must be within the current retention window.");
   requireValid(!latest || end >= summaryTime(latest.windowEnd), "A new or corrected issue must be for the newest UTC date.");
   const retained = retainedIssues(base.issues, end).filter((row) => row.windowEnd !== windowEnd);
-  return { issues: [issue, ...retained] };
+  const totals = evidence && activityFromEvidence(evidence);
+  const previous = latest?.windowEnd === windowEnd && latest.dailyActivity;
+  const dailyActivity = totals ?? issue.dailyActivity ?? previous;
+  const published = dailyActivity ? { ...issue, dailyActivity } : issue;
+  requireValid(!dailyActivity || (dailyActivity.reddit !== null) === published.sources.includes("reddit"),
+    "Changing the source list requires updated activity evidence.");
+  return { issues: [published, ...retained] };
 }
 
 function retainedIssues(issues, referenceDay) {

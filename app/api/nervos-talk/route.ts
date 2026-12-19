@@ -17,7 +17,9 @@ const clockToleranceMs = 60_000;
 const requestTimeoutMs = 8_000;
 const maximumResponseBytes = 1024 * 1024;
 const maximumTopics = 100;
-const maximumCombinedPages = 10;
+// Preserve the page budget per retained day. Cold requests are still bounded
+// by the same timeouts and incomplete scans must not claim full coverage.
+const maximumCombinedPages = Math.ceil(discussionRetentionDays / 3);
 const combinedTimeoutMs = 12_000;
 const combinedCacheTag = "nervos-talk-combined-topics";
 const activityCacheTag = "nervos-talk-activity";
@@ -189,7 +191,7 @@ const publicForumSnapshot = unstable_cache(async () => {
     items: topics.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now)),
     asOf: observedAt(response, topics, now),
   };
-}, ["nervos-talk-public-topics-v3"], { revalidate: refreshSeconds });
+}, ["nervos-talk-public-topics-v3", String(discussionRetentionDays)], { revalidate: refreshSeconds });
 
 const combinedForumSnapshot = unstable_cache(async () => {
   const now = Date.now();
@@ -232,7 +234,7 @@ const combinedForumSnapshot = unstable_cache(async () => {
 
   const items = [...retained.values()].sort((first, second) => second.updatedAt.localeCompare(first.updatedAt));
   return { items, asOf, collection: { lastCollectedAt: new Date(Date.now()).toISOString(), complete } };
-}, [`${combinedCacheTag}-v2`], { tags: [combinedCacheTag], revalidate: combinedRefreshSeconds });
+}, [combinedCacheTag, "v3", String(discussionRetentionDays)], { tags: [combinedCacheTag], revalidate: combinedRefreshSeconds });
 
 // Keep this cache independent of the topic-only snapshot used for the daily briefing.
 // Only the bounded public projection is cached, never a Discourse response body.
@@ -259,7 +261,7 @@ const cachedActivity = unstable_cache(async () => {
   });
   if (!complete && !items.length) throw new Error("Nervos Talk activity unavailable");
   return { items, asOf, collection: { lastCollectedAt: new Date().toISOString(), complete } };
-}, [`${activityCacheTag}-v1`], { tags: [activityCacheTag], revalidate: combinedRefreshSeconds });
+}, [activityCacheTag, "v2", String(discussionRetentionDays)], { tags: [activityCacheTag], revalidate: combinedRefreshSeconds });
 
 // Share one cold fetch across simultaneous visitors on the same instance.
 let pendingActivity: ReturnType<typeof cachedActivity> | undefined;
@@ -363,16 +365,16 @@ export async function GET(request?: Request) {
       const { items, asOf, collection } = await activitySnapshot();
       const stale = !asOf || Date.now() - Date.parse(asOf) > combinedRefreshSeconds * 1000 + clockToleranceMs;
       return snapshot(items, asOf, !collection.complete || stale ? "degraded" : "active",
-        !collection.complete ? "Some public topics or replies are missing from the last 30 days."
+        !collection.complete ? `Some public topics or replies are missing from the last ${discussionRetentionDays} days.`
           : stale ? "Showing a cached activity snapshot past its update interval."
-            : "Public topics and replies from the last 30 days, including replies to older threads.", { collection });
+            : `Public topics and replies from the last ${discussionRetentionDays} days, including replies to older threads.`, { collection });
     }
     const forum = combined ? await combinedForumSnapshot() : { ...await publicForumSnapshot(), collection: undefined };
     const now = Date.now();
     const { asOf, collection } = forum;
     const items = forum.items.filter(({ publishedAt }) => isInDiscussionWindow(publishedAt, now));
     if (collection?.complete === false) {
-      return snapshot(items, asOf, "degraded", "Showing an incomplete public topic list. The 30-day collection did not finish.", {
+      return snapshot(items, asOf, "degraded", `Showing an incomplete public topic list. The ${discussionRetentionDays}-day collection did not finish.`, {
         collection, httpStatus: refresh ? 503 : 200,
       });
     }
@@ -382,7 +384,7 @@ export async function GET(request?: Request) {
         collection, httpStatus: refresh ? 503 : 200,
       });
     }
-    const description = combined ? "Public topics created in the last 30 days, with replies, views, and likes."
+    const description = combined ? `Public topics created in the last ${discussionRetentionDays} days, with replies, views, and likes.`
       : "Latest public topic titles, publication and activity times, replies, views, and likes.";
     return snapshot(items, asOf, "active", description, { collection });
   } catch {

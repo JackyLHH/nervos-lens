@@ -73,19 +73,20 @@ test("a day with no mood can still provide a ranking, but a missing ranking cann
   assert.equal(days[3].previousAvailable, false);
 });
 
-test("show up to 30 consecutive days ending on the newest issue, independent of the clock", () => {
-  const days = analysisDays([issue(30), issue(0), issue(1)]);
-  assert.equal(days.length, 30);
+test("show up to 100 consecutive days ending on the newest issue, independent of the clock", () => {
+  const days = analysisDays([issue(100), issue(0), issue(1)]);
+  assert.equal(days.length, 100);
   assert.equal(days[0].date, "2026-12-19");
   assert.equal(days[0].topics[0].previousRank, 1);
-  assert.equal(days.at(-1).date, "2027-01-17");
+  assert.equal(days.at(-1).date, utc(100).slice(0, 10));
   assert.equal(days.at(-1).previousAvailable, false);
   assert.equal(analysisDays([issue(2)]).length, 3);
 });
 
 import { reportingDates, editionBreakdown, priceSeries } from "../lib/analysis.ts";
 
-test("start and end include seven or thirty complete UTC days, even across years", () => {
+test("start and end include seven, thirty or one hundred complete UTC days, even across years", () => {
+  assert.equal(reportingDates("2027-03-27", 100)[0], "2026-12-18");
   assert.equal(reportingDates("2027-01-01", 7)[0], "2026-12-26");
   assert.equal(reportingDates("2027-01-16", 30)[0], "2026-12-18");
   assert.equal(reportingDates("2027-01-16", 30).at(-1), "2027-01-16");

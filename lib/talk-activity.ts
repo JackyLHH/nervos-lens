@@ -20,13 +20,16 @@ function object(value: unknown): Record<string, unknown> | null {
 
 // Join on the public list, never on a title supplied by a reply. This includes older
 // threads while keeping removed, unlisted and restricted parents out of the feed.
+// Allow up to 40 topic pages and 140 post pages for the 100-day window.
+// The API supplies a shared deadline. Neither budget proves completeness.
 async function listParents(source: ActivitySource) {
   const parents = new Map<string, Topic>();
   const owners = new Map<string, number>();
   try {
-    for (let page = 0; page < 12; page++) {
+    for (let page = 0; page < 40; page++) {
       const { topics, ownerIds, more } = await source.topics(page);
       if (!topics.length) break;
+      const previousSize = parents.size;
       for (const topic of topics) {
         const previous = parents.get(topic.id);
         if (previous && previous.updatedAt >= topic.updatedAt) continue;
@@ -34,6 +37,7 @@ async function listParents(source: ActivitySource) {
         const owner = ownerIds.get(topic.id);
         if (owner) owners.set(topic.id, owner);
       }
+      if (more && parents.size === previousSize) break;
       // Pinned topics and bumps need not follow post chronology. Check the whole
       // page and verify the join against actual in-window posts below.
       if (!more || topics.every(topic => Date.parse(topic.updatedAt) < source.cutoff)) {
@@ -52,7 +56,7 @@ async function listPosts(source: ActivitySource) {
   let before: number | null = null;
   let valid = true;
   try {
-    for (let page = 0; page < 40; page++) {
+    for (let page = 0; page < 140; page++) {
       const rows = object(await source.posts(before))?.latest_posts;
       if (!Array.isArray(rows) || !rows.length || rows.length > 100) break;
       for (const value of rows) {

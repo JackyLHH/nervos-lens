@@ -5,6 +5,7 @@ import type { TelegramDailySummary } from "./today-content";
 export const activitySources = ["x", "nervos-talk", "reddit", "telegram"] as const;
 export type ActivityDay = {
   date: string;
+  snapshot?: PublishedDiscussionSummary["dailyActivity"];
   counts: Record<SourceId, number | null>;
   topics: number;
   replies: number;
@@ -18,7 +19,7 @@ function dayOf(timestamp: string) {
   return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null;
 }
 
-function dates(end: string, days: 7 | 30) {
+function dates(end: string, days: 7 | 30 | 100) {
   return Array.from({ length: days }, (_, i) =>
     new Date(Date.parse(end) - (days - 1 - i) * dayMs).toISOString().slice(0, 10));
 }
@@ -41,7 +42,8 @@ function walkTalk(items: readonly Topic[], visit: (topic: Topic, reply: TalkRepl
   }
 }
 
-export function activityDays(items: readonly Topic[], telegram: readonly TelegramDailySummary[], end: string, days: 7 | 30) {
+export function activityDays(items: readonly Topic[], telegram: readonly TelegramDailySummary[], end: string, days: 7 | 30 | 100,
+  issues: readonly PublishedDiscussionSummary[] = []) {
   const rows: ActivityDay[] = dates(end, days).map(date => ({
     date, counts: { x: null, "nervos-talk": null, reddit: null, telegram: null },
     topics: 0, replies: 0, participants: null, estimated: false,
@@ -65,8 +67,22 @@ export function activityDays(items: readonly Topic[], telegram: readonly Telegra
     row.replies++;
     row.counts["nervos-talk"] = row.topics + row.replies;
   });
-  // Missing publication days have no certified zero. Only the published
-  // Telegram aggregates can supply an explicit daily zero.
+  // A rolling feed loses the earliest UTC day's posts one by one. Prefer
+  // the full-day totals frozen at publication, even when a feed is offline.
+  for (const { windowStart, dailyActivity: saved } of issues) {
+    const row = calendar.get(windowStart.slice(0, 10));
+    if (!row || !saved) continue;
+    row.snapshot = saved;
+    row.counts.x = saved.x;
+    row.topics = saved.topics;
+    row.replies = saved.replies;
+    row.counts["nervos-talk"] = saved.repliesPartial && !saved.topics && !saved.replies
+      ? null : saved.topics + saved.replies;
+    if (saved.reddit !== null) {
+      row.counts.reddit = saved.reddit;
+      row.estimated = saved.redditEstimated;
+    }
+  }
   for (const summary of telegram) {
     const row = calendar.get(summary.date);
     if (!row) continue;
@@ -79,6 +95,8 @@ export function activityDays(items: readonly Topic[], telegram: readonly Telegra
 export function dailyChange(current: ActivityDay, previous: ActivityDay | undefined, source: SourceId,
   scopeStart: string, partialTelegram: readonly string[]) {
   if (!previous || Date.parse(current.date) - Date.parse(previous.date) !== dayMs) return null;
+  if (source === "nervos-talk" && (current.snapshot?.repliesPartial || previous.snapshot?.repliesPartial)) return null;
+  if (source === "reddit" && (current.snapshot?.redditPartial || previous.snapshot?.redditPartial)) return null;
   if (source === "telegram" && (current.date === scopeStart || partialTelegram.includes(current.date)
     || partialTelegram.includes(previous.date))) return null;
   if (source === "reddit" && (current.estimated || previous.estimated)) return null;
@@ -97,7 +115,7 @@ function replyKind(text: string | null) {
   return "Reply";
 }
 
-export function forumFollowUps(items: readonly Topic[], end: string, days: 7 | 30,
+export function forumFollowUps(items: readonly Topic[], end: string, days: 7 | 30 | 100,
   issues: readonly PublishedDiscussionSummary[] = []) {
   const start = dates(end, days)[0];
   // A citation applies only to that reply on its own reporting date.

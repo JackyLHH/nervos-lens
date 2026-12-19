@@ -1,11 +1,9 @@
-import { discussionRetentionDays } from "../lib/discussion-window";
-
 export const defaultFeedAgeRange = { key: "7d", days: 7, label: "Past 7 days" } as const;
 
 const ageRanges = [
   { key: "24h", days: 1, label: "Past 24h" },
   defaultFeedAgeRange,
-  { key: "30d", days: discussionRetentionDays, label: `Past ${discussionRetentionDays} days` },
+  { key: "30d", days: 30, label: "Past 30 days" },
 ] as const;
 
 export type FeedAgeRange = typeof ageRanges[number];

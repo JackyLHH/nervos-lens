@@ -6,7 +6,7 @@ import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { discussionSummaryCategories as categories } from "../lib/discussion-summary-categories";
 import { editionMarket } from "../lib/edition";
 import { ReportLink } from "./analysis-navigation";
-import { PickDate } from "./analysis-activity";
+import { scrubDays } from "./chart-selection";
 import { TopicDialog, type TopicSelection } from "./discussion-notes";
 import "./analysis-reports.css";
 
@@ -76,9 +76,10 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
     <section className="analysis-panel coverage-mix">
       <div className="analysis-heading">
         <h2>Ecosystem Breakdown</h2>
-        <PickDate label="Ecosystem breakdown date in UTC" rows={rows} selected={selected?.date ?? ""} select={choose} allDays />
+        {selected ? <time dateTime={selected.date} aria-live="polite">{formatBriefingDate(selected.date)}</time>
+          : <span>All {rows.length} days</span>}
       </div>
-      <div className="mix-bars" role="radiogroup" aria-label="Filter stories by UTC date">
+      <div className="mix-bars" role="radiogroup" aria-label="Filter stories by UTC date" onPointerMove={scrubDays(rows, choose)}>
         {rows.map(({ date, stories }) => {
           const desc = formatBriefingDate(date) + " · " + (stories ? stories.length + (stories.length === 1 ? " story" : " stories") : "No classified edition");
           return <label key={date} title={desc} data-missing={!stories}>
@@ -153,7 +154,7 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
   return (
     <section className="analysis-panel price-mood">
       <div className="analysis-heading"><h2>Price &amp; Sentiment</h2>
-        <PickDate label="Price and sentiment date in UTC" rows={series} selected={active.date} select={choose} />
+        <time dateTime={active.date} aria-live="polite">{formatBriefingDate(active.date)}</time>
       </div>
       <div className="price-reading" aria-live="polite">
         <span>CKB close <strong>{price(active.close)}</strong></span>
@@ -171,7 +172,8 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <path d={curve} vectorEffect="non-scaling-stroke" stroke="currentColor" strokeWidth="2" fill="none" />
           </svg>
-          <div className="price-targets" role="radiogroup" aria-label="Inspect CKB price and net sentiment by day">
+          <div className="price-targets" role="radiogroup" aria-label="Inspect CKB price and net sentiment by day"
+            onPointerMove={scrubDays(series, choose)}>
             {series.map(row => <label key={row.date} title={label(row)}>
               <input type="radio" name={group} value={row.date} checked={active.date === row.date} aria-label={label(row)}
                 onChange={() => choose(row.date)} />
@@ -183,7 +185,7 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
               }} />}
             </label>)}
           </div>
-          <div className="price-dates" aria-hidden="true">{dates.map((date, i) =>
+          <div className="price-dates" aria-hidden="true">{dates.map((date, i) => (i % Math.ceil(dates.length / 4) === 0 || i === dates.length - 1) &&
             <span key={date} style={{left:x(i) + "%"}}>{shortDay(date)}</span>
           )}</div>
         </div>
