@@ -46,8 +46,8 @@ function curve(s: Series, days: ActivityDay[], max: number) {
   }).join(" ");
 }
 
-function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
-  rows: ActivityDay[]; series: Series[]; selected: string; select: (date: string) => void; label: string; stacked?: boolean;
+function DailyPlot({ rows, series, selected, select, label, stacked = false, markDay = false }: {
+  rows: ActivityDay[]; series: Series[]; selected: string; select: (date: string) => void; label: string; stacked?: boolean; markDay?: boolean;
 }) {
   const group = useId();
   const [hover, setHover] = useState<number | null>(null);
@@ -93,6 +93,9 @@ function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
             onChange={() => select(date)} aria-label={desc} />;
         })}
       </div>
+      {markDay && rows.map(({ date }, i) => date === selected &&
+        <span key={date} data-edge={i < 8 ? "left" : i >= rows.length - 8 ? "right" : undefined} className="selected-day-marker" aria-hidden="true"
+          style={{ left: center(i, length) + "%" }}><b>{stamp(date)}</b></span>)}
       {hoverDay !== null && <div className="activity-tip" aria-hidden="true"
         style={{ [hoverDay < length / 2 ? "left" : "right"]:
           "min(" + (Math.min(hoverDay + 1, length - hoverDay) * 100 / length) + "% + .5rem, 100% - 11.2rem)" }}>
@@ -110,11 +113,12 @@ function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
   );
 }
 
-export function DiscussionActivity({ end, days, items, available, loading, partialTelegram = [], issues, pending }: ActivityProps & {
+export function DiscussionActivity({ end, days, items, available, loading, partialTelegram = [], issues, pending, selected, select }: ActivityProps & {
+  selected: string;
+  select: (date: string) => void;
   pending: Partial<Record<SourceId, boolean>>;
 }) {
   const rows = useMemo(() => activityDays(items, telegramSummaries, end, days, issues), [items, end, days, issues]);
-  const [selected, select] = useState("");
   const [stacked, setStacked] = useState(true);
   const [hidden, hide] = useState<SourceId[]>([]);
   const day = rows.find(d => d.date === selected) ?? rows[rows.length - 1];
@@ -147,11 +151,6 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
           </button>)}
         </div>
       </div>
-      <div className="activity-day">
-        <time dateTime={day.date} aria-live="polite">{formatBriefingDate(day.date)}</time>
-        <span>{day.date === end ? "Latest day" : <button type="button" onClick={() => select(end)}>Back to latest</button>}</span>
-        <span>Change from previous day</span>
-      </div>
       <div className="activity-legend" role="group" aria-label="Sources shown on the chart" aria-live="polite" aria-busy={loading}>
         {activitySources.map(id => {
           const value = day.counts[id];
@@ -182,15 +181,19 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
           );
         })}
       </div>
+      <div className="activity-guide">
+        <span>Select a day to update mood and topics</span>
+        <span>Change vs. previous day</span>
+      </div>
       {!series.length ? <p className="activity-note no-sources">Select a source above or <button type="button" onClick={() => hide([])}>show all sources</button>.</p>
-        : <DailyPlot rows={rows} series={series} selected={day.date} select={select} label="Daily discussion counts" stacked={stacked} />}
+        : <DailyPlot rows={rows} series={series} selected={day.date} select={select} label="Daily discussion counts" stacked={stacked} markDay />}
       <div className="activity-readout">
         {peak.date && !loading ? <button type="button" onClick={() => select(peak.date)}>
           <span>Peak day</span> <b>{stamp(peak.date)}</b> · {count(peak.value)} {peak.value === 1 ? "item" : "items"}
         </button> : <span>{loading && "Loading activity…"}</span>}
         <ReportLink report="daily">Compare daily figures</ReportLink>
       </div>
-      <p className="activity-note">Select a source to show or hide it. Choose a day for details. A dash means no data.
+      <p className="activity-note">Select a source to show or hide it on this chart. A dash means no data.
         {showBreak && " Telegram coverage changed to three groups on " + stamp(analysisStart) + "."}
         {!rows[0].snapshot && " The first day may be incomplete."}</p>
     </section>

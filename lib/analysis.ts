@@ -19,6 +19,34 @@ export type AnalysisDay = {
 
 const topicKey = (name: string) => name.toLowerCase().replace(/\s+/g, "");
 
+function dayEntry(date: string, issue?: PublishedDiscussionSummary, prior?: PublishedDiscussionSummary): AnalysisDay {
+  const today = issue?.sentiment?.today;
+  const previous = prior?.sentiment?.today;
+  const priorTopics = previous?.sample ? previous.topics : [];
+  const topics = (today?.topics ?? []).map(({ name }, i) => {
+    const key = topicKey(name);
+    const index = priorTopics.findIndex(topic => topicKey(topic.name) === key);
+    return { name, rank: i + 1, previousRank: index === -1 ? null : index + 1 };
+  });
+  return {
+    date,
+    issueDay: issue?.windowEnd.slice(0, 10) ?? null,
+    mood: today?.mood ?? null,
+    topics,
+    previousAvailable: priorTopics.length > 0,
+    sample: today?.sample ?? null,
+    sources: today?.sources ?? [],
+    partial: issue?.sentiment?.partial ?? true,
+  };
+}
+
+// Point-in-time reading can include older editions. Keep their different
+// Telegram coverage out of the comparable series and day-over-day rankings.
+export function snapshotForDate(date: string, history: readonly AnalysisDay[], issues: readonly PublishedDiscussionSummary[]) {
+  return history.find(day => day.date === date)
+    ?? dayEntry(date, issues.find(issue => issue.windowStart.slice(0, 10) === date));
+}
+
 export function analysisDays(issues: readonly PublishedDiscussionSummary[]): AnalysisDay[] {
   const byDay = new Map<number, PublishedDiscussionSummary>();
   const first = Date.parse(analysisStart);
@@ -32,27 +60,8 @@ export function analysisDays(issues: readonly PublishedDiscussionSummary[]): Ana
 
   const days: AnalysisDay[] = [];
   for (let day = Math.max(first, latest - (analysisWindowDays - 1) * dayMs); day <= latest; day += dayMs) {
-    const issue = byDay.get(day);
-    const today = issue?.sentiment?.today;
-    // Use the preceding calendar day, even at the edge of the chart. Never
-    // substitute the last nonempty edition or the seven-day popularity trend.
-    const previous = byDay.get(day - dayMs)?.sentiment?.today;
-    const priorTopics = previous?.sample ? previous.topics : [];
-    const topics = (today?.topics ?? []).map(({ name }, i) => {
-      const key = topicKey(name);
-      const index = priorTopics.findIndex(topic => topicKey(topic.name) === key);
-      return { name, rank: i + 1, previousRank: index === -1 ? null : index + 1 };
-    });
-    days.push({
-      date: new Date(day).toISOString().slice(0, 10),
-      issueDay: issue?.windowEnd.slice(0, 10) ?? null,
-      mood: today?.mood ?? null,
-      topics,
-      previousAvailable: priorTopics.length > 0,
-      sample: today?.sample ?? null,
-      sources: today?.sources ?? [],
-      partial: issue?.sentiment?.partial ?? true,
-    });
+    const date = new Date(day).toISOString().slice(0, 10);
+    days.push(dayEntry(date, byDay.get(day), byDay.get(day - dayMs)));
   }
   return days;
 }
