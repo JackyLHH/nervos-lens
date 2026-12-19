@@ -2,6 +2,17 @@ import type { Topic } from "./briefing";
 
 export type TalkMode = "active" | "new";
 
+export function matchesTalkTopic(topic: Topic, search: string) {
+  return `${topic.title} @${topic.author ?? ""}`.toLowerCase().includes(search)
+    || topic.talkReplies?.some(reply => ("@" + reply.author).toLowerCase().includes(search));
+}
+
+// Count the in-window replies retained by selectTalkTopics, never the
+// lifetime engagement metric displayed alongside a thread.
+export function countTalkReplies(topics: readonly Topic[]) {
+  return topics.reduce((sum, topic) => sum + (topic.talkReplies?.length ?? 0), 0);
+}
+
 export function selectTalkTopics(items: readonly Topic[], now: number, days: number, mode: TalkMode, search = "") {
   const start = now - days * 86_400_000;
   const result: Topic[] = [];
@@ -13,9 +24,8 @@ export function selectTalkTopics(items: readonly Topic[], now: number, days: num
       return t >= start && t <= now;
     }) ?? [];
     if (published < start && (mode === "new" || !talkReplies.length)) continue;
-    if (search && !`${topic.title} @${topic.author ?? ""}`.toLowerCase().includes(search)
-      && !talkReplies.some(reply => ("@" + reply.author).toLowerCase().includes(search))) continue;
-    result.push({ ...topic, talkReplies });
+    const selected = { ...topic, talkReplies };
+    if (!search || matchesTalkTopic(selected, search)) result.push(selected);
   }
   return result;
 }
@@ -26,7 +36,7 @@ export function countTalkActivity(items: readonly Topic[], now: number) {
   for (const [key, days] of [["last24Hours", 1], ["last7Days", 7], ["last30Days", 30]] as const) {
     const active = selectTalkTopics(items, now, days, "active");
     topics[key] = active.length;
-    replies[key] = active.reduce((sum, topic) => sum + (topic.talkReplies?.length ?? 0), 0);
+    replies[key] = countTalkReplies(active);
   }
   return { topics, replies };
 }

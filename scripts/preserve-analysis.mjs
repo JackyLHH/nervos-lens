@@ -155,6 +155,8 @@ export async function preserveAnalysis(repo, fetcher = fetch, { now = Date.now()
     if (existing) {
       const previous = JSON.parse(existing);
       if (previous.version !== 1 || previous.reportingDate !== day) throw new Error('Unexpected analysis file for ' + day);
+      if (previous.editionSha256 === entry.editionSha256 && !issues.some(issue =>
+        issue.windowStart?.slice(0, 10) === day && issue.generatedAt === JSON.parse(bytes).generatedAt)) continue;
       if (previous.editionSha256 === entry.editionSha256 && previous.supplementSha256 === entry.supplementSha256) continue;
     }
     pending.push({ ...entry, path });
@@ -185,7 +187,16 @@ export async function preserveAnalysis(repo, fetcher = fetch, { now = Date.now()
 }
 
 if (import.meta.main) {
-  const { values: { repo } } = parseArgs({ options: { repo: { type: 'string' } } });
+  const { values: { repo, published } } = parseArgs({ options: { repo: { type: 'string' }, published: { type: 'boolean' } } });
   if (!repo) throw new Error('Usage: node scripts/preserve-analysis.mjs --repo <archive-checkout>');
-  console.log(JSON.stringify(await preserveAnalysis(repo)));
+  // The installed weekly job reads only public data. Never fetch or execute remote scripts.
+  let issues = archive.issues;
+  if (published) {
+    const response = await fetch('https://raw.githubusercontent.com/JackyLHH/nervos-lens/main/data/discussion-summary.json',
+      { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error('Cannot verify published reporting dates. Retry the archive.');
+    issues = (await response.json()).issues;
+    if (!Array.isArray(issues) || !issues.length) throw new Error('No public reporting dates.');
+  }
+  console.log(JSON.stringify(await preserveAnalysis(repo, fetch, { issues })));
 }

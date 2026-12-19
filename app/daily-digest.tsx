@@ -18,7 +18,7 @@ const coverVersions: Record<string, string> = JSON.parse(process.env.EDITION_COV
 
 function archiveCover(issue: PublishedDiscussionSummary) {
   const { jpg } = editionFiles(issue, false);
-  return coverVersions[jpg] ? `${jpg}?v=${coverVersions[jpg]}` : jpg;
+  return coverVersions[jpg]?.endsWith(".webp") ? coverVersions[jpg] : jpg;
 }
 
 export function DailyDigest({ issues, day }: DailyDigestProps) {
@@ -68,7 +68,7 @@ export function DailyDigest({ issues, day }: DailyDigestProps) {
             <li key={routeDay}>
               <a href={`${archiveHref}&day=${routeDay}`} target="_blank" rel="noopener noreferrer">
                 <span className="digest-cover">
-                  <Image src={cover} fill alt=""
+                  <Image src={cover} fill alt="" unoptimized={cover.endsWith(".webp")}
                     sizes="(max-width: 429px) 44vw, (max-width: 555px) 30vw, (max-width: 685px) 22vw, (max-width: 809px) 18vw, (max-width: 1720px) 15vw, 250px" />
                 </span>
                 <span className="digest-issue-title">

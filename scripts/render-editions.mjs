@@ -1,5 +1,4 @@
-// Build the exact same newspaper once for all devices. No browser, user URL
-// or external requests are needed in a deployed download handler.
+// Render once per build. Older downloads can reuse verified public editions.
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
@@ -12,6 +11,7 @@ import { fetchDeveloperActivity } from "../lib/developer-activity.ts";
 import { collectMarkets } from "./edition-markets.mjs";
 import { illustrationPrompt } from "./edition-artwork.mjs";
 import { buildArchiveEntry, renderKey } from "./edition-assets.mjs";
+import { offload, prepareCovers } from "./edition-delivery.mjs";
 
 const publishingArchive = process.argv.includes("--archive");
 
@@ -129,7 +129,7 @@ const css = (await Promise.all(["globals", "telegram-summary", "today", "develop
 const coverVersions = {};
 const digestLayouts = {};
 const archive = { version: 1, entries: [] };
-const templateKey = publishingArchive ? await renderKey(css) : "";
+const templateKey = await renderKey(css);
 if (editions.length) {
   const browser = await localBrowser();
   try {
@@ -157,16 +157,22 @@ if (publishingArchive) {
   if (!archive.entries.length || archive.entries.length !== editions.length) throw new Error("Incomplete edition archive.");
   await writeFile(path.join(directory, "archive-index.json"), JSON.stringify(archive));
 }
-await writeFile(path.join(directory, "covers.json"), JSON.stringify(coverVersions));
+const covers = publishingArchive ? {} : await prepareCovers(editions, coverVersions);
+await writeFile(path.join(directory, "covers.json"), JSON.stringify(covers));
+const downloads = publishingArchive ? [] : await offload(editions, templateKey, latest?.reportingDate);
+await writeFile(path.join(directory, "downloads.json"), JSON.stringify(downloads));
 await writeFile(path.join(directory, "digest-layouts.json"), JSON.stringify(digestLayouts));
 await writeFile(path.join(directory, "latest.json"), JSON.stringify(latest, null, 2) + "\n");
 const dates = [];
+const editionSha256 = {};
 for (const { files, json } of editions) {
   if (!json) continue;
   dates.push(files.day);
-  await writeFile(path.join(directory, files.name + ".json"), JSON.stringify(json, null, 2) + "\n");
+  const bytes = JSON.stringify(json, null, 2) + "\n";
+  editionSha256[files.day] = createHash("sha256").update(bytes).digest("hex");
+  await writeFile(path.join(directory, files.name + ".json"), bytes);
 }
-await writeFile(path.join(directory, "briefings.json"), JSON.stringify({ version: 1, dates }) + "\n");
+await writeFile(path.join(directory, "briefings.json"), JSON.stringify({ version: 1, dates, editionSha256 }) + "\n");
 const current = new Set(editions.flatMap(({ files, print }) =>
   [path.basename(files.pdf), path.basename(files.jpg), files.name + ".json", ...(print ? [path.basename(print)] : [])]));
 for (const name of await readdir(directory)) {

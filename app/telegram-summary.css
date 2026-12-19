@@ -3,10 +3,6 @@
   min-width: 0;
 }
 
-.telegram-summary-header { padding-bottom: 0.95rem; }
-
-.telegram-summary-header h2 { font-size: 1.25rem; line-height: 1.25; }
-
 .telegram-summary-days { display: grid; gap: 0.85rem; margin: 0; padding: 0; list-style: none; }
 
 .telegram-summary-day {
