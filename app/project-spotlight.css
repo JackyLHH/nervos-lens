@@ -1,0 +1,60 @@
+.project-spotlight { min-width: 0; }
+.spot-table { container: spotlight / inline-size; }
+.spot-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24% 4rem;
+  width: 100%;
+  align-items: center;
+  gap: .75rem;
+  padding: .67rem 0;
+  border: 0;
+  background: none;
+  text-align: right;
+}
+.spot-table[data-prior="true"] .spot-row { grid-template-columns: minmax(0, 1fr) 20% 4rem 4rem; }
+.spot-row > :first-child { text-align: left; }
+.spot-row > :nth-child(2) { text-align: center; }
+.spot-labels {
+  font: var(--caption);
+  color: var(--subtle);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  border-bottom: var(--rule);
+}
+.spot-table ol { margin: 0; padding: 0; list-style: none; }
+.spot-table li + li { border-top: 1px dotted var(--border); }
+.spot-name { font: 610 calc(1.24rem * var(--body-zoom))/1.17 var(--serif); overflow-wrap: anywhere; }
+.spot-name > span::after { content: "\00a0›" / ""; color: var(--accent-dark); }
+.spot-name small, .spot-note { color: var(--subtle); font: 500 .84rem/1.45 var(--font); }
+.spot-name small { display: block; margin-top: .12rem; }
+.spot-bars {
+  display: flex;
+  align-items: end;
+  gap: 1px;
+  height: 1.8rem;
+  border-bottom: var(--rule);
+}
+.spot-bars i { flex: 1; background: var(--accent-dark); }
+.spot-row strong { font: 650 1.6rem/1 var(--serif); }
+.spot-previous { font: 530 1rem/1.2 var(--mono); color: var(--subtle); }
+.spot-pages {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: var(--caption);
+  border-top: var(--rule);
+}
+.spot-pages button { background: none; border: 0; padding: .75rem 0; }
+.spot-pages button:disabled { color: var(--subtle); cursor: default; opacity: .65; }
+.spot-pages button:enabled:is(:hover,:focus-visible), button.spot-row:is(:hover,:focus-visible) .spot-name > span {
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.spot-note { margin-top: .35rem; }
+@container spotlight (max-width: 25rem) {
+  .spot-row { grid-template-columns: minmax(0, 1fr) 26% 3.3rem; gap: .45rem; }
+  .spot-table[data-prior="true"] .spot-row { grid-template-columns: minmax(0, 1fr) 18% 3rem 3rem; }
+  .spot-labels { font-size: .665rem; letter-spacing: 0; }
+  .spot-name { font-size: calc(1.11rem * var(--body-zoom)); }
+}

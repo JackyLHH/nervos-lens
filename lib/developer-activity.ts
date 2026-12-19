@@ -1,10 +1,15 @@
-// Pulse ranks GitHub activity itself. Keep its order and project affiliations,
-// without forwarding counts, avatars, or the event history to the browser.
+// Keep Pulse's own order. Never send the raw events or avatars to the browser.
 export type PulseProject = { repo: string; organisation: string | null };
 type Rankings = { projects: PulseProject[]; people: string[] };
+export type PulseMonth = {
+  updates: number; people: number; projects: number;
+  repos: { name: string; updates: number }[];
+  contributors: { name: string; updates: number }[];
+};
 export type DeveloperActivitySnapshot = {
   asOf: string;
   day: Rankings;
+  month?: PulseMonth;
   news: (PulseProject & { description: string })[];
 };
 
@@ -47,10 +52,33 @@ function description(repo: string, value: unknown) {
 
 export async function fetchDeveloperActivity() {
   const response = await fetch("https://pulse.lusocryptolabs.com/api/state", {
-    cache: "no-store", signal: AbortSignal.timeout(6000), redirect: "error",
+    cache: "no-store", signal: AbortSignal.timeout(15000), redirect: "error",
   });
   if (!response.ok) throw new Error(`CKB Pulse returned ${response.status}`);
   return parseDeveloperActivity(await response.json());
+}
+
+// A missing or malformed monthly panel must not take down the daily edition.
+function monthStats(value: unknown): PulseMonth | undefined {
+  const isCount = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
+  if (!record(value) || !record(value.stats) || !Array.isArray(value.repos) || !Array.isArray(value.people)) return;
+  const { updates, people, projects } = value.stats;
+  if (!isCount(updates) || !isCount(people) || !isCount(projects)) return;
+  const take = (rows: unknown[], repo: boolean) => {
+    const seen = new Set<string>();
+    return rows.flatMap(row => {
+      if (!Array.isArray(row)) return [];
+      const [name, n] = row;
+      if (typeof name !== "string" || !(repo ? project(name, null) : login(name)) ||
+          !isCount(n) || n > updates || seen.has(name.toLowerCase())) return [];
+      seen.add(name.toLowerCase());
+      return [{ name, updates: n }];
+    }).slice(0, 5);
+  };
+  const repos = take(value.repos, true);
+  const contributors = take(value.people, false);
+  if ((projects && !repos.length) || (people && !contributors.length)) return;
+  return { updates, people, projects, repos, contributors };
 }
 
 export function parseDeveloperActivity(data: unknown): DeveloperActivitySnapshot {
@@ -95,8 +123,10 @@ export function parseDeveloperActivity(data: unknown): DeveloperActivitySnapshot
     news.push({ ...item, description: description(item.repo, entry.desc) });
     if (news.length === 4) break;
   }
+  const month = monthStats(data.leaders.month);
   return {
     asOf: new Date(data.now).toISOString(),
+    ...(month && { month }),
     day: rankings(data.leaders.day), news,
   };
 }

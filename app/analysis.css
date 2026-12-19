@@ -93,3 +93,30 @@
   .analysis-distribution { grid-template-columns: minmax(0, 1fr) minmax(10rem, 1.5fr); gap: 1rem; }
   .mood-wheel::after { font-size: 1.1rem; }
 }
+
+.analysis-header { align-items: center; row-gap: .85rem; }
+.analysis-header h1 { margin-right: auto; }
+.analysis-header time { text-align: right; }
+.analysis-period { border: 1px solid var(--ink); display: inline-flex; }
+.analysis-period button {
+  border: 0;
+  background: transparent;
+  padding: .62rem .9rem;
+  font: 640 .88rem/1.1 var(--font);
+}
+.analysis-period button[aria-pressed=true] { color: var(--surface); background: var(--ink); }
+.analysis-period button:hover:not([aria-pressed=true]) { background: #b7a78540; }
+.analysis .analysis-panel { min-width: 0; }
+.analysis > .discussion-activity { padding-block: 1.1rem 1.35rem; }
+.analysis > .analysis-columns, .analysis > .price-mood { border-top: 5px double; }
+.analysis > .price-mood { padding-block: 1.1rem .5rem; }
+.analysis .analysis-heading { align-items: center; }
+.analysis .analysis-heading h2 { font-size: clamp(1.65rem, 2.55cqi, 2.4rem); }
+.analysis .analysis-panel :is(button, a):focus-visible, .analysis-period button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@container analysis (max-width: 42rem) {
+  .analysis-header time { order: 3; width: 100%; text-align: left; }
+  .analysis-period button { padding: .6rem .65rem; font-size: .81rem; }
+}

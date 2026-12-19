@@ -8,7 +8,7 @@ import Dashboard from "./dashboard";
 // Cache only the short public lists. A failed refresh leaves the last good
 // rankings in the data cache and never blocks the daily edition.
 export const revalidate = 900;
-const getActivity = unstable_cache(fetchDeveloperActivity, ["ckb-pulse-activity-v2"], { revalidate });
+const getActivity = unstable_cache(fetchDeveloperActivity, ["ckb-pulse-activity-v3"], { revalidate });
 
 export default async function Page() {
   const activity = await getActivity().catch(() => {

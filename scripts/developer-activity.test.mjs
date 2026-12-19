@@ -33,7 +33,7 @@ test("retains the 24-hour Pulse order and distinguishes independent owners from 
   assert.doesNotMatch(JSON.stringify(result), /avatar/);
 });
 
-test("returns only the daily top five and four newest distinct projects", () => {
+test("returns only the daily top five and four newest distinct projects in the daily panel", () => {
   const data = state();
   const rows = Array.from({ length: 8 }, (_, index) => ["team/item-" + index, index]);
   data.leaders.day.repos = rows;
@@ -45,6 +45,23 @@ test("returns only the daily top five and four newest distinct projects", () => 
   assert.equal(Object.hasOwn(result, "week"), false);
   assert.deepEqual(result.news.map(item => item.repo), ["team/item-0", "team/item-1", "team/item-2", "team/item-3"]);
   assert.equal(result.news[0].description, "");
+});
+
+test("uses Pulse's rolling month totals and ranks, without avatars or duplicate rows", () => {
+  const data = state();
+  data.leaders.month = {
+    stats: { updates: 100, projects: 13, people: 15, ai: 5 },
+    repos: [["a/fiber", 15], ["A/fiber", 14], ["b/fiber", 9], ["../path", 1]],
+    people: [["bad login", 20], ["joe", 8, "private avatar URL"], ["kate", -1]],
+  };
+  assert.deepEqual(parseDeveloperActivity(data).month, {
+    updates: 100, projects: 13, people: 15,
+    repos: [{ name: "a/fiber", updates: 15 }, { name: "b/fiber", updates: 9 }],
+    contributors: [{ name: "joe", updates: 8 }],
+  });
+  data.leaders.month.stats.updates = null;
+  assert.equal(parseDeveloperActivity(data).month, undefined);
+  assert.equal(parseDeveloperActivity(data).day.people.length, 5);
 });
 
 test("keeps a short list without duplicating projects or merging different owners", () => {

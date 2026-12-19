@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { telegramDailySummaries } from "../data/telegram-daily-summaries.ts";
 import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categories.ts";
 import { isDiscussionNotes, telegramRef } from "../lib/discussion-notes.ts";
+import { namedProjects, projectNames } from "../lib/project-spotlight.ts";
 
 export function questionContext(day, archive, telegram = telegramDailySummaries) {
   if (!/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isFinite(Date.parse(day))
@@ -21,7 +22,7 @@ export function questionContext(day, archive, telegram = telegramDailySummaries)
     }
   }
   const paragraphs = telegram.find(item => item.date === day)?.paragraphs ?? [];
-  return { day, previous: [...tracked.values()], telegram: paragraphs.map(text => ({ ref: telegramRef(text), text })) };
+  return { day, previous: [...tracked.values()], projectNames, telegram: paragraphs.map(text => ({ ref: telegramRef(text), text })) };
 }
 
 export function checkQuestions(context, issue) {
@@ -32,14 +33,20 @@ export function checkQuestions(context, issue) {
   if (!isDiscussionNotes(notes, urls, new Set(context.telegram.map(p => p.ref)))) {
     throw Error("Use only cited posts or public Telegram paragraphs from the reporting date.");
   }
+  for (const entry of notes.projectFeedback ?? []) {
+    if (!projectNames.includes(entry.project) || !entry.sources.every(url => issue.highlights.some(
+      story => story.urls.includes(url) && namedProjects(story.detail).has(entry.project)))) {
+      throw Error("Each feedback reference must match a published story naming that project.");
+    }
+  }
   const seen = new Set();
   for (const item of notes.followUps) {
     const normalized = item.question.toLowerCase().replace(/\s+/g, " ");
     const prior = context.previous.find(p => p.id === item.id);
-    if (!prior && item.status !== "open") throw Error("A new question must start open.");
+    if (!prior && item.status !== "open") throw Error("A new watch item must start open.");
     if (seen.has(normalized) || context.previous.some(p =>
       p.id !== item.id && p.question.toLowerCase().replace(/\s+/g, " ") === normalized)) {
-      throw Error("Reuse the existing question ID and record one update per issue.");
+      throw Error("Reuse the existing watch ID and record one update per issue.");
     }
     seen.add(normalized);
   }

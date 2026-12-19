@@ -134,7 +134,8 @@ export default function Dashboard({ publishedIssues, activity }: {
   const requestedDay = params.get("day");
   const isDigest = view === "digest";
   const isArchivedEvent = view === "event" && requestedDay !== null;
-  const needsLiveSources = view === "feed" || (view === "event" && !isArchivedEvent);
+  const isAnalysis = view === "analysis";
+  const needsLiveSources = view === "feed" || isAnalysis || (view === "event" && !isArchivedEvent);
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
   const isAllFeed = view === "feed" && sourceId === "all";
@@ -143,8 +144,8 @@ export default function Dashboard({ publishedIssues, activity }: {
   const isRedditView = view === "feed" && sourceId === "reddit";
   const isForumView = sourceId === "all" || sourceId === "nervos-talk";
   // Keep All sources independent of the larger reply snapshot.
-  const combined = useForumSnapshot("combined", needsLiveSources && !isTalkFeed, visitKey);
-  const talkActivity = useForumSnapshot("activity", view === "feed", visitKey);
+  const combined = useForumSnapshot("combined", needsLiveSources && !isTalkFeed && !isAnalysis, visitKey);
+  const talkActivity = useForumSnapshot("activity", view === "feed" || isAnalysis, visitKey);
   const forumResult = isTalkFeed ? talkActivity : combined;
   const snapshot = forumResult?.snapshot ?? null;
   const failed = forumResult?.failed ?? false;
@@ -223,6 +224,7 @@ export default function Dashboard({ publishedIssues, activity }: {
     }
 
     void readPublished();
+    if (isAnalysis) return () => controller.abort();
     function refreshVisibleFeed() {
       if (document.visibilityState === "visible") void readPublished();
     }
@@ -235,7 +237,7 @@ export default function Dashboard({ publishedIssues, activity }: {
       document.removeEventListener("visibilitychange", refreshVisibleFeed);
       window.removeEventListener("focus", refreshVisibleFeed);
     };
-  }, [needsLiveSources, visitKey]);
+  }, [isAnalysis, needsLiveSources, visitKey]);
 
   useEffect(() => {
     const updateClock = () => setNow(Date.now());
@@ -252,6 +254,17 @@ export default function Dashboard({ publishedIssues, activity }: {
     return publishedIssues.filter(({ windowEnd }) => isRetainedBriefingDate(windowEnd.slice(0, 10), now));
   }, [now, publishedIssues]);
   const publishedSummary = issues[0] ?? null;
+  const analysisSources = useMemo(() => {
+    const available: SourceId[] = [];
+    if (xSnapshot?.status === "active" && !xFailed && !xSnapshot.hasMore && !xSnapshot.countsArePartial) available.push("x");
+    if (talkActivity?.snapshot && !talkActivity.failed && talkActivity.snapshot.collection?.complete) available.push("nervos-talk");
+    if (redditResult?.snapshot?.status === "active" && !redditResult.failed) available.push("reddit");
+    return {
+      items: isAnalysis ? [...(talkActivity?.snapshot?.items ?? []), ...(xSnapshot?.items ?? []),
+        ...(redditResult?.snapshot?.items ?? [])] : [],
+      available,
+    };
+  }, [isAnalysis, talkActivity, redditResult, xSnapshot, xFailed]);
   const readingHome = view === "today";
   const readingIssue = readingHome ? publishedSummary : isDigest && requestedDay
     ? issues.find(issue => issue.windowEnd.slice(0, 10) === requestedDay) : null;
@@ -484,7 +497,8 @@ export default function Dashboard({ publishedIssues, activity }: {
             <TodayOverview issues={issues} activity={activity} />
           )}
 
-          {view === "analysis" && <Analysis issues={issues} />}
+          {isAnalysis && <Analysis issues={issues} activity={activity} {...analysisSources}
+            loading={xLoading || redditLoading || talkActivity?.visitKey !== visitKey} />}
           {view === "methodology" && <Methodology latest={publishedSummary} />}
 
           {view === "event" && event && (

@@ -1,4 +1,4 @@
-.topic-open {
+.topic-open, .question-open {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -17,12 +17,12 @@
   @container edition (max-width: 46rem) {
     .topic-open { padding-block: .5rem; }
   }
-  .topic-open::after {
+  .topic-open::after, .question-open::after {
     content: "›" / "";
     font: 500 1.1em/.8 var(--serif);
     color: var(--accent-dark);
   }
-  .topic-open:is(:hover,:focus-visible) { color: var(--accent-dark); text-decoration: underline; }
+  :is(.topic-open,.question-open):is(:hover,:focus-visible) { color: var(--accent-dark); text-decoration: underline; }
 }
 .topic-sheet { overflow-wrap: anywhere; padding: 0 clamp(1rem, 4vw, 2rem) .75rem; }
 .topic-heading {
@@ -36,7 +36,7 @@
   .topic-sheet a { scroll-margin-top: 10rem; }
 }
 .topic-heading .share-dateline { padding-right: 2.3rem; line-height: 1.45; }
-.topic-sheet h2 {
+.topic-dialog .topic-sheet h2 {
   margin-top: .65rem;
   padding-bottom: .55rem;
   font: 690 clamp(1.8rem, 5vw, 2.5rem)/1 var(--serif);
@@ -44,8 +44,7 @@
 }
 .topic-heading .share-dismiss { top: .55rem; right: -.6rem; font: 400 1.65rem/1 var(--font); }
 .topic-day + .topic-day { border-top: 1px solid var(--ink); margin-top: .35rem; }
-.topic-day h3, .follow-update h3 { font: var(--ranking-heading); margin: 0; letter-spacing: .055em; text-transform: uppercase; }
-.topic-day h3 { padding-top: .9rem; }
+.topic-day h3 { font: var(--ranking-heading, 720 .76rem/1.55 var(--font)); margin: 0; letter-spacing: .055em; text-transform: uppercase; padding-top: .9rem; }
 .topic-comparison {
   font: 600 calc(1.15rem * var(--body-zoom))/1.4 var(--serif);
   padding: .9rem 0;
@@ -63,21 +62,22 @@
 .follow-ups { min-width: 0; border-top: 5px double var(--ink); }
 .follow-ups .today-summary-items { border-top: 1px solid var(--ink); padding-top: .85rem; }
 .follow-status { white-space: nowrap; }
-.follow-ups summary {
-  cursor: pointer;
+.question-open { width: 100%; text-wrap: pretty; text-underline-offset: .17em; }
+/* Multi-line questions can fill a small viewport. Let the headline scroll. */
+.question-dialog .topic-heading { position: relative; }
+.question-dialog .topic-heading h2 { font-size: clamp(1.55rem, 4vw, 2.05rem); line-height: 1.1; text-wrap: pretty; }
+.question-dialog .topic-sheet a { scroll-margin-top: 1rem; }
+.question-milestones {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
-  gap: .6rem;
+  gap: .75rem;
+  border-bottom: 1px solid var(--border);
+  margin: 0;
+  padding-block: .95rem;
 }
-.follow-ups summary::-webkit-details-marker { display: none; }
-.follow-ups summary::after { content: "+" / ""; color: var(--accent-dark); font: 600 1rem/1 var(--mono); }
-.follow-ups details[open] summary::after { content: "−" / ""; }
-.follow-ups summary:is(:hover,:focus-visible) { color: var(--accent-dark); }
-.follow-ups summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.follow-update { border-left: 2px solid var(--border); margin-top: .7rem; padding-left: .85rem; max-width: 75ch; }
-.follow-update .source-note:first-of-type { padding-top: .2rem; }
-.follow-update .source-note:last-child { padding-bottom: 0; }
+.question-milestones dt { color: var(--subtle); font: 600 .78rem/1.35 var(--font); }
+.question-milestones dd { margin: .2rem 0 0; font: 620 1.2rem/1.2 var(--serif); }
 @media print {
   .follow-ups, .topic-dialog, .topic-dialog::backdrop { display: none; }
   .topic-open { display: inline; flex: initial; }

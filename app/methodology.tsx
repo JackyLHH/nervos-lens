@@ -16,6 +16,7 @@ const chapters = [
   ["topics", "Hot Topics"],
   ["mood", "Community Mood"],
   ["network", "Market & network data"],
+  ["analysis", "Analysis & tracking"],
 ] as const;
 const ranking = [
   ["Contributors", 30, "How many distinct authors brought up the topic."],
@@ -140,8 +141,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
               </div>)}
             </dl>
             <p>Arrows compare a topic’s share of mentions with the preceding seven days. An increase of at least 25% earns ↑ and a decrease of at least 20% earns ↓. Smaller changes, including any shift under two percentage points, get →. We omit arrows when coverage is incomplete or there is too little evidence for comparison.</p>
-            <p><strong>Open Questions</strong> tracks technical problems developers report, concerns about DAO proposals, community questions awaiting an official reply, and reports of product defects or security risks. Each day, Codex checks for new questions and updates supported by posts cited in the briefing or published anonymous Telegram summaries.</p>
-            <p>The web edition shows up to five questions updated in the seven days ending on the issue date. The section disappears when none qualify. Expand a question to see its sources and history through that date. <strong>Response received</strong> means someone answered. <strong>Resolved</strong> requires evidence that the issue was settled.</p>
+            <p><Link href="/?view=methodology#analysis">What to Watch</Link> follows open questions, milestones and events. Select a headline to see the timeline and its sources.</p>
           </Chapter>
           <Chapter index={4}>
             <p><Link href="/?view=analysis">Analysis</Link> compares the daily rankings and mood estimates published since Dec 18, 2026, when Telegram coverage changed to three groups. A rank change compares consecutive UTC days. “New” means a topic did not appear in the previous day’s top five. We show no change marker without a previous ranking.</p>
@@ -172,6 +172,20 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
               {editionFigures(day).map(figure => <MarketFigure key={figure.label} day={day} figure={figure} />)}
             </div>}
             <p>If a provider has no matching observation, we use a saved value for that same date when available. Otherwise we show a dash.</p>
+          </Chapter>
+          <Chapter index={6}>
+            <p><Link href="/?view=analysis">Analysis</Link> covers the seven or thirty UTC dates ending on the latest briefing. The daily topic and mood panels, the tracked history and CKB Pulse have their own dates. A missing observation leaves a gap. A partial day can include less than a full day of activity, especially at the edge of the feed’s rolling 30-day retention window.</p>
+            <dl className="method-definitions">
+              <div><dt>Discussion Activity</dt><dd>Each point counts collected X posts, Reddit threads, Telegram messages or Nervos Talk topics and replies. A reply counts on its own date. We show the change from the preceding day only when both counts support a comparison. Some Reddit dates are estimates. Select a source to hide or restore its line.</dd></div>
+              <div><dt>Ecosystem Breakdown</dt><dd>Each story counts once in its editorial category, including the lead. The chart measures what the daily briefing covered. A story citing multiple platforms still counts once. Stripes mark dates without classified editions.</dd></div>
+              <div><dt>Community Participation</dt><dd>We divide the published Telegram message count by that day’s distinct senders across groups. Someone active on two days counts once on each date. We break the series at the change to three groups on Dec 18, 2026.</dd></div>
+              <div><dt>Forum Follow-ups</dt><dd>A follow-up is a reply to a topic opened on an earlier UTC date. The totals cover all follow-ups in the window. The filters narrow the reading list. “In briefings” matches a reply’s exact URL to a citation on its reporting day. Author replies match the original poster. Updates and questions use keywords in the available excerpt.</dd></div>
+              <div><dt>What to Watch</dt><dd>Codex looks for important questions and events with a next step, such as technical blockers, grant decisions, votes, releases and service recovery. The newspaper shows up to five items updated in the preceding seven days, including the issue date. The tracker groups the retained 100 days of reports by subject. Each timeline stops at its edition date and cites public posts or anonymous Telegram summaries.</dd></div>
+              <div><dt>Tracking status</dt><dd>Tracking marks the start of coverage or a reopening. Updated indicates a new development. Replied means there was a substantive response. Resolved requires evidence of an outcome. Silence never resolves an item. Dates show when we recorded the development.</dd></div>
+              <div><dt>Project Spotlight</dt><dd>We match <a href="https://github.com/JackyLHH/nervos-lens/blob/main/lib/project-spotlight.ts">known project names and aliases</a> in X summaries, forum and Reddit titles, forum reply excerpts and public Telegram summaries. We count at most one mention per project per post or Telegram day, merging matching same-day text. Coverage varies by source. Briefings add context without adding mentions. Support and criticism need explicit evidence from a public post cited in that day’s story.</dd></div>
+              <div><dt>Developer Momentum</dt><dd><a href="https://pulse.lusocryptolabs.com/digest?p=month&amp;lang=en">CKB Pulse</a> supplies its own rolling 30-day totals and rankings as of the displayed time. An update is a public GitHub action and can include a code change, pull request, review or comment. The homepage keeps its 24-hour lists.</dd></div>
+              <div><dt>Price &amp; Sentiment</dt><dd>The upper line shows the USD closing price. Each bar below it shows the positive percentage minus the negative percentage for the same UTC day. For example, 47% positive and 17% negative gives +30 percentage points. The chart does not establish causation.</dd></div>
+            </dl>
           </Chapter>
         </div>
       </div>
