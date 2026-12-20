@@ -1,6 +1,243 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-19T00:00:00.000Z",
+      "windowEnd": "2026-12-20T00:00:00.000Z",
+      "generatedAt": "2026-12-20T01:02:43.935Z",
+      "sources": [
+        "x",
+        "nervos-talk",
+        "reddit"
+      ],
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Ownd’s team says its Fiber hackathon game storefront is live on CKB mainnet and testnet. Players get ten free minutes, then pay by the minute over Fiber until they reach the game’s purchase price. At that point billing stops and the player mints a Spore licence on CKB.",
+          "urls": [
+            "https://talk.nervos.org/t/11516"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "Nervos Community Catalyst closed the Fiber Network Product Hackathon and reported 317 participants, 294 registrations and 239 project submissions.",
+          "urls": [
+            "https://x.com/nervoscatalyst/status/2134197010903204237"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Hackathon entrants introduced several payment prototypes. Rovlo links supplier credit to shop sales settlements. ClipLock uses Fiber hold invoices to reserve brand payments before creators deliver encrypted videos. Twillby lets software companies fund paid expert help.",
+          "urls": [
+            "https://x.com/johnsonenyenih2/status/2134242823964656027",
+            "https://x.com/ceo_thewebdev/status/2134255011299254367",
+            "https://x.com/_ticoworld/status/2134250549998743733"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The treasury discussion turned to measuring outcomes, making room for new applicants and handling exceptional one-off needs. The thread’s author also clarified that the design discussion is separate from any decision to activate a treasury.",
+          "urls": [
+            "https://talk.nervos.org/t/11489/15",
+            "https://talk.nervos.org/t/11489/16",
+            "https://talk.nervos.org/t/11489/20"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The teams behind ShareCut and FiberContinuity confirmed receipt of their first Spark grant installments. FiberContinuity also pointed readers to its first weekly progress update.",
+          "urls": [
+            "https://talk.nervos.org/t/11218/14",
+            "https://talk.nervos.org/t/11396/10"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "The Nervos All-Stars thread invited public proposals for a shared project, with a poll after one week. A respondent suggested defining smaller technical problems and organizing focused working groups.",
+          "urls": [
+            "https://talk.nervos.org/t/11518",
+            "https://talk.nervos.org/t/11518/2"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "Ownd launches a pay-per-minute Fiber game storefront",
+        "alt": "An engraved controller routes a series of game payments through a mechanical meter toward a game licence. One payment is highlighted in vermilion."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "fiber-product-hackathon-results",
+            "question": "Fiber Product Hackathon judging and results",
+            "status": "open",
+            "sources": [
+              "https://x.com/nervoscatalyst/status/2134197010903204237"
+            ]
+          },
+          {
+            "id": "nervos-all-stars-first-project",
+            "question": "Nervos All-Stars proposes a poll to select its first shared project",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11518"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Fiber hackathon",
+            "sources": [
+              "https://talk.nervos.org/t/11516",
+              "https://x.com/nervoscatalyst/status/2134197010903204237",
+              "https://x.com/johnsonenyenih2/status/2134242823964656027",
+              "https://x.com/_ticoworld/status/2134250549998743733",
+              "https://x.com/ceo_thewebdev/status/2134255011299254367"
+            ]
+          },
+          {
+            "name": "Post-quantum migration",
+            "sources": [
+              "https://talk.nervos.org/t/11518/2"
+            ]
+          },
+          {
+            "name": "Fiber Network",
+            "sources": [
+              "https://talk.nervos.org/t/11218/14",
+              "https://talk.nervos.org/t/11516",
+              "https://x.com/johnsonenyenih2/status/2134242823964656027",
+              "https://x.com/_ticoworld/status/2134250549998743733",
+              "https://x.com/ceo_thewebdev/status/2134255011299254367"
+            ]
+          },
+          {
+            "name": "Wallets",
+            "sources": [
+              "https://talk.nervos.org/t/11396/10"
+            ]
+          },
+          {
+            "name": "Community collaboration",
+            "sources": [
+              "https://talk.nervos.org/t/11518",
+              "https://talk.nervos.org/t/11518/2"
+            ]
+          },
+          {
+            "name": "Ecosystem applications",
+            "sources": [
+              "https://x.com/johnsonenyenih2/status/2134242823964656027",
+              "https://x.com/_ticoworld/status/2134250549998743733",
+              "https://x.com/ceo_thewebdev/status/2134255011299254367"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-19",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only",
+          "x:legacy"
+        ],
+        "today": {
+          "start": "2026-12-19",
+          "end": "2026-12-19",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 86,
+          "topics": [
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum migration",
+              "trend": null
+            },
+            {
+              "name": "Fiber Network",
+              "trend": null
+            },
+            {
+              "name": "Wallets",
+              "trend": null
+            },
+            {
+              "name": "Community collaboration",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 57,
+            "neutral": 29,
+            "negative": 14
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-13",
+          "end": "2026-12-19",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 315,
+          "topics": [
+            {
+              "name": "Post-quantum migration",
+              "trend": null
+            },
+            {
+              "name": "Community Fund DAO",
+              "trend": null
+            },
+            {
+              "name": "Fiber Network",
+              "trend": null
+            },
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            },
+            {
+              "name": "Ecosystem applications",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 36,
+            "neutral": 44,
+            "negative": 20
+          },
+          "market": "Mixed",
+          "ecosystem": "Mixed",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 33,
+        "topics": 3,
+        "replies": 16,
+        "repliesPartial": false,
+        "reddit": 0,
+        "redditPartial": false,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-18T00:00:00.000Z",
       "windowEnd": "2026-12-19T00:00:00.000Z",
       "generatedAt": "2026-12-19T00:38:19.937Z",
