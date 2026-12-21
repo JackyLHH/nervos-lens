@@ -218,7 +218,7 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
   // The print renderer also builds a homepage variant, but it is a dated edition.
   const telegram = liveHomepage ? telegramSummaries[0] : matching;
   const context = summary && issues ? discussionContext(issues, telegramSummaries, briefingReportingDay(summary)) : undefined;
-  const telegramSection = telegram && <TelegramSummarySection summary={telegram} latest={liveHomepage} />;
+  const telegramSection = telegram && <TelegramSummarySection summary={telegram} showDateLabel={reportingDay === undefined} />;
   const watch = context?.threads ?? printWatch;
   const community = summary && watch?.length ? (
     <div className="edition-community">

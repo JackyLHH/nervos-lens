@@ -7,9 +7,9 @@ import { telegramSummaries, type TelegramDailySummary } from "../lib/today-conte
 import { FeedAgeFilter, FeedResultCount, type FeedAgeRange } from "./feed-age-filter";
 import "./telegram-summary.css";
 
-function TelegramDailyCard({ summary, latest, edition = false }: {
+function TelegramDailyCard({ summary, showDateLabel, edition = false }: {
   summary: TelegramDailySummary;
-  latest?: boolean;
+  showDateLabel?: boolean;
   edition?: boolean;
 }) {
   const headingId = useId();
@@ -18,8 +18,8 @@ function TelegramDailyCard({ summary, latest, edition = false }: {
   return (
     <article className="telegram-summary-day" aria-labelledby={headingId}>
       <header className="telegram-summary-meta">
-        <h3 id={headingId}>
-          {latest && <span className="telegram-latest">Latest available · </span>}
+        <h3 id={headingId} className={showDateLabel ? "telegram-date" : undefined}>
+          {showDateLabel && <span>Date </span>}
           <time dateTime={date}>{formatBriefingDate(date)}</time>
         </h3>
         <dl className="telegram-summary-stats">
@@ -46,13 +46,13 @@ function TelegramDailyCard({ summary, latest, edition = false }: {
   );
 }
 
-export function TelegramSummarySection({ summary, latest }: { summary: TelegramDailySummary; latest?: boolean }) {
+export function TelegramSummarySection({ summary, showDateLabel }: { summary: TelegramDailySummary; showDateLabel?: boolean }) {
   return (
     <section className="telegram-summary today-telegram" aria-labelledby="today-telegram-title">
       <header className="today-events-heading">
         <h2 id="today-telegram-title" tabIndex={-1}>{telegramSummaryTitle}</h2>
       </header>
-      <TelegramDailyCard summary={summary} latest={latest} edition />
+      <TelegramDailyCard summary={summary} showDateLabel={showDateLabel} edition />
     </section>
   );
 }

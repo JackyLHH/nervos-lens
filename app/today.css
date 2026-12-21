@@ -236,7 +236,7 @@
 }
 .today-telegram .telegram-summary-meta h3 { font: 650 clamp(1.4rem, 2.05cqi, 2rem)/1.1 var(--serif); letter-spacing: -.03em; }
 .today-telegram .telegram-summary-stats { width: 100%; }
-.today-telegram .telegram-summary-stats :is(dt,dd) { font-size: .92rem; }
+.today-telegram .telegram-summary-stats :is(dt,dd), .today-telegram .telegram-date :is(span,time) { font-size: .92rem; }
 .today-telegram .today-summary-items { max-width: 81ch; }
 .paper-domain {
   display: grid;
@@ -434,7 +434,7 @@
   .press-heading, .today-events-heading h2 { font-size: 17pt; padding-block: 2.5mm 2mm; }
   .today-telegram .telegram-summary-day { grid-template-columns: 23% 1fr; padding-top: 3mm; }
   .today-telegram .telegram-summary-meta h3 { font-size: 13pt; }
-  .today-telegram .telegram-summary-stats :is(dt,dd) { font-size: 9pt; }
+  .today-telegram .telegram-summary-stats :is(dt,dd), .today-telegram .telegram-date :is(span,time) { font-size: 9pt; }
   .paper-domain { min-height: 0; margin-top: 2.5mm; padding-top: 2.3mm; font-size: 9pt; }
 }
 
