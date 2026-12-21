@@ -59,8 +59,45 @@
 .source-note header { display: flex; flex-wrap: wrap; gap: .3rem .85rem; margin-bottom: .35rem; }
 .source-note a { display: inline-flex; align-items: center; min-width: 1.5rem; min-height: 1.5rem; }
 .source-note p { font: 450 calc(1.1rem * var(--body-zoom))/1.42 var(--serif); overflow-wrap: anywhere; }
-.follow-ups { min-width: 0; border-top: 5px double var(--ink); }
-.follow-ups .today-summary-items { border-top: 1px solid var(--ink); padding-top: .85rem; }
+.follow-ups {
+  min-width: 0;
+  container: watch / inline-size;
+  border-top: 5px double var(--ink);
+}
+.watch-heading {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  border-bottom: 1px solid var(--ink);
+}
+.watch-heading .press-heading { grid-column: 2; }
+.watch-heading a {
+  justify-self: end;
+  padding-block: .5em;
+  font: 650 .86rem/1.25 var(--font);
+  color: var(--accent-dark);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.watch-heading a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
+.follow-ups .today-summary-items { padding-top: .78rem; row-gap: .7rem; }
+.follow-ups time {
+  font: 600 .73em/1 var(--mono);
+  color: var(--subtle);
+  margin-right: .65em;
+  white-space: nowrap;
+}
+@media screen {
+  .follow-ups .watch-heading .press-heading { font-size: clamp(1.42rem, 5.45cqi, 2.2rem); }
+  .follow-ups .question-open { line-height: 1.4; }
+}
+@container watch (max-width: 21rem) {
+  .watch-heading { grid-template-columns: 1fr auto; gap: .5rem; }
+  .watch-heading .press-heading { grid-column: 1; justify-content: start; }
+}
+@container watch (min-width: 50rem) {
+  .follow-ups .today-summary-items:has(li + li) { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 2rem; }
+}
 .follow-status { white-space: nowrap; }
 .question-open { width: 100%; text-wrap: pretty; text-underline-offset: .17em; }
 /* Multi-line questions can fill a small viewport. Let the headline scroll. */
@@ -90,7 +127,16 @@
 .question-milestones dt { color: var(--subtle); font: 600 .78rem/1.35 var(--font); }
 .question-milestones dd { margin: .2rem 0 0; font: 620 1.2rem/1.2 var(--serif); }
 @media print {
-  .follow-ups, .topic-dialog, .topic-dialog::backdrop { display: none; }
+  .topic-dialog, .topic-dialog::backdrop { display: none; }
+  .follow-ups { border-top-width: 3px; }
+  .follow-ups .watch-heading .press-heading { font-size: 12pt; padding-block: 1.4mm 1mm; }
+  .watch-heading a, .follow-status { font-size: 7.5pt; }
+  .follow-ups .today-summary-items { padding-top: 1.4mm; row-gap: 1mm; }
+  .follow-ups .today-summary-items > li > p { font-size: 8.6pt; line-height: 1.2; }
+  .today-content:not(:has(.edition-pair)) .follow-ups .today-summary-items:has(li + li) {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    column-gap: 6mm;
+  }
   .topic-open { display: inline; flex: initial; }
   body:has(.topic-dialog[open]) { overflow: visible; }
 }

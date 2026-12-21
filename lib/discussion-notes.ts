@@ -126,7 +126,9 @@ export function discussionContext(issues: readonly Issue[], telegram: readonly T
   const { topics, threads, weekStart } = discussionIndex(issues, telegram, end);
   return {
     forTopic: (name: string, start: string) => (topics.get(name.toLowerCase()) ?? []).filter(day => day.date >= start),
-    threads: threads.filter(thread => thread.updates[0].date >= weekStart).slice(0, 5),
+    // The first occurrence of each ID is its newest update. Keep editorial
+    // order within each day and fill vacant slots from the previous six days.
+    threads: threads.filter(thread => thread.updates[0].date >= weekStart).slice(0, 2),
   };
 }
 
