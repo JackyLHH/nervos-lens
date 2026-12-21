@@ -234,7 +234,7 @@
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
-.edition-pair .today-telegram .telegram-summary-meta :is(h3, dt, dd, .telegram-latest) {
+.edition-pair .today-telegram .telegram-summary-meta :is(h3, dt, dd, .telegram-date span, .telegram-date time) {
   font: inherit;
   letter-spacing: inherit;
   white-space: nowrap;
