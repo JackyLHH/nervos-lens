@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
 import { questionDates, type IssueThread, type TopicDay } from "../lib/discussion-notes";
+import { compactWatchCount, fitWatchList } from "../lib/watch-layout";
 import { siteOrigin } from "../lib/site-origins";
 import "./discussion-notes.css";
 
@@ -103,6 +104,41 @@ export function FollowUps({ threads, day, interactive }: {
   const heading = useId();
   const [selected, select] = useState<string | null>(null);
   const active = threads.find(thread => thread.id === selected);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const pair = list?.closest(".edition-pair");
+    if (!list || !interactive) return;
+    const fit = () => {
+      const focused = list.querySelector("li:focus-within");
+      fitWatchList(list, compactWatchCount);
+      if (focused?.hasAttribute("hidden")) {
+        list.closest(".follow-ups")?.querySelector("a")?.focus({ preventScroll: true });
+      }
+    };
+    fit();
+    if (!pair) return;
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(pair);
+    pair.querySelectorAll(".nl-layout, .today-telegram, .watch-heading, .follow-ups > ul")
+      .forEach(node => observer.observe(node));
+    document.fonts.addEventListener("loadingdone", schedule);
+    const print = window.matchMedia("print");
+    print.addEventListener("change", fit);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      document.fonts.removeEventListener("loadingdone", schedule);
+      print.removeEventListener("change", fit);
+    };
+  }, [interactive, threads, day]);
+
   if (!threads.length) return null;
   return (
     <section className="follow-ups" aria-labelledby={heading}>
@@ -112,8 +148,8 @@ export function FollowUps({ threads, day, interactive }: {
           More <span aria-hidden="true">→</span>
         </a>
       </header>
-      <ul className="today-summary-items" role="list">
-        {threads.map(({ id, question, updates }) => {
+      <ul ref={listRef} className="today-summary-items" role="list">
+        {threads.map(({ id, question, updates }, index) => {
           const { date, status } = updates[0];
           const headline = <span>
             {date !== day && <time dateTime={date} title={formatBriefingDate(date) + " UTC"}>
@@ -122,7 +158,7 @@ export function FollowUps({ threads, day, interactive }: {
             {question}
             {status !== "open" && <span className="follow-status"> {statusLabel[status]}</span>}
           </span>;
-          return <li key={id}>
+          return <li key={id} hidden={index >= compactWatchCount}>
             <p>{interactive ? (
               <button className="question-open" type="button" aria-haspopup="dialog"
                 onClick={event => { event.currentTarget.focus({ preventScroll: true }); select(id); }}>

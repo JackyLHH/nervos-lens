@@ -5,6 +5,7 @@ import { briefingReportingDay, isRetainedBriefingDate } from "../lib/daily-brief
 import { readDiscussionSummaryArchive, type PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { editionFigures, editionFiles, editionMarket } from "../lib/edition";
 import { siteOrigin } from "../lib/site-origins";
+import { compactWatchCount } from "../lib/watch-layout";
 import { discussionContext } from "../lib/discussion-notes";
 import { getTodayContent, telegramSummaries } from "../lib/today-content";
 import { siteArchiveIssues } from "../lib/briefing-archive";
@@ -57,7 +58,7 @@ export function editions(now: number, activity?: DeveloperActivitySnapshot) {
       json: home ? null : briefingJson(issue),
       archiveInput: home ? null : {
         ...getTodayContent(issue, day), figures: editionFigures(day),
-        watch: watch.map(({ question, updates: [latest] }) => [question, latest.date, latest.status]),
+        watch: watch.slice(0, compactWatchCount).map(({ question, updates: [latest] }) => [question, latest.date, latest.status]),
       },
       artworkLead: home || !lead ? undefined : { headline: lead.headline, detail: lead.item.detail },
       markup: (digestLayout?: DigestLayout) => renderToStaticMarkup(
