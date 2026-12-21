@@ -5,9 +5,18 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-20T01:03:34.457Z";
+export const telegramSummaryUpdatedAt = "2026-12-21T01:01:07.645Z";
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    date: "2026-12-20",
+    messageCount: 64,
+    participantCount: 29,
+    paragraphs: [
+      "Participants discussed how to turn interest in post-quantum technology into regular use of CKB applications. They pointed to stablecoins, easier wallets and an application people would keep using. They also discussed how to help newcomers find active places to ask questions.",
+      "Governance discussion covered a proposal to fund more CKB educational content. Some questioned its value, while others asked how suspicious endorsements would be reviewed before a proposal advances to a token-holder vote. A separate voting reminder drew attention to a proposal approaching its deadline below the approval threshold.",
+    ],
+  },
   {
     date: "2026-12-19",
     messageCount: 116,
