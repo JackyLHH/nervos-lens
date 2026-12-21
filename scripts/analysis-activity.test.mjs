@@ -109,3 +109,22 @@ test("older reply details outside the website edition gallery still belong to th
   assert.deepEqual(results.map(r => r.reply.id), [13, 11]);
   assert.equal(activityDays(items, [], end, 60)[0].replies, 1);
 });
+
+test("late Reddit discoveries raise a frozen count without double counting shared IDs", () => {
+  const dailyActivity = { x:1, topics:0, replies:0, repliesPartial:false, reddit:1, redditPartial:true, redditEstimated:false };
+  const entries = [post("reddit", 1, end), post("reddit", 1, end), post("reddit", 2, end)];
+  const rows = activityDays(entries, [], end, 60, [{ windowStart:end, dailyActivity }]);
+  assert.equal(rows.at(-1).counts.reddit,2);
+  assert.equal(dailyActivity.reddit,1);
+});
+
+test("verified dates replace earlier estimates without double counting across days", () => {
+  const dailyActivity = { x:0,topics:0,replies:0,repliesPartial:false,reddit:1,redditEstimated:true,redditPartial:false };
+  const issues = [{ windowStart:"2026-12-17", dailyActivity }];
+  const thread = post("reddit", 1, end);
+  const rows = activityDays([thread], [], end, 60, issues, true);
+  assert.equal(rows.at(-2).counts.reddit, 0);
+  assert.equal(rows.at(-2).estimated, false);
+  assert.equal(rows.at(-1).counts.reddit, 1);
+  assert.equal(activityDays([], [], end, 60, issues).at(-2).counts.reddit, 1);
+});

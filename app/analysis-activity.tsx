@@ -119,7 +119,7 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
   select: (date: string) => void;
   pending: Partial<Record<SourceId, boolean>>;
 }) {
-  const rows = useMemo(() => activityDays(items, telegramSummaries, end, days, issues), [items, end, days, issues]);
+  const rows = useMemo(() => activityDays(items, telegramSummaries, end, days, issues, available.includes("reddit")), [items, end, days, issues, available]);
   const [hidden, hide] = useState<SourceId[]>([]);
   const day = rows.find(d => d.date === selected) ?? rows[rows.length - 1];
   const i = rows.indexOf(day);
@@ -128,7 +128,7 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
   }));
   const total = sumVisible(series.map(s => s.values[i]));
   const usesFeed = (row: ActivityDay, id: SourceId) => id !== "telegram" &&
-    (!row.snapshot || (id === "reddit" && row.snapshot.reddit === null));
+    (!row.snapshot || (id === "reddit" && (row.snapshot.reddit === null || row.counts.reddit !== row.snapshot.reddit)));
   const partial = (id: SourceId) => {
     if (id === "telegram") return partialTelegram.includes(day.date);
     if (usesFeed(day, id)) return !available.includes(id) || i === 0;

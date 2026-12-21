@@ -4,6 +4,8 @@ import { redditBackfillCollectedAt, redditBackfillTopics } from "../../../data/r
 import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "../../../lib/discussion-window";
 import { localPreviewFeed } from "../../../lib/local-preview-feed";
 import { publicFeedCache } from "../../../lib/public-feed-cache";
+import { verifiedRedditReview } from "../../../lib/reddit-review-auth";
+import { mergeReview, reviewQueue } from "../../../lib/reddit-review";
 import { readRedditTopic, readTavilySearchBudget, searchRedditTopics, type RedditTopic } from "../../../lib/reddit-collection";
 
 export const runtime = "nodejs";
@@ -31,8 +33,9 @@ type Run = {
   dated?: number;
   found?: number;
   added?: number;
+  candidateUrls?: string[];
 };
-type Snapshot = { runs: Run[]; items: RedditTopic[]; pilotStartedAt?: string; lastCollectedAt?: string };
+type Snapshot = { lastWebImportAt?: string; runs: Run[]; items: RedditTopic[]; pilotStartedAt?: string; lastCollectedAt?: string };
 type Stored = { snapshot: Snapshot; etag: string };
 
 const emptySnapshot: Snapshot = { runs: [], items: [] };
@@ -64,7 +67,7 @@ function isRun(value: unknown): value is Run {
 
 function readSnapshot(value: unknown): Snapshot {
   if (!value || typeof value !== "object") throw new Error("Invalid Reddit snapshot.");
-  const { runs, items, pilotStartedAt, lastCollectedAt } = value as Partial<Snapshot>;
+  const { runs, items, pilotStartedAt, lastCollectedAt, lastWebImportAt } = value as Partial<Snapshot>;
   if (!Array.isArray(runs) || runs.length < 1 || runs.length > readableRunLimit || !runs.every(isRun) || !Array.isArray(items)) {
     throw new Error("Invalid Reddit snapshot.");
   }
@@ -72,7 +75,9 @@ function readSnapshot(value: unknown): Snapshot {
   const topics = new Map<string, RedditTopic>();
   for (const item of items) {
     const topic = readRedditTopic(item);
-    if (topic && !topics.has(topic.id)) topics.set(topic.id, topic);
+    if (topic && (!topics.has(topic.id) || (topics.get(topic.id)?.publishedAtEstimated && !topic.publishedAtEstimated))) {
+      topics.set(topic.id, topic);
+    }
   }
   // Older quota-paused runs could advance the timestamp after a partial search.
   // Keep a saved cursor when its successful run has aged out of the log.
@@ -82,6 +87,7 @@ function readSnapshot(value: unknown): Snapshot {
   return {
     runs,
     items: [...topics.values()],
+    lastWebImportAt: isTimestamp(lastWebImportAt) ? lastWebImportAt : undefined,
     pilotStartedAt: isTimestamp(pilotStartedAt) ? pilotStartedAt : runs[0].startedAt,
     lastCollectedAt: runs.findLast(({ status }) => status === "success")?.finishedAt ?? savedCursor,
   };
@@ -152,6 +158,10 @@ function projectFeed(snapshot: Snapshot) {
     items: visibleItems,
     lastCollectedAt,
     lastSearch: searchCounts(latestRun),
+    lastWebImportAt: snapshot.lastWebImportAt ?? null,
+    coverageLimited: (runs.length >= 2 && runs.slice(-2).every(run =>
+      run.status === "success" && searchCounts(run)?.returned === 0))
+      || reviewQueue(visibleItems, runs, now).undated.length > 0,
     collectionStarted: Boolean(pilotStartedAt),
     trial: trialInProgress ? {
       completedDays: Math.min(completedDays, trialDays),
@@ -242,11 +252,11 @@ async function collect(request: Request) {
     let result: Awaited<ReturnType<typeof searchRedditTopics>>;
     try {
       const budget = await readTavilySearchBudget(apiKey);
-      // Keep a three-day overlap. If no full pass has succeeded yet, recover
+      // Keep a seven-day overlap. If no full pass has succeeded yet, recover
       // the initial week too, even when the pilot started during a quota pause.
       const since = snapshot.lastCollectedAt ? Date.parse(snapshot.lastCollectedAt)
         : Date.parse(claimedSnapshot.pilotStartedAt) - trialDays * discussionDayMs;
-      const searchDays = Math.min(discussionRetentionDays, Math.max(3, Math.ceil((now - since) / discussionDayMs)));
+      const searchDays = Math.min(discussionRetentionDays, Math.max(7, Math.ceil((now - since) / discussionDayMs)));
       result = await searchRedditTopics(apiKey, now, searchDays, budget);
     } catch (error) {
       const httpStatus = error instanceof Error
@@ -270,6 +280,7 @@ async function collect(request: Request) {
       dated: result.dated,
       found: result.items.length,
       added: merged.size - retained.length,
+      candidateUrls: result.candidateUrls,
     };
     const newest = [...merged.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.id.localeCompare(b.id));
     await writeStored({
@@ -287,6 +298,44 @@ async function collect(request: Request) {
     }
     console.warn("Reddit snapshot could not be updated", error instanceof Error ? error.constructor.name : "UnknownError");
     return collectionResponse(503, { error: "Reddit snapshot is temporarily unavailable." });
+  }
+}
+
+// The daily web review shares the same conditional write and cache invalidation
+// as the collector, but never claims a Tavily slot or advances its cursor.
+export async function POST(request: Request) {
+  if (process.env.VERCEL_ENV !== "production" || !blobConfigured()) return collectionResponse(403, {});
+  const length = Number(request.headers.get("content-length"));
+  if (!Number.isSafeInteger(length) || length < 1 || length > 96 * 1024) return collectionResponse(413, {});
+  const body = await request.text();
+  if (Buffer.byteLength(body) !== length || !verifiedRedditReview(request.headers.get("x-reddit-review"), body)) {
+    return collectionResponse(401, {});
+  }
+  const payload = await new Response(body).json().catch(() => null);
+  const action = payload?.action;
+  if (action !== "queue" && action !== "plan" && action !== "apply") return collectionResponse(400, {});
+  try {
+    const current = await readStored(action === "apply");
+    if (!current) return collectionResponse(503, { error: "Existing Reddit snapshot required." });
+    const { snapshot, etag } = current;
+    const now = Date.now();
+    if (action === "queue") {
+      return collectionResponse(200, reviewQueue(snapshot.items, snapshot.runs, now));
+    }
+    const merged = mergeReview(snapshot.items, payload.rows, now);
+    if (!merged || merged.items.length > 5000) return collectionResponse(400, { error: "Invalid or conflicting Reddit records." });
+    const { receipt, items } = merged;
+    if (action === "apply" && (receipt.added || receipt.updated)) {
+      const latest = snapshot.runs.at(-1);
+      if (latest?.status === "running" && now - Date.parse(latest.startedAt) < maxDuration * 1000) {
+        return collectionResponse(409, { error: "Collection in progress. Retry after it finishes." });
+      }
+      await writeStored({ ...snapshot, items, lastWebImportAt: new Date(now).toISOString() }, etag);
+    }
+    return collectionResponse(200, { action, ...receipt });
+  } catch (error) {
+    if (error instanceof BlobPreconditionFailedError) return collectionResponse(409, { error: "Snapshot changed. Retry." });
+    return collectionResponse(503, { error: "Reddit import unavailable." });
   }
 }
 

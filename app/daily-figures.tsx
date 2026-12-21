@@ -63,7 +63,7 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
   const sort = fields.find(key => key === get("sort")) ?? "date";
   const asc = get("dir") === "asc";
   const sortBy = (key: string, ascending: boolean) => set({ sort: key === "date" ? "" : key, dir: ascending ? "asc" : "" });
-  const activity = activityDays(items, telegramSummaries, end, days, issues);
+  const activity = activityDays(items, telegramSummaries, end, days, issues, available.includes("reddit"));
   const dates = activity.map(day => day.date);
   const prices = priceSeries(dates, history, editionMarket);
   const coverage = editionBreakdown(issues, dates);

@@ -302,7 +302,7 @@ function collectReddit(snapshot, window, now) {
   }
 
   const inWindow = items.filter(({ published }) => published >= window.start && published < window.end);
-  const partialCoverage = collectionStatus !== 'active' || collected < window.end || !snapshot.collectionStarted;
+  const partialCoverage = snapshot.coverageLimited === true || collectionStatus !== 'active' || collected < window.end || !snapshot.collectionStarted;
   const status = { collectionStatus, lastCollectedAt: snapshot.lastCollectedAt };
   if (partialCoverage && !inWindow.length) {
     return { status: { ...status, status: 'unavailable', reason: 'Reddit has no retained posts for the window and current collection coverage is unconfirmed.' } };
@@ -362,6 +362,7 @@ async function main() {
     'forum-snapshot': { type: 'string' },
     'talk-posts': { type: 'string' },
     'reddit-snapshot': { type: 'string' },
+    'without-reddit': { type: 'boolean' },
     help: { type: 'boolean' },
   } });
   if (values.help) {
@@ -369,7 +370,7 @@ async function main() {
       + 'Use the exclusive UTC end date. --lead-url requires a canonical evidence URL as the first Top Story citation for this window.\n'
       + 'For connector-fetched snapshots, also supply --x-snapshot <path> --forum-snapshot <path>.\n'
       + 'Use --talk-posts <path> for a private post stream snapshot, including replies. Offline topic snapshots alone omit replies.\n'
-      + 'Optionally supply --reddit-snapshot <path>. Without it, try the public Reddit endpoint.\n'
+      + 'Pass --reddit-snapshot <path> or --without-reddit to disable live Reddit fetches.\n'
       + 'Receipts must be a JSON array of rows projected from the authorized Sites grok_x_reviews table.\n'
       + 'Fields: day, published_slot, reviewer_id, reviewed_at, received_count, approved_count.\n');
     return;
@@ -387,7 +388,8 @@ async function main() {
   if (supplied.length === 1) throw new Error('Supply both snapshot files together.');
   const snapshots = supplied.length ? await Promise.all(supplied.map((file) => boundedJson(createReadStream(file), maxResponseBytes))) : undefined;
   const redditPath = values['reddit-snapshot'];
-  let provided = snapshots;
+  if (values['without-reddit'] && redditPath) throw new Error('Choose a Reddit snapshot or --without-reddit.');
+  let provided = values['without-reddit'] ? [snapshots?.[0], snapshots?.[1], null] : snapshots;
   if (redditPath) {
     const reddit = await boundedJson(createReadStream(redditPath), maxResponseBytes).catch(() => null);
     provided = [snapshots?.[0], snapshots?.[1], reddit];
