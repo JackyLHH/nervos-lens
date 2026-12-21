@@ -44,7 +44,7 @@ function walkTalk(items: readonly Topic[], visit: (topic: Topic, reply: TalkRepl
 }
 
 export function activityDays(items: readonly Topic[], telegram: readonly TelegramDailySummary[], end: string, days: AnalysisWindow,
-  issues: readonly PublishedDiscussionSummary[] = []) {
+  issues: readonly PublishedDiscussionSummary[] = [], currentReddit = false) {
   const rows: ActivityDay[] = dates(end, days).map(date => ({
     date, counts: { x: null, "nervos-talk": null, reddit: null, telegram: null },
     topics: 0, replies: 0, participants: null, estimated: false,
@@ -79,7 +79,13 @@ export function activityDays(items: readonly Topic[], telegram: readonly Telegra
     row.replies = saved.replies;
     row.counts["nervos-talk"] = saved.repliesPartial && !saved.topics && !saved.replies
       ? null : saved.topics + saved.replies;
-    if (saved.reddit !== null) {
+    // A later web review can add threads that were absent at publication.
+    // Use the larger count rather than adding two overlapping snapshots.
+    // A corrected estimate can *move* a thread between days. Trust a
+    // current feed for that date except at the rolling retention boundary.
+    if (currentReddit && saved.redditEstimated && row !== rows[0]) {
+      row.counts.reddit ??= 0;
+    } else if (saved.reddit !== null && (row.counts.reddit ?? 0) <= saved.reddit) {
       row.counts.reddit = saved.reddit;
       row.estimated = saved.redditEstimated;
     }

@@ -382,3 +382,104 @@ test("cache outages cannot block valid writes or duplicate a failed Blob read", 
   assert.equal((await publish(snapshot([xPost(2, day)]))).status, 200);
   assert.equal((await readX()).items[0].id, "x:2");
 });
+
+const { signRedditReview } = await import("../lib/reddit-review-auth.ts");
+const reviewerKey = "ab".repeat(32);
+function review(action, rows, sign = body => signRedditReview(reviewerKey, body)) {
+  const body = JSON.stringify({ action, rows });
+  return reddit.POST(new Request(local, {
+    method: "POST", body, headers: { "x-reddit-review": sign(body), "content-length": String(Buffer.byteLength(body)) },
+  }));
+}
+const reviewed = { url: "https://www.reddit.com/r/NervosNetwork/comments/abc/ckb/",
+  title: "Nervos Network update", published: ago(day).slice(0,10), score: 4 };
+
+test("web review requires a current production signature covering the exact request", async () => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  assert.equal((await review("queue", undefined, () => "")).status, 401);
+  assert.equal((await review("queue", undefined, b => signRedditReview(reviewerKey, b, Date.now()-91_000))).status, 401);
+  assert.equal((await review("apply", [reviewed], () => signRedditReview(reviewerKey, '{"action":"queue"}'))).status, 401);
+  process.env.VERCEL_ENV = "preview";
+  assert.equal((await review("apply", [reviewed])).status, 403);
+  assert.equal(store.reads.length, 0);
+  assert.equal(store.writes.length, 0);
+});
+
+test("verified metadata upgrades estimates once, preserving the Tavily cursor and private queue", async () => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const dated = ago(day * 1.5);
+  const runs = [2,1].map(age => ({ startedAt: ago(age*day), finishedAt: ago(age*day), status: "success",
+    completedSearches:4, returned:0, dated:0, found:0, added:0, candidateUrls:[reviewed.url.replace("abc", "def")] }));
+  await store.put(redditPath, JSON.stringify({ runs, items: [
+    { ...reviewed, url: reviewed.url, id:"reddit:abc", source:"reddit", subreddit:"NervosNetwork",
+      publishedAt:dated, updatedAt:dated, publishedAtEstimated:true, replyCount:3 },
+  ] }));
+  const before = await readReddit();
+  assert.equal(before.coverageLimited, true);
+  assert.doesNotMatch(JSON.stringify(before),/candidateUrls|comments\/def/);
+  const q = await (await review("queue")).json();
+  assert.deepEqual(q.estimated, [reviewed.url.replace("ckb/", "")]);
+  assert.equal(q.undated.length, 1);
+  const rows = [reviewed, { ...reviewed, url: reviewed.url.replace("abc", "def"), score: 0 },
+    { ...reviewed, url: reviewed.url.replace("abc", "DEF") + "?utm_source=test", score: 0 }];
+  assert.equal((await review("plan", rows)).status, 200);
+  assert.equal((await readReddit()).items.length, 1);
+  const saved = await (await review("apply", rows)).json();
+  assert.deepEqual(saved, { action:"apply", added:1, updated:1, ids:["reddit:abc", "reddit:def"] });
+  assert.equal(store.writes.at(-1).options.ifMatch, redditPath);
+  const after = await readReddit();
+  assert.equal(after.lastCollectedAt, before.lastCollectedAt);
+  assert.deepEqual((await stored(redditPath)).runs, runs);
+  assert.equal(after.items.length, 2);
+  assert.equal(after.items[0].publishedAtEstimated, false);
+  assert.equal(after.items[0].publishedAtPrecision, "day");
+  assert.equal(after.items[0].replyCount, 3);
+  assert.equal(after.items[1].replyCount, null);
+  assert.equal(after.items[1].score, 0);
+  assert.deepEqual(await (await review("queue")).json(), { estimated:[], undated:[] });
+  const writes = store.writes.length;
+  assert.equal((await (await review("apply", rows)).json()).updated, 0);
+  assert.equal(store.writes.length, writes);
+  const exact = { ...reviewed, published:ago(day), score:7 };
+  assert.equal((await review("apply", [exact])).status, 200);
+  await review("apply", [{ ...reviewed, score:null }]);
+  const [first] = (await readReddit()).items;
+  assert.equal(first.publishedAtPrecision, "time");
+  assert.equal(first.score, 7);
+});
+
+test("review fails closed on conflicts, invalid data, an active collection or racing writes", async () => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  await seedReddit();
+  for (const patch of [{ url:"https://example.invalid/" }, { published:"2026-02-30" }, { published:ago(-day) },
+    { published:ago(cutoff+1) }, { score:3.5 }, { replyCount:-1 }, { text:"Private" }, { published:ago(day*2) }]) {
+    assert.equal((await review("apply", [reviewed, { ...reviewed, ...patch }])).status, 400);
+  }
+  store.controls.conflict = true;
+  assert.equal((await review("apply", [reviewed])).status, 409);
+  await store.put(redditPath, JSON.stringify({ runs:[{ startedAt:ago(0), status:"running" }], items:[] }));
+  assert.equal((await review("apply", [reviewed])).status, 409);
+  assert.equal((await stored(redditPath)).items.length, 0);
+});
+
+test("regular Tavily searches overlap seven UTC days and do not downgrade verified records", async t => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  await seedReddit();
+  assert.equal((await review("apply", [reviewed])).status, 200);
+  process.env.TAVILY_API_KEY = "local-test";
+  const starts = [];
+  t.mock.method(globalThis,"fetch",async (url,init) => {
+    if (url.endsWith("/usage")) return Response.json({
+      account:{ current_plan:"Researcher", plan_limit:100, plan_usage:1 }, key:{ limit:null, usage:1 },
+    });
+    starts.push(JSON.parse(init.body).start_date);
+    return Response.json({ results:[{ ...reviewed, published_date:ago(0) }, { ...reviewed, url:reviewed.url.replace("abc","xyz") }] });
+  });
+  assert.equal((await reddit.GET(new Request(local,{headers:cron}))).status,200);
+  assert.deepEqual(starts,Array(4).fill(ago(7*day).slice(0,10)));
+  const feed = await readReddit();
+  assert.equal(feed.items.length,1);
+  assert.equal(feed.items[0].score,4);
+  assert.equal(feed.coverageLimited,true);
+  assert.deepEqual((await (await review("queue")).json()).undated,["https://www.reddit.com/r/NervosNetwork/comments/xyz/"]);
+});

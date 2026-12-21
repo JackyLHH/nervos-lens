@@ -2,6 +2,7 @@ import type { Topic } from "./briefing";
 import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "./discussion-window";
 
 export type RedditTopic = Topic & { source: "reddit"; subreddit: string };
+export const redditCandidateLimit = 20;
 
 const subredditName = "NervosNetwork";
 const redditDomains = ["reddit.com", "www.reddit.com", "old.reddit.com", "new.reddit.com", "m.reddit.com"];
@@ -12,17 +13,18 @@ const ckbKeyword = /\bckb\b/i;
 const blockchainContext = /\b(?:blockchain|crypto(?:currency)?|utxo|mainnet|testnet|on[- ]chain|layer[- ](?:1|2)|payment channels?|proof[- ]of[- ]work|token)\b/i;
 const fiberNetwork = /\bfiber\s+network\b/i;
 const searches = [
-  { scope: "community", query: "site:reddit.com/r/NervosNetwork/comments r/NervosNetwork recent Reddit threads" },
-  { scope: "nervos", query: 'Nervos Network blockchain OR "Common Knowledge Base" CKB Reddit threads' },
-  { scope: "ckb", query: "CKB Nervos UTXO blockchain cryptocurrency Reddit discussions" },
-  { scope: "fiber", query: '"Fiber Network" Nervos CKB payment channels Reddit threads' },
+  // A community post need not mention CKB or Nervos in its title.
+  { scope: "community", query: "site:reddit.com/r/NervosNetwork/comments/" },
+  { scope: "nervos", query: "Nervos" },
+  { scope: "ckb", query: "CKB crypto" },
+  { scope: "fiber", query: '"Fiber Network" CKB' },
 ] as const;
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
-function threadLink(value: unknown) {
+export function threadLink(value: unknown) {
   if (typeof value !== "string") return null;
   const url = URL.parse(value);
   if (!url || url.protocol !== "https:" || !redditDomains.includes(url.hostname)
@@ -140,7 +142,8 @@ async function requestResults(apiKey: string, search: typeof searches[number], s
     body: JSON.stringify({
       query: search.query, search_depth: "basic", topic: "general", max_results: 20,
       include_domains: redditDomains, include_domains_mode: "restrict", start_date: startDate,
-      include_published_date: true, filter_by_published_date: true, exact_match: search.scope === "fiber",
+      // Keep undated hits for verification. Enforce the date window locally.
+      include_published_date: true, filter_by_published_date: false, exact_match: search.scope === "fiber",
       include_raw_content: false, include_answer: false, include_images: false, safe_search: true,
       auto_parameters: false,
     }),
@@ -160,7 +163,7 @@ export async function searchRedditTopics(
   collectedAt: number,
   searchDays: number,
   maxSearches: number,
-): Promise<{ items: RedditTopic[]; exhausted: boolean; completedSearches: number; returned: number; dated: number }> {
+): Promise<{ items: RedditTopic[]; candidateUrls: string[]; exhausted: boolean; completedSearches: number; returned: number; dated: number }> {
   if (!Number.isFinite(new Date(collectedAt).getTime()) || !Number.isInteger(searchDays)
     || searchDays < 1 || searchDays > discussionRetentionDays) throw new Error("Invalid Reddit search window.");
   if (!Number.isSafeInteger(maxSearches) || maxSearches < 0) throw new Error("Invalid Tavily search budget.");
@@ -170,6 +173,8 @@ export async function searchRedditTopics(
     scope: search.scope, results: await requestResults(apiKey, search, startDate),
   })));
   const topics = new Map<string, RedditTopic>();
+  const undated = new Map<string, string>();
+  const datedIds = new Set<string>();
   let completedSearches = 0, returned = 0, dated = 0;
   for (const { scope, results } of batches) {
     if (results === null) continue;
@@ -181,13 +186,21 @@ export async function searchRedditTopics(
         throw new Error("Tavily returned an invalid search result.");
       }
       const timestamp = publishedTime(item.published_date);
-      if (!Number.isFinite(timestamp) || timestamp < start || timestamp > collectedAt) continue;
-      dated++;
       const link = threadLink(item.url);
+      if (Number.isFinite(timestamp)) {
+        // An undated duplicate must not reintroduce a known stale or future thread.
+        if (link) datedIds.add(link.id);
+        if (timestamp < start || timestamp > collectedAt) continue;
+        dated++;
+      }
       if (!link) continue;
       const title = titleText(item.title, link.subreddit);
       const text = `${title} | ${typeof item.content === "string" ? item.content : ""}`;
       if (!title || !matchesScope(scope, link.subreddit, text)) continue;
+      if (!Number.isFinite(timestamp)) {
+        undated.set(link.id, link.url);
+        continue;
+      }
       // Tavily supplies an estimated publish date, which can come from a page update.
       const publishedAt = new Date(Math.floor(timestamp / discussionDayMs) * discussionDayMs).toISOString();
       if (!isInDiscussionWindow(publishedAt, collectedAt)) continue;
@@ -208,6 +221,8 @@ export async function searchRedditTopics(
   }
   const items = [...topics.values()].sort((left, right) =>
     right.publishedAt.localeCompare(left.publishedAt) || left.id.localeCompare(right.id));
+  for (const id of datedIds) undated.delete(id);
+  const candidateUrls = [...undated.values()].slice(0, redditCandidateLimit);
   // A limited budget can omit entire scopes before any request is sent.
-  return { items, exhausted: completedSearches < searches.length, completedSearches, returned, dated };
+  return { items, candidateUrls, exhausted: completedSearches < searches.length, completedSearches, returned, dated };
 }

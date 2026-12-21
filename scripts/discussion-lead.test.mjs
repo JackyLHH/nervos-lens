@@ -181,3 +181,24 @@ test('the CLI binds the first citation to the requested lead only in private evi
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the same reviewed Reddit snapshot supplies briefing and topic evidence without inventing mood', async () => {
+  const { prepareSentiment } = await import('./prepare-sentiment.mjs');
+  const publishedAt = stamp(-day);
+  const item = { id:'reddit:abc', title:'Nervos Network update', source:'reddit', subreddit:'NervosNetwork',
+    url:'https://www.reddit.com/r/NervosNetwork/comments/abc/', publishedAt, updatedAt:publishedAt,
+    publishedAtEstimated:false, publishedAtPrecision:'day', replyCount:null, score:2 };
+  const reddit = { ...snapshots[2], status:'active', collectionStarted:true, coverageLimited:true, items:[item] };
+  const news = await prepareDiscussionSummary({ ...input, snapshots:[snapshots[0],snapshots[1],reddit] });
+  assert.equal(news.reddit.status,'partial');
+  assert.equal(news.sources.at(-1).publishedInWindow,1);
+  assert.equal(news.sources.at(-1).evidence[0].url,item.url);
+  const data = await prepareSentiment({ end:publishedAt.slice(0,10), now:end, snapshots:{
+    x:snapshots[0], 'nervos-talk':{ ...snapshots[1],items:[] }, reddit,
+  }, fetcher:async () => { throw new Error("Offline"); } });
+  assert.ok(data.gaps.includes('reddit:limited-search'));
+  assert.ok(data.gaps.includes('reddit:headline-only'));
+  assert.deepEqual(data.items.map(row => row.id),[item.id]);
+  const empty = await prepareDiscussionSummary({ ...input, snapshots:[snapshots[0],snapshots[1],{...reddit,items:[]}] });
+  assert.equal(empty.reddit.status,'unavailable');
+});

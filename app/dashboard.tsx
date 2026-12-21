@@ -50,6 +50,7 @@ type RedditSnapshot = {
   items: (Topic & { source: "reddit"; subreddit: string })[];
   lastCollectedAt: string | null;
   nextCollectedAt: number | null;
+  coverageLimited?: boolean;
   collectionStarted?: boolean;
   trial: { completedDays: number; totalDays: number; completedRuns?: number; totalRuns?: number; ended?: boolean } | null;
   preview: boolean;
@@ -268,7 +269,7 @@ export default function Dashboard({ publishedIssues, activity }: {
     const available: SourceId[] = [];
     if (xSnapshot?.status === "active" && !xFailed && !xSnapshot.hasMore && !xSnapshot.countsArePartial) available.push("x");
     if (talkActivity?.snapshot && !talkActivity.failed && talkActivity.snapshot.collection?.complete) available.push("nervos-talk");
-    if (redditResult?.snapshot?.status === "active" && !redditResult.failed) available.push("reddit");
+    if (redditResult?.snapshot?.status === "active" && !redditResult.snapshot.coverageLimited && !redditResult.failed) available.push("reddit");
     return {
       items: isAnalysis ? [...(talkActivity?.snapshot?.items ?? []), ...(xSnapshot?.items ?? []),
         ...(redditResult?.snapshot?.items ?? [])] : [],
@@ -560,6 +561,9 @@ export default function Dashboard({ publishedIssues, activity }: {
               )}
               {isRedditView && redditAvailable && redditState !== "paused" && !redditSnapshot?.preview && !redditCollectionStarted && (
                 <p className="notice" role="status">Showing the initial Reddit snapshot while waiting for the first scheduled search.</p>
+              )}
+              {isRedditView && redditState === "active" && redditSnapshot?.coverageLimited && (
+                <p className="notice" role="status">Search coverage is limited. Some recent Reddit threads may be missing.</p>
               )}
               {isRedditView && redditSnapshot?.trial && !redditSnapshot.trial.ended && (
                 <p className="notice" role="status">

@@ -160,6 +160,7 @@ async function snapshot(source, ctx) {
   try {
     const data = ctx.snapshots[source] ?? await json(fetcher, siteOrigin + path);
     if (!Array.isArray(data.items) || data.preview) throw new Error();
+    if (source === 'reddit' && data.coverageLimited === true) gaps.add('reddit:limited-search');
     if (!(timestamp(data.lastCollectedAt ?? data.asOf) >= window.stop)
       || data.status && data.status !== 'active' || data.collection?.complete === false) gaps.add(source + ':stale');
     if (data.hasMore && !data.items.some(row => timestamp(row?.publishedAt) <= window.start)) gaps.add(source + ':truncated');
@@ -304,17 +305,20 @@ async function main() {
   const { values } = parseArgs({ options: {
     end: { type: 'string' }, prior: { type: 'boolean' }, out: { type: 'string' },
     telegram: { type: 'string', multiple: true, default: [] }, 'telegram-only': { type: 'boolean' }, 'x-rows': { type: 'string' },
-    'telegram-bundle': { type: 'string' }, 'talk-posts': { type: 'string' },
+    'telegram-bundle': { type: 'string' }, 'talk-posts': { type: 'string' }, 'without-reddit': { type: 'boolean' },
     'x-snapshot': { type: 'string' }, 'forum-snapshot': { type: 'string' }, 'reddit-snapshot': { type: 'string' },
   } });
   const paths = { x: values['x-snapshot'], 'nervos-talk': values['forum-snapshot'], reddit: values['reddit-snapshot'] };
   const bundlePath = values['telegram-bundle'];
-  if (!values.out || values.telegram.length > 16 || (bundlePath && values.telegram.length)
+  if ((values['without-reddit'] && (paths.reddit || values['telegram-only'])) || !values.out || values.telegram.length > 16 || (bundlePath && values.telegram.length)
       || (values['telegram-only'] && ((!values.telegram.length && !bundlePath) || values['talk-posts'] || Object.values(paths).some(Boolean)))) {
-    throw new Error('Specify --end YYYY-MM-DD --out PRIVATE_FILE [--prior] [--telegram FILE (up to 16) or --telegram-bundle FILE] [--telegram-only] [--x-rows PRIVATE_FILE] [--x-snapshot FILE] [--forum-snapshot FILE] [--talk-posts FILE] [--reddit-snapshot FILE].');
+    throw new Error('Specify --end YYYY-MM-DD --out PRIVATE_FILE [--prior] [--telegram FILE (up to 16) or --telegram-bundle FILE] [--telegram-only] [--x-rows PRIVATE_FILE] [--x-snapshot FILE] [--forum-snapshot FILE] [--talk-posts FILE] [--reddit-snapshot FILE or --without-reddit].');
   }
   const window = range(values.end, values.prior, Date.now());
   const snapshots = {};
+  // Use the same explicit outage decision as the briefing. A null snapshot
+  // would fetch live data again and could change the set of threads.
+  if (values['without-reddit']) snapshots.reddit = { unavailable: true };
   for (const [source, path] of Object.entries(paths)) {
     if (path) snapshots[source] = await readSnapshot(path, source);
   }
