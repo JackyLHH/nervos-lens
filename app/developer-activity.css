@@ -177,7 +177,21 @@
   min-width: 0;
   border-top: 0;
 }
-.edition-pair > .edition-community { min-width: 0; }
+.edition-pair > .edition-community {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+/* Measure every headline at its real width, without stretching the rankings
+   or briefly extending the document below the edition. */
+.edition-pair[data-fitting-watch] > .edition-community {
+  align-self: start;
+  height: 0;
+  overflow: clip;
+}
+.edition-pair[data-fitting-watch] .edition-community > section { flex-shrink: 0; }
+.edition-pair[data-fitting-watch] .follow-ups li[hidden] { display: list-item; }
 .edition-community .today-telegram + .follow-ups { margin-top: .8rem; }
 /* Share the space between ranked rows instead of leaving it below the source. */
 .edition-pair:has(.edition-community) { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -137,7 +137,7 @@ test("stable IDs attach the earlier history to recent updates without leaking la
   assert.deepEqual(discussionContext([legacy], [], "2026-12-18").threads, []);
 });
 
-test("the newspaper leads with this edition and fills only vacant places from the preceding six days", () => {
+test("the newspaper can fit any number of distinct subjects from the reporting date and preceding six days", () => {
   const row = (date, ...ids) => {
     const data = issue(date);
     data.discussionNotes.followUps = ids.map(id => ({ ...followUp, id, question: id + " " + date }));
@@ -148,7 +148,7 @@ test("the newspaper leads with this edition and fills only vacant places from th
     row("2026-12-18", "a", "prior"), row("2026-12-12", "older"), row("2026-12-11", "expired"),
   ];
   const headlines = day => discussionContext(archive, [], day).threads.map(t => t.question);
-  assert.deepEqual(headlines("2026-12-20"), ["a 2026-12-20", "b 2026-12-20"]);
+  assert.deepEqual(headlines("2026-12-20"), ["a 2026-12-20", "b 2026-12-20", "c 2026-12-20", "prior 2026-12-18"]);
   assert.deepEqual(headlines("2026-12-19"), ["a 2026-12-19", "prior 2026-12-18"]);
   assert.deepEqual(headlines("2026-12-17"), ["older 2026-12-12", "expired 2026-12-11"]);
   assert.deepEqual(headlines("2026-12-28"), []);
@@ -164,7 +164,8 @@ test("the tracker retains quiet questions for 60 UTC days, without treating sile
     return row;
   }
   const archive = [0, 1, 2, 3, 4, 5, 6, 7, 59, 60].map(n => older(n, "question-" + n));
-  assert.deepEqual(discussionContext(archive, [], end).threads.map(item => item.id), ["question-0", "question-1"]);
+  assert.deepEqual(discussionContext(archive, [], end).threads.map(item => item.id),
+    archive.slice(0, 7).map(item => item.discussionNotes.followUps[0].id));
   const history = questionHistory(archive, [], end, discussionSummaryArchiveDays);
   assert.deepEqual(history.map(t => t.daysSinceUpdate), [0, 1, 2, 3, 4, 5, 6, 7, 59]);
   assert.ok(history.every(t => t.status === "open"));

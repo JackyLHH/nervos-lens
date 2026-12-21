@@ -7,6 +7,7 @@ import { build } from "esbuild";
 import { PDFDocument } from "pdf-lib";
 import { chromium } from "playwright-core";
 import { balanceDigest, digestWidths } from "../lib/digest-layout.ts";
+import { compactWatchCount, fitWatchList } from "../lib/watch-layout.ts";
 import { fetchDeveloperActivity } from "../lib/developer-activity.ts";
 import { collectMarkets } from "./edition-markets.mjs";
 import { illustrationPrompt } from "./edition-artwork.mjs";
@@ -95,10 +96,14 @@ async function render(page, css, { files, markup, print, watchCount }, layouts) 
     }
     if (document.body.scrollWidth > document.body.clientWidth + 1) throw new Error("Newspaper overflows");
   });
-  // The print stylesheet used to silently hide the entire watch list.
-  if (await page.locator(".follow-ups li:visible").count() !== watchCount ||
-      (watchCount && !await page.locator(".watch-heading a[href^='https://'][href$='report=watch']").isVisible())) {
-    throw new Error("Incomplete What to Watch section for " + files.name);
+  if (watchCount) {
+    const list = page.locator(".follow-ups > ul");
+    const visible = await list.evaluate(fitWatchList, compactWatchCount);
+    if (await list.locator("li").count() !== watchCount || visible < 1 ||
+        await list.locator("li:visible").count() !== visible ||
+        !await page.locator(".watch-heading a[href^='https://'][href$='report=watch']").isVisible()) {
+      throw new Error("Incomplete What to Watch section for " + files.name);
+    }
   }
   const pdf = await singlePage(page, maxHeight);
   // The print button uses just the current front page, on white paper.
