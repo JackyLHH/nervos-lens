@@ -256,7 +256,9 @@ In the public draft, an optional `discussionNotes` object contains `topics` and 
 - Each topic or watch item’s `sources` list holds 1–12 distinct references. Use exact URLs in that day's highlights or the content keys returned by the helper for that day's **published anonymous** Telegram paragraphs. A key follows a paragraph if it moves. Corrections or withdrawals remove the obsolete reference from the reader. Never include a Telegram name, handle, message ID, quotation, private link or raw chat. The helper exposes no private export.
 - Check each source after the new draft is assembled. If optional notes cannot be verified, remove the affected entry, report the gap and validate again. Never bypass the issue, evidence, artwork or sentiment checks. For a same-day sentiment repair, omit `--link-topics`, preserve the published notes and all other fields, and skip new watch items and feedback. Recheck the visible sources if a public Telegram paragraph changed.
 
-The web edition displays up to five watch items with updates in the seven days ending on the reporting date. Selecting a headline opens the item’s history in a dialog. Analysis shows all retained items through the latest issue, grouped by stable ID. Archived editions exclude later developments. The panel sits under Telegram Summary, or stands alone when a summary is missing. The PDF, JPG, print view, Markdown and latest JSON retain their existing formats.
+Put the most important updates first in each day's `followUps` array. The newspaper, PDF, JPG and print view feature up to two items. The reporting date takes priority. Fill any remaining places with the most recently updated distinct subjects from the previous six UTC days and label them with their dates. Archived editions exclude later developments. With no eligible items, the section is omitted.
+
+On the web, a headline opens its timeline. **More** opens the [full tracker](https://nervoslens.top/?view=analysis&report=watch) from the web or PDF. Analysis keeps all retained items grouped by stable ID. The panel sits under Telegram Summary, or stands alone when a summary is missing. Markdown and briefing JSON retain their existing formats.
 
 ### Illustrate the Top Story
 
@@ -305,7 +307,7 @@ Analysis reuses the public feed endpoints and published aggregates. Check the [l
 
 The homepage download menu offers Markdown, JPG and PDF for the displayed edition. The homepage PDF, JPG and print image use separate `-home` files. Their Developer Activity section records CKB Pulse rankings at build time and links to the source below the projects. The website refreshes the rankings every 15 minutes. A failed Pulse request leaves the Telegram section full width in the rendered edition. The dated archive never inherits today's rankings.
 
-The print button loads the high-resolution image on white paper. The interactive page offers Today and Past 7 days. Select Past 7 days, then check that browser print, the print button, PDF and JPG all show the Top Story on the left and only the reporting day's Community Sentiment on the right. Check that the two developer rankings appear above the new projects and that the complete Telegram Summary and footer fit on one A4 sheet.
+The print button loads the high-resolution image on white paper. The interactive page offers Today and Past 7 days. Select Past 7 days, then check that browser print, the print button, PDF and JPG all show the Top Story on the left and only the reporting day's Community Sentiment on the right. Check that the two developer rankings appear above the new projects and that the complete Telegram Summary, What to Watch and footer fit on one A4 sheet. Check the More link in both the homepage and dated PDFs when there are eligible items.
 
 The globe and domain appear below the bottom rule, aligned with its right edge. Check the link to [Nervos Lens](https://nervoslens.top) on the web and in the PDF.
 

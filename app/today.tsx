@@ -2,7 +2,7 @@ import Image from "next/image";
 import { MarketFigure } from "./market-figure";
 import { SentimentColumn } from "./sentiment-column";
 import { FollowUps } from "./discussion-notes";
-import { discussionContext, type DiscussionContext } from "../lib/discussion-notes";
+import { discussionContext, type DiscussionContext, type IssueThread } from "../lib/discussion-notes";
 import { DeveloperActivity } from "./developer-activity";
 import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import { Fragment, type CSSProperties } from "react";
@@ -204,9 +204,10 @@ function PublishedSummary({ summary, showHelp, digestLayout, context }: {
   );
 }
 
-export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity, digestLayout, liveHomepage = false, issues }: {
+export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity, digestLayout, liveHomepage = false, issues, printWatch }: {
   publishedSummary: PublishedDiscussionSummary | null;
   issues?: readonly PublishedDiscussionSummary[];
+  printWatch?: IssueThread[];
   reportingDay?: string;
   showHelp?: boolean;
   activity?: DeveloperActivitySnapshot | null;
@@ -218,10 +219,11 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
   const telegram = liveHomepage ? telegramSummaries[0] : matching;
   const context = summary && issues ? discussionContext(issues, telegramSummaries, briefingReportingDay(summary)) : undefined;
   const telegramSection = telegram && <TelegramSummarySection summary={telegram} latest={liveHomepage} />;
-  const community = context?.threads.length ? (
+  const watch = context?.threads ?? printWatch;
+  const community = summary && watch?.length ? (
     <div className="edition-community">
       {telegramSection}
-      <FollowUps threads={context.threads} />
+      <FollowUps threads={watch} day={briefingReportingDay(summary)} interactive={!!context} />
     </div>
   ) : telegramSection;
   return (
@@ -230,7 +232,7 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
       {summary ? <PublishedSummary summary={summary} showHelp={showHelp} digestLayout={digestLayout} context={context} />
         : <p className="no-edition">No briefing is available yet.</p>}
       {(activity !== undefined || community) && (
-        <div className={activity && community ? "edition-pair" : undefined}>
+        <div className={activity && telegramSection ? "edition-pair" : undefined}>
           {activity !== undefined && <DeveloperActivity snapshot={activity} />}
           {community}
         </div>

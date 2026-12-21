@@ -48,7 +48,7 @@ async function singlePage(page, maxHeight) {
   throw new Error("Unable to fit the full newspaper on A4.");
 }
 
-async function render(page, css, { files, markup, print }, layouts) {
+async function render(page, css, { files, markup, print, watchCount }, layouts) {
   // Match the 9mm printable margins of the wider two-section front page.
   const width = files.home ? 725 : 702;
   const maxHeight = files.home ? 1050 : 1027;
@@ -95,6 +95,11 @@ async function render(page, css, { files, markup, print }, layouts) {
     }
     if (document.body.scrollWidth > document.body.clientWidth + 1) throw new Error("Newspaper overflows");
   });
+  // The print stylesheet used to silently hide the entire watch list.
+  if (await page.locator(".follow-ups li:visible").count() !== watchCount ||
+      (watchCount && !await page.locator(".watch-heading a[href^='https://'][href$='report=watch']").isVisible())) {
+    throw new Error("Incomplete What to Watch section for " + files.name);
+  }
   const pdf = await singlePage(page, maxHeight);
   // The print button uses just the current front page, on white paper.
   // Capture it before adding the paper texture and margins for sharing.
@@ -122,7 +127,7 @@ if (!process.env.VERCEL) {
 }
 const directory = "public/editions";
 await mkdir(directory, { recursive: true });
-const css = (await Promise.all(["globals", "telegram-summary", "today", "developer-activity"].map(
+const css = (await Promise.all(["globals", "telegram-summary", "today", "developer-activity", "discussion-notes"].map(
   name => readFile("app/" + name + ".css", "utf8"),
 ))).join("\n");
 

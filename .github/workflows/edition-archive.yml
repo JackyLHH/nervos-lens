@@ -11,6 +11,7 @@ on:
       - 'app/today.tsx'
       - 'app/telegram-summary.tsx'
       - 'app/developer-activity.tsx'
+      - 'app/discussion-notes.tsx'
       - 'lib/**'
       - 'public/press/**'
       - 'scripts/edition-*'

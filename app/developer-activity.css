@@ -178,16 +178,15 @@
   border-top: 0;
 }
 .edition-pair > .edition-community { min-width: 0; }
-.edition-community .today-telegram + .follow-ups { margin-top: 1rem; }
-@container edition (width > 50rem) {
-  /* Opening a question must not stretch the adjacent headline or rankings. */
-  .edition-pair:has(.edition-community) { grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); }
-  .edition-pair:has(.edition-community) > .developer-activity {
-    grid-row: auto;
-    grid-template-rows: max-content max-content max-content;
-  }
-  .edition-pair .edition-community > section:first-child { border-top: 0; }
+.edition-community .today-telegram + .follow-ups { margin-top: .8rem; }
+/* Share the space between ranked rows instead of leaving it below the source. */
+.edition-pair:has(.edition-community) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.edition-pair:has(.edition-community) .nl-layout { align-content: stretch; }
+.edition-pair:has(.edition-community) > .developer-activity {
+  grid-row: auto;
+  grid-template-rows: max-content 1fr max-content;
 }
+.edition-pair .edition-community > section:first-child { border-top: 0; }
 .edition-pair .developer-activity {
   --activity-gap: .8rem;
 }
@@ -246,6 +245,8 @@
 
 @media screen {
   @container edition (width > 50rem) {
+    .edition-pair .edition-community .today-summary-items > li > p { line-height: 1.45; }
+    .edition-pair .edition-community .telegram-summary-meta { letter-spacing: .06em; gap: .45rem .6rem; }
     .edition-pair .nl-rankings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @container telegram-day (width < 26rem) {
@@ -267,7 +268,7 @@
     .edition-pair { display: block; }
     .edition-pair > :is(.today-telegram, .edition-community)::before { display: none; }
     .edition-pair > section { display: block; }
-    .edition-pair .today-telegram { margin-top: 1rem; border-top: 5px double var(--ink); }
+    .edition-pair > :is(.today-telegram,.edition-community) { margin-top: 1rem; border-top: 5px double var(--ink); }
     .edition-pair :is(.press-heading, .today-events-heading h2) { font-size: clamp(1.38rem, 7.5cqi, 1.95rem); }
   }
 }
@@ -278,6 +279,7 @@
     grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
     break-inside: avoid;
   }
+  .edition-community .today-telegram + .follow-ups { margin-top: 1.7mm; }
   .edition-pair .developer-activity {
     --activity-gap: 1.6mm;
     --activity-gutter: 1.7mm;

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
 import { questionDates, type IssueThread, type TopicDay } from "../lib/discussion-notes";
+import { siteOrigin } from "../lib/site-origins";
 import "./discussion-notes.css";
 
 function platform(url: string) {
@@ -96,27 +97,40 @@ export function QuestionDialog({ thread, onClose }: { thread: IssueThread; onClo
   );
 }
 
-export function FollowUps({ threads }: { threads: IssueThread[] }) {
+export function FollowUps({ threads, day, interactive }: {
+  threads: IssueThread[]; day: string; interactive: boolean;
+}) {
   const heading = useId();
   const [selected, select] = useState<string | null>(null);
   const active = threads.find(thread => thread.id === selected);
   if (!threads.length) return null;
   return (
     <section className="follow-ups" aria-labelledby={heading}>
-      <h2 className="press-heading" id={heading}>What to Watch</h2>
+      <header className="watch-heading">
+        <h2 className="press-heading" id={heading}>What to Watch</h2>
+        <a href={(interactive ? "" : siteOrigin) + "/?view=analysis&report=watch"} aria-label="More items to watch">
+          More <span aria-hidden="true">→</span>
+        </a>
+      </header>
       <ul className="today-summary-items" role="list">
-        {threads.map(({ id, question, updates }) => (
-          <li key={id}>
-            <p>
+        {threads.map(({ id, question, updates }) => {
+          const { date, status } = updates[0];
+          const headline = <span>
+            {date !== day && <time dateTime={date} title={formatBriefingDate(date) + " UTC"}>
+              {formatBriefingDate(date).split(",")[0]}
+            </time>}
+            {question}
+            {status !== "open" && <span className="follow-status"> {statusLabel[status]}</span>}
+          </span>;
+          return <li key={id}>
+            <p>{interactive ? (
               <button className="question-open" type="button" aria-haspopup="dialog"
                 onClick={event => { event.currentTarget.focus({ preventScroll: true }); select(id); }}>
-                <span>{question}{updates[0].status !== "open" && (
-                  <span className="follow-status"> {statusLabel[updates[0].status]}</span>
-                )}</span>
+                {headline}
               </button>
-            </p>
-          </li>
-        ))}
+            ) : headline}</p>
+          </li>;
+        })}
       </ul>
       {active && <QuestionDialog thread={active} onClose={() => select(null)} />}
     </section>
