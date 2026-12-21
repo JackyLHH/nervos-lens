@@ -1,6 +1,205 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-20T00:00:00.000Z",
+      "windowEnd": "2026-12-21T00:00:00.000Z",
+      "generatedAt": "2026-12-21T01:00:00.542Z",
+      "sources": [
+        "x",
+        "nervos-talk",
+        "reddit"
+      ],
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "FiberContinuity’s developer reported deploying v1.4.0 and testing wallet-view synchronization on physical desktop and mobile devices. The update adds QR pairing, encrypted invitations and support for multiple companion devices. Wallet-view synchronization leaves signing permissions unchanged, and node recovery tests remain limited to disposable Fiber Testnet nodes.",
+          "urls": [
+            "https://talk.nervos.org/t/11396/11"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "Rypto requested $6,000 over four months for a second CKB advocacy campaign, including short videos, written posts and a monthly live Q&A. The proposal seeks retroactive funding for December content.",
+          "urls": [
+            "https://talk.nervos.org/t/11523",
+            "https://x.com/ckbdaoupdates/status/2134645203151528236"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "A builder confirmed that three Fiber hackathon entries came from university friends sharing a development machine and release tooling. The builder said none had applied for DAO or Spark funding. A separate reply pointed out that the hackathon rules allow multiple submissions.",
+          "urls": [
+            "https://talk.nervos.org/t/11521/3",
+            "https://talk.nervos.org/t/11521/2"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "A forum thread asked CKB holders to engage earlier in grant reviews and try funded apps. Replies questioned what users owe grantees, and the author clarified that the call was for voluntary testing and feedback.",
+          "urls": [
+            "https://talk.nervos.org/t/11524",
+            "https://talk.nervos.org/t/11524/4",
+            "https://talk.nervos.org/t/11524/5"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "FiberContinuity tests wallet sync across desktop and mobile",
+        "alt": "An engraved desktop monitor and phone show matching wallet views, with a vermilion QR pairing tile on the monitor."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "fibercontinuity-recovery-testing",
+            "question": "FiberContinuity plans a cross-device demonstration and Testnet recovery tests",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11396/11"
+            ]
+          },
+          {
+            "id": "rypto-advocacy-phase-two",
+            "question": "Rypto’s second CKB advocacy grant enters community discussion",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11523"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Grant accountability",
+            "sources": [
+              "https://talk.nervos.org/t/11521/2",
+              "https://talk.nervos.org/t/11521/3",
+              "https://talk.nervos.org/t/11524",
+              "https://talk.nervos.org/t/11524/4",
+              "https://talk.nervos.org/t/11524/5"
+            ]
+          },
+          {
+            "name": "Ecosystem adoption",
+            "sources": [
+              "https://talk.nervos.org/t/11524",
+              "https://talk.nervos.org/t/11524/4",
+              "https://talk.nervos.org/t/11524/5"
+            ]
+          },
+          {
+            "name": "Fiber hackathon",
+            "sources": [
+              "https://talk.nervos.org/t/11521/2",
+              "https://talk.nervos.org/t/11521/3"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-20",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only",
+          "x:legacy"
+        ],
+        "today": {
+          "start": "2026-12-20",
+          "end": "2026-12-20",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 60,
+          "topics": [
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "Grant accountability",
+              "trend": null
+            },
+            {
+              "name": "Ecosystem adoption",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum adoption",
+              "trend": null
+            },
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 36,
+            "neutral": 49,
+            "negative": 15
+          },
+          "market": "Optimistic",
+          "ecosystem": "Mixed",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-14",
+          "end": "2026-12-20",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 376,
+          "topics": [
+            {
+              "name": "Post-quantum adoption",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            },
+            {
+              "name": "Grant accountability",
+              "trend": null
+            },
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            },
+            {
+              "name": "CKB price",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 33,
+            "neutral": 48,
+            "negative": 19
+          },
+          "market": "Optimistic",
+          "ecosystem": "Mixed",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 31,
+        "topics": 3,
+        "replies": 11,
+        "repliesPartial": false,
+        "reddit": 0,
+        "redditPartial": false,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-19T00:00:00.000Z",
       "windowEnd": "2026-12-20T00:00:00.000Z",
       "generatedAt": "2026-12-20T01:02:43.935Z",
