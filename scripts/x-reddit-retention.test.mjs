@@ -91,7 +91,7 @@ test.beforeEach(t => {
   t.mock.method(globalThis, "fetch", () => { throw new Error("Unexpected external request"); });
   const env = {
     CRON_SECRET: "local-test", BLOB_STORE_ID: "store-" + ++storeId, VERCEL_ENV: "production",
-    NERVOS_X_EXPORT_SECRET: "local-test", TAVILY_API_KEY: "",
+    NERVOS_X_EXPORT_SECRET: "local-test", TAVILY_API_KEY: "", SERPAPI_API_KEY: "",
   };
   const saved = process.env;
   process.env = { ...saved, ...env };
@@ -482,4 +482,142 @@ test("regular Tavily searches overlap seven UTC days and do not downgrade verifi
   assert.equal(feed.items[0].score,4);
   assert.equal(feed.coverageLimited,true);
   assert.deepEqual((await (await review("queue")).json()).undated,["https://www.reddit.com/r/NervosNetwork/comments/xyz/"]);
+});
+
+const runReddit = async () => (await reddit.GET(new Request(local, { headers: cron }))).json();
+const googlePost = (id, date = "Jan 3, 2027") => ({
+  title: "Nervos Network CKB blockchain", link: reviewed.url.replace("abc", id),
+  date, snippet: "private excerpt",
+});
+
+function mockRedditProviders() {
+  process.env.TAVILY_API_KEY = "private-tavily";
+  process.env.SERPAPI_API_KEY = "private-serpapi";
+  const scenario = {
+    tavily: [], serpapi: [], tavilyCredits: 100, serpapiCredits: 250,
+    tavilyStarts: [], googleRanges: [], calls: 0,
+  };
+  globalThis.fetch.mock.mockImplementation(async (endpoint, init) => {
+    const url = new URL(String(endpoint));
+    scenario.calls++;
+    if (url.hostname === "api.tavily.com") {
+      if (url.pathname === "/usage") return Response.json({
+        account: { current_plan: "Researcher", plan_limit: scenario.tavilyCredits, plan_usage: 0 },
+        key: { limit: null, usage: 0 },
+      });
+      scenario.tavilyStarts.push(JSON.parse(init.body).start_date);
+      await scenario.wait;
+      return Response.json({ results: scenario.tavily });
+    }
+    if (url.hostname !== "serpapi.com" || url.searchParams.get("api_key") !== process.env.SERPAPI_API_KEY) {
+      throw new Error("Unexpected provider request");
+    }
+    if (url.pathname === "/account") return Response.json({
+      api_key: process.env.SERPAPI_API_KEY, account_email: "private@example.invalid",
+      account_status: "Active", plan_id: "free", plan_name: "Free Plan", plan_monthly_price: 0,
+      searches_per_month: 250, plan_searches_left: scenario.serpapiCredits, total_searches_left: scenario.serpapiCredits,
+      account_rate_limit_per_hour: 50, this_hour_searches: 0,
+    });
+    if (url.pathname !== "/search.json") throw new Error("Unexpected SerpApi endpoint");
+    scenario.googleRanges.push(url.searchParams.get("tbs"));
+    await scenario.wait;
+    if (scenario.failGoogle) throw new Error("Network failure at " + url);
+    return Response.json({ search_metadata: { status: "Success" }, organic_results: scenario.serpapi });
+  });
+  return scenario;
+}
+
+test("both providers search concurrently under one claim and merge IDs without changing reviewed metadata", async () => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  await seedReddit();
+  await review("apply", [{ ...reviewed, replyCount: 7 }]);
+  const checked = (await readReddit()).items[0];
+  const mock = mockRedditProviders();
+  mock.tavily = ["abc", "def"].map(id => ({
+    url: reviewed.url.replace("abc", id), title: "Nervos Network CKB", published_date: ago(day),
+  }));
+  mock.serpapi = [googlePost("abc", "Jan 2, 2027"), googlePost("DEF"), googlePost("ghi"), googlePost("jkl", "1 day ago")];
+  // Hold both searches open so a sequential implementation cannot pass this check.
+  const gate = Promise.withResolvers();
+  mock.wait = gate.promise;
+  const pending = runReddit();
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(mock.tavilyStarts.length > 0 && mock.googleRanges.length > 0);
+    assert.equal((await runReddit()).status, "already-attempted");
+  } finally {
+    gate.resolve();
+  }
+  const result = await pending;
+  assert.equal(result.status, "success");
+  assert.equal((await runReddit()).status, "already-attempted");
+  assert.equal(mock.calls, 2 + 4 + 3);
+  const feed = await readReddit();
+  assert.equal(feed.providers.tavily.status, "success");
+  assert.equal(feed.providers.serpapi.status, "success");
+  assert.equal(feed.lastSearch.completedSearches, 7);
+  assert.equal(feed.lastSearch.added, 2);
+  assert.deepEqual(feed.items.map(row => row.id).sort(), ["reddit:abc", "reddit:def", "reddit:ghi"]);
+  assert.deepEqual(feed.items.find(row => row.id === checked.id), checked);
+  assert.equal(feed.items.find(row => row.id === "reddit:ghi").publishedAtEstimated, true);
+  assert.deepEqual((await (await review("queue")).json()).undated, [googlePost("jkl").link.replace("ckb/", "")]);
+  assert.doesNotMatch(JSON.stringify([feed, result]), /jkl|candidateUrls/);
+  assert.doesNotMatch(JSON.stringify([feed, result, await stored(redditPath)]), /private-|private@|private excerpt|api_key/);
+});
+
+test("SerpApi failures leave Tavily active and the next Google pass recovers its own outstanding window", async t => {
+  const mock = mockRedditProviders();
+  await runReddit();
+  t.mock.timers.tick(9 * day);
+  mock.failGoogle = true;
+  mock.tavily = [{ url: reviewed.url, title: reviewed.title, published_date: "2027-01-12" }];
+  const outcome = await runReddit();
+  const feed = await readReddit();
+  assert.equal(feed.status, "active");
+  assert.equal(feed.coverageLimited, true);
+  assert.equal(feed.providers.serpapi.status, "failed");
+  assert.equal(feed.providers.serpapi.lastCollectedAt, ago(0));
+  assert.equal(feed.providers.tavily.lastCollectedAt, feed.lastCollectedAt);
+  assert.equal(feed.lastCollectedAt, new Date(Date.now()).toISOString());
+  assert.ok(feed.items.some(row => row.id === "reddit:abc"));
+  assert.doesNotMatch(JSON.stringify([outcome, feed, await stored(redditPath)]), /private-serpapi|api_key/);
+
+  mock.failGoogle = false;
+  mock.tavilyStarts.length = mock.googleRanges.length = 0;
+  t.mock.timers.tick(day);
+  await runReddit();
+  assert.deepEqual(mock.tavilyStarts, Array(4).fill("2027-01-07"));
+  assert.deepEqual(mock.googleRanges, Array(3).fill("cdr:1,cd_min:01/04/2027,cd_max:01/14/2027"));
+  assert.equal((await readReddit()).providers.serpapi.lastCollectedAt, new Date(Date.now()).toISOString());
+});
+
+test("one provider can continue when the other has no free credits or no key", async t => {
+  const mock = mockRedditProviders();
+  mock.tavilyCredits = 0;
+  mock.serpapi = [googlePost("abc")];
+  await runReddit();
+  const feed = await readReddit();
+  assert.equal(feed.status, "active");
+  assert.equal(feed.providers.tavily.status, "quota-paused");
+  assert.equal(feed.providers.serpapi.status, "success");
+  assert.equal(feed.coverageLimited, true);
+  assert.ok(feed.items.some(row => row.id === "reddit:abc"));
+  assert.equal(mock.tavilyStarts.length, 0);
+  assert.equal(mock.googleRanges.length, 3);
+
+  t.mock.timers.tick(day / 2);
+  process.env.TAVILY_API_KEY = "";
+  await runReddit();
+  assert.equal((await readReddit()).providers.tavily.status, "not-configured");
+  assert.equal(mock.googleRanges.length, 6);
+  t.mock.timers.tick(day / 2);
+  process.env.TAVILY_API_KEY = "private-tavily";
+  mock.tavilyCredits = 100;
+  mock.serpapiCredits = 0;
+  await runReddit();
+  const recovered = await readReddit();
+  assert.equal(recovered.providers.tavily.status, "success");
+  assert.equal(recovered.providers.serpapi.status, "quota-paused");
+  assert.equal(mock.tavilyStarts.length, 4);
+  assert.equal(mock.googleRanges.length, 6);
 });

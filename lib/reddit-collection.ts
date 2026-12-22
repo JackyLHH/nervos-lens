@@ -61,8 +61,10 @@ function publishedTime(value: unknown): number {
   return Date.parse(date);
 }
 
-function matchesScope(scope: typeof searches[number]["scope"], subreddit: string, text: string) {
+type Scope = typeof searches[number]["scope"] | "ecosystem";
+function matchesScope(scope: Scope, subreddit: string, text: string): boolean {
   if (scope === "community") return subreddit === subredditName;
+  if (scope === "ecosystem") return matchesScope("nervos", subreddit, text) || matchesScope("ckb", subreddit, text);
   if (scope === "fiber") return fiberNetwork.test(text) &&
     (nervosName.test(text) || ckbKeyword.test(text) || nervosKeyword.test(text) && blockchainContext.test(text));
   if (scope === "ckb") return /\$ckb\b/i.test(text) || ckbKeyword.test(text) &&
@@ -158,32 +160,49 @@ async function requestResults(apiKey: string, search: typeof searches[number], s
   return payload.results as unknown[];
 }
 
-export async function searchRedditTopics(
+export function searchRedditTopics(
   apiKey: string,
   collectedAt: number,
   searchDays: number,
   maxSearches: number,
-): Promise<{ items: RedditTopic[]; candidateUrls: string[]; exhausted: boolean; completedSearches: number; returned: number; dated: number }> {
+) {
+  return runRedditSearches(searches, collectedAt, searchDays, maxSearches,
+    (search, startDate) => requestResults(apiKey, search, startDate));
+}
+
+// Each provider maps its own response to the same small set of search fields.
+// Keep successful scopes if a sibling request times out or hits its rate limit.
+export async function runRedditSearches<T extends { scope: Scope }>(
+  queries: readonly T[], collectedAt: number, searchDays: number, maxSearches: number,
+  request: (query: T, startDate: string) => Promise<unknown[] | null>,
+) {
   if (!Number.isFinite(new Date(collectedAt).getTime()) || !Number.isInteger(searchDays)
     || searchDays < 1 || searchDays > discussionRetentionDays) throw new Error("Invalid Reddit search window.");
-  if (!Number.isSafeInteger(maxSearches) || maxSearches < 0) throw new Error("Invalid Tavily search budget.");
+  if (!Number.isSafeInteger(maxSearches) || maxSearches < 0) throw new Error("Invalid search budget.");
   const start = Math.floor(collectedAt / discussionDayMs) * discussionDayMs - searchDays * discussionDayMs;
   const startDate = new Date(start).toISOString().slice(0, 10);
-  const batches = await Promise.all(searches.slice(0, maxSearches).map(async (search) => ({
-    scope: search.scope, results: await requestResults(apiKey, search, startDate),
+  const batches = await Promise.allSettled(queries.slice(0, maxSearches).map(async (search) => ({
+    scope: search.scope, results: await request(search, startDate),
   })));
   const topics = new Map<string, RedditTopic>();
   const undated = new Map<string, string>();
   const datedIds = new Set<string>();
   let completedSearches = 0, returned = 0, dated = 0;
-  for (const { scope, results } of batches) {
+  let failed = false;
+  for (const batch of batches) {
+    if (batch.status === "rejected") {
+      failed = true;
+      continue;
+    }
+    const { scope, results } = batch.value;
     if (results === null) continue;
     completedSearches++;
     returned += results.length;
     for (const value of results) {
       const item = record(value);
       if (!item || typeof item.url !== "string" || typeof item.title !== "string") {
-        throw new Error("Tavily returned an invalid search result.");
+        failed = true;
+        continue;
       }
       const timestamp = publishedTime(item.published_date);
       const link = threadLink(item.url);
@@ -196,12 +215,12 @@ export async function searchRedditTopics(
       if (!link) continue;
       const title = titleText(item.title, link.subreddit);
       const text = `${title} | ${typeof item.content === "string" ? item.content : ""}`;
-      if (!title || !matchesScope(scope, link.subreddit, text)) continue;
+      if (!title || /^\[(?:deleted|removed)\]$/i.test(title) || !matchesScope(scope, link.subreddit, text)) continue;
       if (!Number.isFinite(timestamp)) {
         undated.set(link.id, link.url);
         continue;
       }
-      // Tavily supplies an estimated publish date, which can come from a page update.
+      // Search dates can reflect a page update. Only web review can verify them.
       const publishedAt = new Date(Math.floor(timestamp / discussionDayMs) * discussionDayMs).toISOString();
       if (!isInDiscussionWindow(publishedAt, collectedAt)) continue;
       const existing = topics.get(link.id);
@@ -224,5 +243,5 @@ export async function searchRedditTopics(
   for (const id of datedIds) undated.delete(id);
   const candidateUrls = [...undated.values()].slice(0, redditCandidateLimit);
   // A limited budget can omit entire scopes before any request is sent.
-  return { items, candidateUrls, exhausted: completedSearches < searches.length, completedSearches, returned, dated };
+  return { items, candidateUrls, datedIds, failed, exhausted: completedSearches < queries.length, completedSearches, returned, dated };
 }
