@@ -6,7 +6,7 @@ import { localPreviewFeed } from "../../../lib/local-preview-feed";
 import { publicFeedCache } from "../../../lib/public-feed-cache";
 import { verifiedRedditReview } from "../../../lib/reddit-review-auth";
 import { mergeReview, reviewQueue } from "../../../lib/reddit-review";
-import { readRedditTopic, readTavilySearchBudget, searchRedditTopics, threadLink, type RedditTopic } from "../../../lib/reddit-collection";
+import { mergeRedditSearches, readRedditTopic, readTavilySearchBudget, searchRedditTopics, type RedditTopic } from "../../../lib/reddit-collection";
 import { searchSerpApiReddit } from "../../../lib/reddit-serpapi";
 
 export const runtime = "nodejs";
@@ -343,21 +343,7 @@ async function collect(mode: "scheduled" | "retry-failed", signedSlot?: number) 
     const providers = { tavily: tavily.report, serpapi: serpapi.report };
     const statuses = Object.values(providers).map(report => report.status);
     const results = [tavily.result, serpapi.result].filter(result => result !== null);
-    const merged = new Map(retained.map((item) => [item.id, item]));
-    const found = new Set<string>();
-    const candidates = new Map<string, string>();
-    for (const result of results) {
-      for (const item of result.items) {
-        found.add(item.id);
-        if (!merged.has(item.id)) merged.set(item.id, item);
-      }
-      for (const url of result.candidateUrls) {
-        const link = threadLink(url);
-        if (link && !merged.has(link.id) && !results.some(r => r.datedIds.has(link.id))) {
-          candidates.set(link.id, link.url);
-        }
-      }
-    }
+    const merged = mergeRedditSearches(retained, results, reviewQueue(retained, runs, now).undated);
     const complete: Run = {
       ...run, providers,
       status: statuses.includes("success") ? "success" : statuses.includes("failed") ? "failed" : "quota-paused",
@@ -365,22 +351,26 @@ async function collect(mode: "scheduled" | "retry-failed", signedSlot?: number) 
       completedSearches: results.reduce((sum, r) => sum + r.completedSearches, 0),
       returned: results.reduce((sum, r) => sum + r.returned, 0),
       dated: results.reduce((sum, r) => sum + r.dated, 0),
-      found: found.size,
-      added: merged.size - retained.length,
-      candidateUrls: [...candidates.values()],
+      found: merged.found,
+      added: merged.added,
+      candidateUrls: merged.candidateUrls,
     };
-    const newest = [...merged.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.id.localeCompare(b.id));
     await writeStored({
       ...claimedSnapshot,
-      items: newest,
+      items: merged.items,
       lastCollectedAt: complete.status === "success" ? complete.finishedAt : snapshot.lastCollectedAt,
       runs: [...recentRuns, complete],
     }, claim.etag);
+    // Counts only. Keep the private queue, search data and thread IDs out of logs.
+    console.info("Reddit collection counts", JSON.stringify({
+      mode, tavilyReturned: tavily.result?.returned ?? 0, serpapiReturned: serpapi.result?.returned ?? 0,
+      ...merged.counts, added: merged.added,
+    }));
     return collectionResponse(complete.status === "failed" ? 502 : 200, {
       status: complete.status, ...searchCounts(complete),
       ...(retry && {
         providers: { tavily: operatorReport(tavily), serpapi: operatorReport(serpapi) },
-        overlap: tavily.report.found + serpapi.report.found - found.size,
+        overlap: tavily.report.found + serpapi.report.found - merged.found,
       }),
     });
   } catch (error) {

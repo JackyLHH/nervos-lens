@@ -7,7 +7,7 @@ const hooks = registerHooks({
     return next(name === "./discussion-window" ? name + ".ts" : name, context);
   },
 });
-const { readTavilySearchBudget, redditCandidateLimit, searchRedditTopics } = await import("../lib/reddit-collection.ts");
+const { mergeRedditSearches, readTavilySearchBudget, redditCandidateLimit, searchRedditTopics } = await import("../lib/reddit-collection.ts");
 hooks.deregister();
 
 const now = Date.parse("2026-12-21T12:00:00Z");
@@ -106,7 +106,10 @@ test("candidate links are bounded and discoveries never exceed the available cre
   assert.equal(requests.length, 2);
   assert.equal(result.exhausted, true);
   assert.equal(result.items.length, 0);
-  assert.equal(result.candidateUrls.length, redditCandidateLimit);
+  const pending = mergeRedditSearches([], [result], [url("a0")]);
+  assert.equal(pending.candidateUrls.length, redditCandidateLimit);
+  assert.equal(pending.counts.truncated, 1);
+  assert.ok(pending.candidateUrls.includes(url("b")));
   assert.equal(redditCandidateLimit, 20);
 });
 

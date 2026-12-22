@@ -185,7 +185,7 @@ export async function runRedditSearches<T extends { scope: Scope }>(
   const batches = await Promise.allSettled(queries.slice(0, maxSearches).map(async search => request(search, startDate)));
   const topics = new Map<string, RedditTopic>();
   const undated = new Map<string, string>();
-  const datedIds = new Set<string>();
+  const excludedIds = new Set<string>();
   let completedSearches = 0, returned = 0, dated = 0;
   const failures = new Set<string>();
   for (const [index, batch] of batches.entries()) {
@@ -213,21 +213,30 @@ export async function runRedditSearches<T extends { scope: Scope }>(
       const link = threadLink(item.url);
       if (Number.isFinite(timestamp)) {
         // An undated duplicate must not reintroduce a known stale or future thread.
-        if (link) datedIds.add(link.id);
-        if (timestamp < start || timestamp > collectedAt) continue;
+        if (timestamp < start || timestamp > collectedAt) {
+          if (link) excludedIds.add(link.id);
+          continue;
+        }
         dated++;
       }
       if (!link) continue;
       const title = titleText(item.title, link.subreddit);
       const text = `${title} | ${typeof item.content === "string" ? item.content : ""}`;
-      if (!title || /^\[(?:deleted|removed)\]$/i.test(title) || !matchesScope(scope, link.subreddit, text)) continue;
+      if (/^\[(?:deleted|removed)\]$/i.test(title)) {
+        excludedIds.add(link.id);
+        continue;
+      }
+      if (!title || !matchesScope(scope, link.subreddit, text)) continue;
       if (!Number.isFinite(timestamp)) {
         undated.set(link.id, link.url);
         continue;
       }
       // Search dates can reflect a page update. Only web review can verify them.
       const publishedAt = new Date(Math.floor(timestamp / discussionDayMs) * discussionDayMs).toISOString();
-      if (!isInDiscussionWindow(publishedAt, collectedAt)) continue;
+      if (!isInDiscussionWindow(publishedAt, collectedAt)) {
+        excludedIds.add(link.id);
+        continue;
+      }
       const existing = topics.get(link.id);
       if (!existing || publishedAt < existing.publishedAt) {
         topics.set(link.id, {
@@ -245,9 +254,60 @@ export async function runRedditSearches<T extends { scope: Scope }>(
   }
   const items = [...topics.values()].sort((left, right) =>
     right.publishedAt.localeCompare(left.publishedAt) || left.id.localeCompare(right.id));
-  for (const id of datedIds) undated.delete(id);
-  const candidateUrls = [...undated.values()].slice(0, redditCandidateLimit);
+  // An in-window date from an unrelated hit cannot disqualify a community
+  // candidate. Suppress it only when rejected outright or actually accepted.
+  for (const id of excludedIds) undated.delete(id);
+  for (const id of topics.keys()) undated.delete(id);
+  const candidateUrls = [...undated.values()];
   // A limited budget can omit entire scopes before any request is sent.
-  return { items, candidateUrls, datedIds, failed: failures.size > 0, failures: [...failures],
+  return { items, candidateUrls, excludedIds, failed: failures.size > 0, failures: [...failures],
     exhausted: completedSearches < queries.length, completedSearches, returned, dated };
+}
+
+type SearchResult = Awaited<ReturnType<typeof runRedditSearches>>;
+
+export function mergeRedditSearches(retained: RedditTopic[], results: SearchResult[], pending: string[]) {
+  const merged = new Map(retained.map(item => [item.id, item]));
+  const found = new Set<string>();
+  const matches = new Set<string>();
+  let providerMatches = 0;
+  for (const { items } of results) {
+    for (const item of items) {
+      found.add(item.id);
+      matches.add(item.id);
+      providerMatches++;
+      if (!merged.has(item.id)) merged.set(item.id, item);
+    }
+  }
+
+  // Resolve all dated matches first. Previously stored posts and duplicates
+  // must not consume the per-provider review allowance.
+  const queued = new Map<string, string>();
+  const prior = new Set(pending);
+  const eligible = new Set<string>();
+  for (const result of results) {
+    let remaining = redditCandidateLimit;
+    const urls = [...result.candidateUrls].sort((a, b) => Number(prior.has(a)) - Number(prior.has(b)));
+    for (const url of urls) {
+      const link = threadLink(url);
+      if (!link || results.some(other => other.excludedIds.has(link.id))) continue;
+      providerMatches++;
+      matches.add(link.id);
+      if (merged.has(link.id) || queued.has(link.id)) continue;
+      eligible.add(link.id);
+      if (remaining > 0) {
+        queued.set(link.id, link.url);
+        remaining--;
+      }
+    }
+  }
+  return {
+    items: [...merged.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.id.localeCompare(b.id)),
+    found: found.size, added: merged.size - retained.length, candidateUrls: [...queued.values()],
+    counts: {
+      uniqueMatches: matches.size, overlapIncludingUndated: providerMatches - matches.size,
+      alreadyStored: retained.filter(item => matches.has(item.id)).length,
+      queued: queued.size, truncated: eligible.size - queued.size,
+    },
+  };
 }
