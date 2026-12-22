@@ -212,7 +212,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
           <Chapter index={5}>
             <p>The figures beneath the masthead refer to the issue date. They stay tied to that date as market conditions change.</p>
             <dl className="method-definitions">
-              <div><dt>Price</dt><dd>CKB’s closing price in US dollars, taken from <a href="https://www.coingecko.com/en/coins/nervos-network/historical_data">CoinGecko</a> at 00:00 UTC the following day. We display five decimal places.</dd></div>
+              <div><dt>Close Price</dt><dd>CKB’s closing price in US dollars, taken from <a href="https://www.coingecko.com/en/coins/nervos-network/historical_data">CoinGecko</a> at 00:00 UTC the following day. We display five decimal places.</dd></div>
               <div><dt>Market cap</dt><dd>The value of circulating CKB at 00:00 UTC on the reporting day, in millions of US dollars to one decimal place. CoinGecko’s opening market cap and closing price refer to different moments.</dd></div>
               <div><dt>Hash rate</dt><dd>The average computing power used to mine CKB, in quadrillions of hashes per second (PH/s) to two decimal places. <a href="https://explorer.nervos.org/charts/hash-rate">CKB Explorer</a> uses a UTC+8 day for this average.</dd></div>
               <div><dt>Daily change</dt><dd>Each percentage compares the original figure with the previous calendar day before rounding. ▲ means an increase and ▼ means a decrease. A flat reading shows 0.00% without a triangle. A dash means the figure or its comparison is unavailable.</dd></div>

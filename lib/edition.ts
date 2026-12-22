@@ -18,7 +18,7 @@ export function editionFigures(day: string) {
   const row = editionMarket(day);
   const previous = markets[previousMarketDay(day)];
   return [
-    { label: "PRICE", value: row?.closeUsd ? "$" + row.closeUsd.toFixed(5) : "—",
+    { label: "CLOSE PRICE", value: row?.closeUsd ? "$" + row.closeUsd.toFixed(5) : "—",
       change: dailyChange(row?.closeUsd, previous?.closeUsd),
       source: history, description: "CKB closing price in USD · CoinGecko (UTC)" },
     { label: "MARKET CAP", value: row?.marketCapUsd ? "$" + (row.marketCapUsd / 1_000_000).toFixed(1) + "M" : "—",
