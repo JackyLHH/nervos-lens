@@ -268,12 +268,25 @@ async function runProvider(provider: Provider, apiKey: string | undefined, snaps
       ? /^(?:SerpApi|Tavily usage) returned HTTP (\d{3})\.$/.exec(error.message)?.[1] : undefined;
     console.warn("Reddit provider unavailable", provider, status ? `HTTP ${status}` : "Free allowance or request check failed");
     report.status = "failed";
-    return { report, result: null };
+    const issue = status ? `http-${status}` : error instanceof Error && error.message.includes("free plan")
+      ? "free-plan-unverified" : "allowance-check-failed";
+    return { report, result: null, issue };
   }
 }
 
-async function collect(request: Request) {
-  if (!cronAuthorized(request)) return collectionResponse(401, { error: "Unauthorized Reddit collection." });
+// Only the signed operator receipt includes the matched IDs and per-provider
+// raw counts. Never return candidates, snippets or underlying request data.
+function operatorReport({ report, result, issue }: Awaited<ReturnType<typeof runProvider>>) {
+  return {
+    ...publicReport(report),
+    returned: result?.returned ?? 0, dated: result?.dated ?? 0,
+    undated: result?.candidateUrls.length ?? 0,
+    failures: issue ? [issue] : result?.failures ?? [],
+    ids: result?.items.map(item => item.id) ?? [],
+  };
+}
+
+async function collect(mode: "scheduled" | "retry-failed", signedSlot?: number) {
   const keys = searchKeys();
   if (process.env.VERCEL_ENV !== "production" || !blobConfigured()) {
     return collectionResponse(503, { error: "Reddit collection is not configured in production." });
@@ -281,6 +294,10 @@ async function collect(request: Request) {
 
   const now = Date.now();
   const slot = collectionSlot(now);
+  const retry = mode === "retry-failed";
+  if (retry && (signedSlot !== slot || !keys.tavily || !keys.serpapi)) {
+    return collectionResponse(409, { error: "Retry requires the current slot and both providers." });
+  }
   try {
     const current = await readStored(true);
     const snapshot = current?.snapshot ?? initialSnapshot;
@@ -292,7 +309,16 @@ async function collect(request: Request) {
       }
       return collectionResponse(200, { status: "awaiting-configuration" });
     }
-    if (runs.some(({ startedAt }) => collectionSlot(Date.parse(startedAt)) === slot)) {
+    const attempts = runs.filter(({ startedAt }) => collectionSlot(Date.parse(startedAt)) === slot);
+    if (retry) {
+      // Keep both attempts in the log. A retried failure cannot be retried
+      // again, and concurrent operators must still win the same ETag claim.
+      const previous = attempts[0];
+      const interrupted = previous?.status === "running" && now - Date.parse(previous.startedAt) > maxDuration * 1000;
+      if (attempts.length !== 1 || previous !== runs.at(-1) || (previous.status !== "failed" && !interrupted)) {
+        return collectionResponse(409, { error: "No eligible failed collection in this slot." });
+      }
+    } else if (attempts.length) {
       return collectionResponse(200, { status: "already-attempted" });
     }
     const latestRun = runs.at(-1);
@@ -350,7 +376,13 @@ async function collect(request: Request) {
       lastCollectedAt: complete.status === "success" ? complete.finishedAt : snapshot.lastCollectedAt,
       runs: [...recentRuns, complete],
     }, claim.etag);
-    return collectionResponse(complete.status === "failed" ? 502 : 200, { status: complete.status, ...searchCounts(complete) });
+    return collectionResponse(complete.status === "failed" ? 502 : 200, {
+      status: complete.status, ...searchCounts(complete),
+      ...(retry && {
+        providers: { tavily: operatorReport(tavily), serpapi: operatorReport(serpapi) },
+        overlap: tavily.report.found + serpapi.report.found - found.size,
+      }),
+    });
   } catch (error) {
     if (error instanceof BlobPreconditionFailedError) {
       return collectionResponse(409, { error: "Another Reddit collection changed the snapshot." });
@@ -360,8 +392,8 @@ async function collect(request: Request) {
   }
 }
 
-// The daily web review shares the same conditional write and cache invalidation
-// as the collector, but never claims a slot or advances either provider's cursor.
+// Daily web review does not run searches. A separate signed operator action
+// can recover one failed slot without opening the cron endpoint.
 export async function POST(request: Request) {
   if (process.env.VERCEL_ENV !== "production" || !blobConfigured()) return collectionResponse(403, {});
   const length = Number(request.headers.get("content-length"));
@@ -372,6 +404,10 @@ export async function POST(request: Request) {
   }
   const payload = await new Response(body).json().catch(() => null);
   const action = payload?.action;
+  if (action === "retry-failed") {
+    if (Object.keys(payload).length !== 2 || !Number.isSafeInteger(payload.slot)) return collectionResponse(400, {});
+    return collect("retry-failed", payload.slot);
+  }
   if (action !== "queue" && action !== "plan" && action !== "apply") return collectionResponse(400, {});
   try {
     const current = await readStored(action === "apply");
@@ -402,7 +438,8 @@ export async function GET(request: Request) {
   const preview = localPreviewFeed(request, "reddit");
   if (preview) return preview;
   if (request.headers.has("x-vercel-cron-schedule") || new URL(request.url).searchParams.get("refresh") === "1") {
-    return collect(request);
+    if (!cronAuthorized(request)) return collectionResponse(401, { error: "Unauthorized Reddit collection." });
+    return collect("scheduled");
   }
   if (process.env.VERCEL_ENV !== "production") {
     if (!process.env.VERCEL_ENV && process.env.REDDIT_PILOT_PREVIEW === "1") {

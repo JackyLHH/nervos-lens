@@ -9,8 +9,10 @@ import { signRedditReview } from "../lib/reddit-review-auth.ts";
 
 async function main([flag, file, ...extra]) {
   const action = flag?.slice(2);
-  if (!["--queue", "--plan", "--apply"].includes(flag) || extra.length || Boolean(file) !== (action !== "queue")) {
-    throw new Error("Usage: node scripts/review-reddit.mjs --queue | --plan FILE | --apply FILE");
+  const retry = action === "retry-failed";
+  if (!["--queue", "--plan", "--apply", "--retry-failed"].includes(flag) || extra.length
+    || Boolean(file) !== (action === "plan" || action === "apply")) {
+    throw new Error("Usage: node scripts/review-reddit.mjs --queue | --plan FILE | --apply FILE | --retry-failed");
   }
 
   const rows = file ? JSON.parse(await readFile(file, "utf8")) : undefined;
@@ -21,7 +23,8 @@ async function main([flag, file, ...extra]) {
     || (row.replyCount != null && !Number.isSafeInteger(row.replyCount))))) {
     throw new Error("Expected a JSON array of 1–50 reviewed Reddit threads.");
   }
-  const body = JSON.stringify({ action, rows });
+  const slotMs = 12 * 60 * 60 * 1000;
+  const body = JSON.stringify(retry ? { action, slot: Math.floor(Date.now() / slotMs) * slotMs } : { action, rows });
   if (Buffer.byteLength(body) > 96 * 1024) throw new Error("Split the review into smaller batches.");
   const keyFile = join(homedir(), "Library/Application Support/Nervos Lens/administrator-key.txt");
   const meta = await lstat(keyFile);
@@ -31,13 +34,15 @@ async function main([flag, file, ...extra]) {
   const key = (await readFile(keyFile, "utf8")).trim();
   const endpoint = siteOrigin + "/api/reddit";
   const result = await fetch(endpoint, {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(20000),
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(retry ? 50_000 : 20_000),
     headers: { "Content-Type": "application/json", "X-Reddit-Review": signRedditReview(key, body) },
     body,
   });
-  if (!result.ok) throw new Error("Reddit review returned HTTP " + result.status + ".");
+  if (!result.ok && !(retry && result.status === 502)) throw new Error("Reddit review returned HTTP " + result.status + ".");
   const receipt = await result.json();
   console.log(JSON.stringify(receipt));
+  if (retry && (!result.ok || receipt.providers?.tavily?.status !== "success"
+    || receipt.providers?.serpapi?.status !== "success")) process.exitCode = 1;
   if (action !== "apply") return;
 
   // Confirm visibility using the same public read consumed by both daily jobs.
