@@ -13,8 +13,9 @@ const ckbKeyword = /\bckb\b/i;
 const blockchainContext = /\b(?:blockchain|crypto(?:currency)?|utxo|mainnet|testnet|on[- ]chain|layer[- ](?:1|2)|payment channels?|proof[- ]of[- ]work|token)\b/i;
 const fiberNetwork = /\bfiber\s+network\b/i;
 const searches = [
-  // A community post need not mention CKB or Nervos in its title.
-  { scope: "community", query: "site:reddit.com/r/NervosNetwork/comments/" },
+  // Give Tavily search terms as well as a site filter. Check the subreddit
+  // on the returned link without requiring keywords in the post's title.
+  { scope: "community", query: "site:reddit.com/r/NervosNetwork/comments r/NervosNetwork recent Reddit threads" },
   { scope: "nervos", query: "Nervos" },
   { scope: "ckb", query: "CKB crypto" },
   { scope: "fiber", query: '"Fiber Network" CKB' },
@@ -181,34 +182,31 @@ export async function runRedditSearches<T extends { scope: Scope }>(
   if (!Number.isSafeInteger(maxSearches) || maxSearches < 0) throw new Error("Invalid search budget.");
   const start = Math.floor(collectedAt / discussionDayMs) * discussionDayMs - searchDays * discussionDayMs;
   const startDate = new Date(start).toISOString().slice(0, 10);
-  const batches = await Promise.allSettled(queries.slice(0, maxSearches).map(async (search) => ({
-    scope: search.scope, results: await request(search, startDate),
-  })));
+  const batches = await Promise.allSettled(queries.slice(0, maxSearches).map(async search => request(search, startDate)));
   const topics = new Map<string, RedditTopic>();
   const undated = new Map<string, string>();
   const datedIds = new Set<string>();
   let completedSearches = 0, returned = 0, dated = 0;
-  let failed = false;
   const failures = new Set<string>();
-  for (const batch of batches) {
+  for (const [index, batch] of batches.entries()) {
+    const scope = queries[index].scope;
     if (batch.status === "rejected") {
       // Upstream errors can contain a credential-bearing URL. Retain only a
       // known status code or category for the private operator receipt.
       const reason = batch.reason instanceof Error ? batch.reason.message : "";
       const code = /^(?:Tavily Reddit search|SerpApi) returned HTTP (\d{3})\.$/.exec(reason)?.[1];
-      failures.add(code ? `http-${code}` : /invalid|incomplete/i.test(reason) ? "invalid-response" : "request-failed");
-      failed = true;
+      const issue = code ? `http-${code}` : /invalid|incomplete/i.test(reason) ? "invalid-response" : "request-failed";
+      failures.add(`${scope}:${issue}`);
       continue;
     }
-    const { scope, results } = batch.value;
+    const results = batch.value;
     if (results === null) continue;
     completedSearches++;
     returned += results.length;
     for (const value of results) {
       const item = record(value);
       if (!item || typeof item.url !== "string" || typeof item.title !== "string") {
-        failures.add("invalid-result");
-        failed = true;
+        failures.add(`${scope}:invalid-result`);
         continue;
       }
       const timestamp = publishedTime(item.published_date);
@@ -250,6 +248,6 @@ export async function runRedditSearches<T extends { scope: Scope }>(
   for (const id of datedIds) undated.delete(id);
   const candidateUrls = [...undated.values()].slice(0, redditCandidateLimit);
   // A limited budget can omit entire scopes before any request is sent.
-  return { items, candidateUrls, datedIds, failed, failures: [...failures],
+  return { items, candidateUrls, datedIds, failed: failures.size > 0, failures: [...failures],
     exhausted: completedSearches < queries.length, completedSearches, returned, dated };
 }

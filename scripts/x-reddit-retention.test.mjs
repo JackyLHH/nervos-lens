@@ -565,6 +565,29 @@ test("both providers search concurrently under one claim and merge IDs without c
   assert.doesNotMatch(JSON.stringify([feed, result, await stored(redditPath)]), /private-|private@|private excerpt|api_key/);
 });
 
+test("overlapping search hits and undated variants of existing Reddit links leave verified records intact", async t => {
+  t.mock.timers.setTime(Date.parse("2026-12-22T09:18:00Z"));
+  const mock = mockRedditProviders();
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const rows = [["1ynu85m", "2026-12-18"], ["1yq5mjw", "2026-12-21"]].map(([id, published]) =>
+    ({ ...reviewed, published, url: reviewed.url.replace("abc", id) }));
+  await store.put(redditPath, JSON.stringify({ items: [], runs: [
+    { status: "success", startedAt: rows[0].published, finishedAt: rows[0].published },
+  ] }));
+  assert.equal((await review("apply", rows)).status, 200);
+  const before = (await readReddit()).items;
+  mock.tavily = rows.map(row => ({ ...row, published_date: "2026-12-22" }));
+  mock.serpapi = [googlePost("1YNU85M", "Dec 18, 2026"), googlePost("1yq5mjw", "yesterday")];
+  const result = await runReddit();
+  const after = await readReddit();
+  assert.equal(after.providers.tavily.found, 2);
+  assert.equal(after.providers.serpapi.found, 1);
+  assert.equal(result.found, 2);
+  assert.equal(result.added, 0);
+  assert.deepEqual(after.items, before);
+  assert.deepEqual(await (await review("queue")).json(), { undated: [], estimated: [] });
+});
+
 test("SerpApi failures leave Tavily active and the next Google pass recovers its own outstanding window", async t => {
   const mock = mockRedditProviders();
   await runReddit();

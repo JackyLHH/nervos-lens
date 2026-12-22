@@ -31,7 +31,7 @@ test("four basic Reddit queries keep undated hits and request publication dates"
   assert.equal(result.completedSearches, 4);
   assert.equal(result.exhausted, false);
   assert.equal(requests.length, 4);
-  assert.equal(requests[0].query, "site:reddit.com/r/NervosNetwork/comments/");
+  assert.match(requests[0].query, /^site:reddit\.com\/r\/NervosNetwork\/comments\/?\s+r\/NervosNetwork\b/);
   assert.match(requests[3].query, /"Fiber Network"/);
   assert.equal(requests[3].exact_match, true);
   for (const request of requests) {
@@ -46,6 +46,18 @@ test("four basic Reddit queries keep undated hits and request publication dates"
   assert.equal(result.items[0].publishedAt, "2026-12-14T00:00:00.000Z");
   assert.equal(result.items[0].publishedAtEstimated, true);
   assert.equal(result.items[0].publishedAtPrecision, "day");
+});
+
+test("a rejected scope is identifiable without disclosing any request details or dropping other results", async t => {
+  t.mock.method(globalThis, "fetch", async (endpoint, init) => {
+    if (JSON.parse(init.body).query.startsWith("site:")) return Response.json({ error: "sensitive" }, { status: 400 });
+    return Response.json({ results: [post("abc", "2026-12-18", "Nervos Network development")] });
+  });
+  const result = await searchRedditTopics("mock", now, 7, 4);
+  assert.deepEqual(result.failures, ["community:http-400"]);
+  assert.equal(result.completedSearches, 3);
+  assert.equal(result.failed, true);
+  assert.deepEqual(result.items.map(item => item.id), ["reddit:abc"]);
 });
 
 test("undated URLs are separate from published items, deduplicated across scopes and stripped of tracking", async t => {
