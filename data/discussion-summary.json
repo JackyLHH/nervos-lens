@@ -1,6 +1,193 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-21T00:00:00.000Z",
+      "windowEnd": "2026-12-22T00:00:00.000Z",
+      "generatedAt": "2026-12-22T01:02:31.580Z",
+      "sources": [
+        "x",
+        "nervos-talk",
+        "reddit"
+      ],
+      "highlights": [
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Data.cell opened a discussion on a proposed open-source monitor for large CKB transfers. Each alert would include evidence an independent tool could replay. Reports would also show which blocks were scanned so readers could distinguish a complete scan with no matches from an interrupted scan.",
+          "urls": [
+            "https://talk.nervos.org/t/11526"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Fiber Studio Mobile released an Android testnet build that removes manual setup steps from its earlier proof of concept.",
+          "urls": [
+            "https://talk.nervos.org/t/11496/3"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Quorate presented a Fiber testnet prototype for group bookings. It uses conditional payments to collect each participant’s final share and release the remainder, so organizers can avoid covering shortfalls themselves.",
+          "urls": [
+            "https://x.com/quorate_/status/2134970185148678445",
+            "https://x.com/quorate_/status/2134966488456982568"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "A Reddit thread brought Rypto's second-phase proposal to the wider community. The proposal requests $6,000 over four months to continue short videos and written explainers and add a monthly CKB Q&A.",
+          "urls": [
+            "https://www.reddit.com/r/NervosNetwork/comments/1yq5mjw/"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "A forum discussion proposed a 90-day experiment to pay for useful CKB content based on verified shares, with reviews after each 30-day period. It would exclude trading calls and price speculation.",
+          "urls": [
+            "https://talk.nervos.org/t/11528",
+            "https://talk.nervos.org/t/11528/2"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "ChainTagPay asked the forum for feedback on a payment identity that would let users give merchants or applications spending permission tied to limits, approved recipients and expiry dates.",
+          "urls": [
+            "https://talk.nervos.org/t/11536"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "Data.cell proposes independently verifiable alerts for large CKB transfers",
+        "alt": "An engraved inspection apparatus checks a row of ledger blocks, with a vermilion marker over the block under review."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "data-cell-transfer-monitor",
+            "question": "Data.cell seeks feedback on verifiable CKB transfer alerts",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11526"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Ecosystem outreach",
+            "sources": [
+              "https://talk.nervos.org/t/11528",
+              "https://talk.nervos.org/t/11528/2"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-21",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:partial-comments",
+          "partial",
+          "telegram:partial",
+          "x:summary-only",
+          "x:legacy"
+        ],
+        "today": {
+          "start": "2026-12-21",
+          "end": "2026-12-21",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 80,
+          "topics": [
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "Ecosystem outreach",
+              "trend": null
+            },
+            {
+              "name": "DAO grants",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum adoption",
+              "trend": null
+            },
+            {
+              "name": "App adoption",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 34,
+            "neutral": 35,
+            "negative": 31
+          },
+          "market": "Concerned",
+          "ecosystem": "Mixed",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-15",
+          "end": "2026-12-21",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 431,
+          "topics": [
+            {
+              "name": "DAO grants",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum adoption",
+              "trend": null
+            },
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "CKB development",
+              "trend": null
+            },
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 34,
+            "neutral": 44,
+            "negative": 22
+          },
+          "market": "Mixed",
+          "ecosystem": "Mixed",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 37,
+        "topics": 5,
+        "replies": 15,
+        "repliesPartial": false,
+        "reddit": 1,
+        "redditPartial": true,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-20T00:00:00.000Z",
       "windowEnd": "2026-12-21T00:00:00.000Z",
       "generatedAt": "2026-12-21T01:00:00.542Z",
