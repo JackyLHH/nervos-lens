@@ -189,8 +189,14 @@ export async function runRedditSearches<T extends { scope: Scope }>(
   const datedIds = new Set<string>();
   let completedSearches = 0, returned = 0, dated = 0;
   let failed = false;
+  const failures = new Set<string>();
   for (const batch of batches) {
     if (batch.status === "rejected") {
+      // Upstream errors can contain a credential-bearing URL. Retain only a
+      // known status code or category for the private operator receipt.
+      const reason = batch.reason instanceof Error ? batch.reason.message : "";
+      const code = /^(?:Tavily Reddit search|SerpApi) returned HTTP (\d{3})\.$/.exec(reason)?.[1];
+      failures.add(code ? `http-${code}` : /invalid|incomplete/i.test(reason) ? "invalid-response" : "request-failed");
       failed = true;
       continue;
     }
@@ -201,6 +207,7 @@ export async function runRedditSearches<T extends { scope: Scope }>(
     for (const value of results) {
       const item = record(value);
       if (!item || typeof item.url !== "string" || typeof item.title !== "string") {
+        failures.add("invalid-result");
         failed = true;
         continue;
       }
@@ -243,5 +250,6 @@ export async function runRedditSearches<T extends { scope: Scope }>(
   for (const id of datedIds) undated.delete(id);
   const candidateUrls = [...undated.values()].slice(0, redditCandidateLimit);
   // A limited budget can omit entire scopes before any request is sent.
-  return { items, candidateUrls, datedIds, failed, exhausted: completedSearches < queries.length, completedSearches, returned, dated };
+  return { items, candidateUrls, datedIds, failed, failures: [...failures],
+    exhausted: completedSearches < queries.length, completedSearches, returned, dated };
 }

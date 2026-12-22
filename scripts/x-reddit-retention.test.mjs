@@ -621,3 +621,86 @@ test("one provider can continue when the other has no free credits or no key", a
   assert.equal(mock.tavilyStarts.length, 4);
   assert.equal(mock.googleRanges.length, 6);
 });
+
+function retryFailed(slot = Math.floor(Date.now() / (day / 2)) * (day / 2), sign = body => signRedditReview(reviewerKey, body)) {
+  const body = JSON.stringify({ action: "retry-failed", slot });
+  return reddit.POST(new Request(local, {
+    method: "POST", body, headers: { "x-reddit-review": sign(body), "content-length": String(Buffer.byteLength(body)) },
+  }));
+}
+
+test("manual Reddit retry requires a signed current slot, production, both keys and exactly one failed attempt", async () => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const mock = mockRedditProviders();
+  const failed = { startedAt: ago(0), finishedAt: ago(0), status: "failed" };
+  const seed = runs => store.put(redditPath, JSON.stringify({ items: [], runs }));
+  await seed([failed]);
+  assert.equal((await retryFailed(now, () => "")).status, 401);
+  assert.equal((await retryFailed(now, () => signRedditReview(reviewerKey, '{"action":"queue"}'))).status, 401);
+  process.env.VERCEL_ENV = "preview";
+  assert.equal((await retryFailed()).status, 403);
+  process.env.VERCEL_ENV = "production";
+  assert.equal((await retryFailed(now - day / 2)).status, 409);
+  process.env.SERPAPI_API_KEY = "";
+  assert.equal((await retryFailed()).status, 409);
+  process.env.SERPAPI_API_KEY = "private-serpapi";
+  for (const runs of [
+    [{ ...failed, startedAt: ago(1), finishedAt: ago(1) }],
+    [{ ...failed, status: "success" }],
+    [{ ...failed, status: "quota-paused" }],
+    [failed, failed],
+  ]) {
+    await seed(runs);
+    assert.equal((await retryFailed()).status, 409);
+  }
+  assert.equal(mock.calls, 0);
+  assert.ok(store.writes.every(write => !write.options));
+});
+
+test("one signed retry returns private overlap counts and preserves the cron claim and deduplicated feed", async t => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const mock = mockRedditProviders();
+  const failed = { startedAt: ago(0), finishedAt: ago(0), status: "failed" };
+  await store.put(redditPath, JSON.stringify({ items: [], runs: [failed] }));
+  t.mock.timers.tick(60_000);
+  mock.tavily = [{ url: reviewed.url, title: reviewed.title, published_date: ago(day), content: "private excerpt" }];
+  mock.serpapi = [googlePost("ABC"), googlePost("def")];
+  assert.equal((await runReddit()).status, "already-attempted");
+  const response = await retryFailed();
+  assert.equal(response.status, 200);
+  const receipt = await response.json();
+  assert.equal(receipt.status, "success");
+  assert.equal(receipt.completedSearches, 7);
+  assert.equal(receipt.overlap, 1);
+  assert.equal(receipt.found, 2);
+  assert.equal(receipt.added, 2);
+  for (const [name, searches, ids] of [["tavily", 4, ["reddit:abc"]], ["serpapi", 3, ["reddit:abc", "reddit:def"]]]) {
+    const report = receipt.providers[name];
+    assert.equal(report.status, "success");
+    assert.equal(report.completedSearches, searches);
+    assert.equal(report.returned, searches * ids.length);
+    assert.equal(report.dated, searches * ids.length);
+    assert.equal(report.found, ids.length);
+    assert.deepEqual(report.ids.slice().sort(), ids);
+  }
+  const feed = await readReddit();
+  assert.deepEqual(feed.items.map(item => item.id).sort(), ["reddit:abc", "reddit:def"]);
+  assert.doesNotMatch(JSON.stringify(feed.providers), /"ids"/);
+  assert.doesNotMatch(JSON.stringify([receipt, feed, await stored(redditPath)]), /private-|private@|private excerpt|api_key/);
+  assert.equal((await retryFailed()).status, 409);
+  assert.equal((await runReddit()).status, "already-attempted");
+  assert.equal(mock.calls, 2 + 4 + 3);
+});
+
+test("a running Reddit slot cannot be retried until its execution deadline has passed", async t => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const mock = mockRedditProviders();
+  await store.put(redditPath, JSON.stringify({ items: [], runs: [{ startedAt: ago(0), status: "running" }] }));
+  t.mock.timers.tick(45_000);
+  assert.equal((await retryFailed()).status, 409);
+  assert.equal(mock.calls, 0);
+  t.mock.timers.tick(1);
+  assert.equal((await retryFailed()).status, 200);
+  assert.equal((await retryFailed()).status, 409);
+  assert.equal(mock.calls, 2 + 4 + 3);
+});
