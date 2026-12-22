@@ -5,9 +5,18 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-21T01:01:07.645Z";
+export const telegramSummaryUpdatedAt = "2026-12-22T01:01:47.647Z";
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    date: "2026-12-21",
+    messageCount: 98,
+    participantCount: 30,
+    paragraphs: [
+      "Participants discussed how CKB could make its case to developers, businesses and institutions. Some supported leading with quantum resistance. Others asked for more concrete examples of what organizations could use today and pointed to Fiber and the recent payments hackathon as examples of developer interest.",
+      "Discussion also covered a Fiber prototype for splitting group expenses, a mobile Fiber wallet prototype and a reported macOS update issue with Neuron.",
+    ],
+  },
   {
     date: "2026-12-20",
     messageCount: 64,
