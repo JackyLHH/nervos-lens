@@ -260,7 +260,7 @@ async function runProvider(provider: Provider, apiKey: string | undefined, snaps
     if (report.status === "success") report.lastCollectedAt = new Date().toISOString();
     report.completedSearches = result.completedSearches;
     report.found = result.items.length;
-    if (result.failed) console.warn("Incomplete Reddit search", provider);
+    if (result.failed) console.warn("Incomplete Reddit search", provider, result.failures.join(", "));
     return { report, result };
   } catch (error) {
     // Never pass upstream messages, request URLs or account data to logs.
