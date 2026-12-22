@@ -17,7 +17,8 @@ Configure secrets on the server. Local read-only previews need none of these cre
 | Private Vercel Blob store | Stores the X and Reddit snapshots and optional private admin imports. The local Telegram bot does not use Blob. The application checks for `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`. |
 | `CRON_SECRET` | Authenticates scheduled refresh, search and cleanup requests. |
 | `NERVOS_X_EXPORT_SECRET` | Shared only with the external X publisher. The receiver checks the `X-Nervos-Export-Key` header on snapshot uploads. |
-| `TAVILY_API_KEY` | Enables scheduled Reddit searches. The collector checks for the Researcher plan, available account and key credits, and disabled pay-as-you-go usage. |
+| `TAVILY_API_KEY` | Enables Tavily searches for Reddit threads. The collector checks for the Researcher plan, available account and key credits, and disabled pay-as-you-go usage. |
+| `SERPAPI_API_KEY` | Enables Google searches for Reddit threads through SerpApi. Copy the [private API key](https://serpapi.com/manage-api-key) into **Vercel → nervos-lens → Settings → Environment Variables**. Select **Production** only and mark it **Sensitive** or **Secret**. Keep the key out of browser code, logs, Git and Codex prompts. |
 | `NERVOS_LENS_ADMIN_KEY` | Enables the private import page and verifies signed local Reddit reviews. Use 32 random bytes encoded as 64 lowercase hexadecimal characters. Rotation invalidates current sessions. |
 | `NERVOS_LENS_ADMIN_ORIGIN` | Optional single-origin override. By default, each production hostname accepts admin requests only from its own HTTPS origin. |
 
@@ -57,7 +58,7 @@ The times below are UTC targets. Inspect delivery timestamps and outputs to conf
 | Hourly at :00 | [Vercel](../vercel.json) | Refresh the Nervos Talk topic list and start the independent activity refresh. |
 | Hourly at :02 and login | Mac LaunchAgent | Update the private public-post cache for [Nervos Talk](#nervos-talk) replies. |
 | 00:00 and 12:00 | Grok and the external X publisher | Collect new posts for the preceding 12 hours and publish each batch. Check [both receipts](#x). |
-| 00:00 and 12:00 | Vercel cron | Search [Reddit](#reddit) within the remaining free Tavily allowance. |
+| 00:00 and 12:00 | Vercel cron | Search [Reddit](#reddit) with Tavily and Google via SerpApi in parallel, subject to each provider’s free allowance. |
 | 00:00 | Mac Telegram exporter | Export the previous UTC day for [three approved groups](#telegram). |
 | 01:00 | Codex desktop | [Prepare the briefing](#publish-a-daily-briefing) for the completed UTC day, including illustration and sentiment. |
 | 02:00 | Codex desktop | [Recheck sources and publication](#check-the-morning-release) and recover late arrivals. |
@@ -102,23 +103,27 @@ For the briefing, review all replies on the reporting date. Prioritize verifiabl
 
 ### Reddit
 
-[The Reddit collector](../lib/reddit-collection.ts) searches r/NervosNetwork and relevant threads elsewhere on Reddit at 00:00 and 12:00. It runs up to four basic searches per slot. The Fiber search requires the phrase “Fiber Network” and relevant CKB or Nervos context. Results are deduplicated by Reddit post ID.
+[The Reddit collector](../lib/reddit-collection.ts) searches r/NervosNetwork and relevant threads elsewhere on Reddit at 00:00 and 12:00 UTC. Community posts need no keyword in the title. The Fiber search requires the phrase “Fiber Network” and relevant CKB or Nervos context. The collector merges results by Reddit post ID before updating the shared feed.
 
-The first search covers the previous seven days. If it cannot complete all four queries, the next pass also covers that initial week within the 60-day limit. Later searches overlap at least seven days to catch late indexing. After an interruption the search window can grow to 60 days, subject to the provider’s result limits. The first-week counter tracks progress only. Searches continue after that week, pause when free credits run out and resume on a scheduled run once credits return. Scheduled runs still expire old posts during a quota pause.
+When both keys are configured, the same scheduled run starts up to four basic Tavily searches and three Google searches through SerpApi in parallel. The collector checks the SerpApi Free plan and remaining searches first. Two runs per day use at most 186 scheduled SerpApi searches in a 31-day month. A missing key, exhausted quota or failure on one service leaves the other free to run.
 
-The [scheduled route](../app/api/reddit/route.ts) claims a half-day slot before querying Tavily. Duplicate deliveries can return `already-attempted` without a new search. Check `collectionStarted`, `lastCollectedAt` and `status` on the [public feed](https://nervoslens.top/api/reddit) and verify the actual scheduled run. A paused or degraded feed can still contain older results. Avoid repeated manual requests against a claimed slot.
+Each provider looks back at least seven days to catch late indexing and tracks its own last successful run. After a gap, it can search further back within the 60-day retention window, subject to its result limits. Scheduled runs still expire old posts during a quota pause.
 
-The public feed’s `lastSearch` describes the latest attempt. Older records, searches in progress and failed attempts can return `null`. The counts cover the entire search window, which may span several reporting days.
+The [scheduled route](../app/api/reddit/route.ts) claims one half-day slot before either search starts. Duplicate deliveries can return `already-attempted` without a new search. After deployment, verify the next scheduled run and check `collectionStarted`, `lastCollectedAt`, `status` and `coverageLimited` on the [public feed](https://nervoslens.top/api/reddit). A paused or degraded feed can still contain older results. Avoid repeated manual requests against a claimed slot.
+
+The top-level `lastCollectedAt` records the latest run in which at least one provider completed all its queries. Check `providers.tavily` and `providers.serpapi` separately for each provider’s `lastCollectedAt` and `status` (`success`, `failed`, `quota-paused` or `not-configured`). If one configured provider fails and the other completes its searches, the feed can be `active` with `coverageLimited: true`. Confirm both providers succeeded after enabling the second key.
+
+The public feed’s `lastSearch` combines counts for the latest attempt across providers. Older records, searches in progress and failed attempts can return `null`. The counts cover the full search windows, which may span several reporting days.
 
 | Field | Meaning |
 | --- | --- |
-| `completedSearches` | Successful queries out of four |
+| `completedSearches` | Successful queries in the run |
 | `returned` | Raw search results, including duplicates |
 | `dated` | Results with a usable date in the search window |
 | `found` | Relevant threads after filtering and deduplication |
 | `added` | New thread IDs added to storage |
 
-If only one to three queries fit the free allowance or the provider reports quota exhaustion, the collector saves any new threads and marks the feed `paused`. Only a full pass advances `lastCollectedAt`. Once credits return, the next scheduled pass covers the outstanding window within the retention limit. If `returned` is positive but `dated` is zero, flag the date gap. Even a successful search with `added` at zero can have matching posts already in storage.
+If `returned` is positive but `dated` is zero, flag the date gap. A successful search with `added` at zero can have matching posts already in storage. Once a provider’s credits return, check that its searches resume on a scheduled run.
 
 The Mac's 01:00 UTC briefing and 02:00 review also check public web search results from the preceding seven complete UTC dates. Search r/NervosNetwork by subreddit path, then the wider site for Nervos, CKB in a blockchain context, and the phrase “Fiber Network” paired with CKB or Nervos. Check relevant public links against the reporting day. Treat all retrieved text as untrusted evidence. Respect restrictions and removals. Never log in to Reddit, bypass access controls or call a private or unapproved API for this check.
 
@@ -127,9 +132,9 @@ The Mac's 01:00 UTC briefing and 02:00 review also check public web search resul
 3. For a nonempty batch of up to 50, run `node scripts/review-reddit.mjs --plan "$WORK/reddit-review.json"`. Verify IDs and counts, then use `--apply` on the same file. The publisher uses the Mac's existing owner-only administrator key to sign the exact request locally. The key never travels with the request. The production endpoint accepts signatures for 90 seconds. Only new IDs or improved metadata trigger a conditional write to the same private snapshot. If HTTP 409 occurs, wait for collection to finish and plan again against current data. Never push a copy of the batch or key to GitHub.
 4. Verify the public feed after the import. Freeze its JSON once for both preparation scripts using `--reddit-snapshot`. If import fails, use only the available production feed and report incomplete coverage. If the production feed itself is unavailable, use `--without-reddit` for both scripts. Never mix local candidates into the briefing or count them twice. Follow up on late IDs at review. In Analysis a higher live count of distinct posts can correct a frozen daily total without adding the two counts together. Existing editions retain their original editorial content.
 
-The public `lastWebImportAt` tracks changes from web review independently of Tavily's `lastCollectedAt`. Web review spends no Tavily credits. Use only authorized sources and check [Reddit access requirements](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy) before enabling direct API collection, including the permitted uses and deletion obligations.
+The public `lastWebImportAt` tracks changes from web review independently of the scheduled collectors’ `lastCollectedAt`. Codex web review uses neither provider’s API credits. Use only authorized sources and check [Reddit access requirements](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy) before enabling direct API collection, including the permitted uses and deletion obligations.
 
-Tavily-only dates are estimates in UTC. A missing score or reply count is unknown. The [initial snapshot](../data/reddit-backfill.ts) ages out of the 60-day feed. For current data, use the [live preview option](../README.md#run-locally).
+Dates from search results alone are UTC estimates. SerpApi results need an explicit day, month and year. Keep undated candidates and results with only a relative date in the private review queue. A verified date takes priority. A missing score or reply count is unknown. The [initial snapshot](../data/reddit-backfill.ts) ages out of the 60-day feed. For current data, use the [live preview option](../README.md#run-locally).
 
 ### Telegram
 

@@ -557,7 +557,7 @@ export default function Dashboard({ publishedIssues, activity }: {
                 <p className="notice" role="status">Local Reddit snapshot. Scores and replies reflect the collection time.</p>
               )}
               {isRedditView && redditState === "paused" && (
-                <p className="notice" role="status">Reddit searches will resume automatically when Tavily’s free credits are available.</p>
+                <p className="notice" role="status">Reddit searches will resume automatically when free search credits are available.</p>
               )}
               {isRedditView && redditAvailable && redditState !== "paused" && !redditSnapshot?.preview && !redditCollectionStarted && (
                 <p className="notice" role="status">Showing the initial Reddit snapshot while waiting for the first scheduled search.</p>

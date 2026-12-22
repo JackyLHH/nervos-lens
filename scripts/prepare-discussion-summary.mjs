@@ -315,7 +315,7 @@ function collectReddit(snapshot, window, now) {
       source: 'reddit', lastCollectedAt: snapshot.lastCollectedAt, publishedInWindow: inWindow.length,
       estimatedDates: inWindow.some(item => item.publishedAtEstimated),
       evidenceCount: evidence.length, evidence,
-      scope: 'Public Reddit topic titles and metadata found by the website collector. Search coverage is limited, Tavily-only dates are estimated UTC calendar days, score is not a like count, and body or comment text is unavailable in this snapshot.',
+      scope: 'Public Reddit topic titles and metadata found by the website collector. Search coverage is limited, dates from search engines are estimated UTC calendar days, score is not a like count, and body or comment text is unavailable in this snapshot.',
     },
   };
 }

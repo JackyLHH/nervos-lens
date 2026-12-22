@@ -6,7 +6,8 @@ import { localPreviewFeed } from "../../../lib/local-preview-feed";
 import { publicFeedCache } from "../../../lib/public-feed-cache";
 import { verifiedRedditReview } from "../../../lib/reddit-review-auth";
 import { mergeReview, reviewQueue } from "../../../lib/reddit-review";
-import { readRedditTopic, readTavilySearchBudget, searchRedditTopics, type RedditTopic } from "../../../lib/reddit-collection";
+import { readRedditTopic, readTavilySearchBudget, searchRedditTopics, threadLink, type RedditTopic } from "../../../lib/reddit-collection";
+import { searchSerpApiReddit } from "../../../lib/reddit-serpapi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,14 @@ const responseHeaders = { "Cache-Control": "no-store" };
 const storeTimeoutMs = 4000;
 const maxSnapshotBytes = 4 * 1024 * 1024;
 
+type Provider = "tavily" | "serpapi";
+type ProviderReport = {
+  status: "success" | "failed" | "quota-paused" | "not-configured";
+  firstAttemptAt: string | null;
+  lastCollectedAt: string | null;
+  completedSearches: number;
+  found: number;
+};
 type Run = {
   startedAt: string;
   finishedAt?: string;
@@ -34,6 +43,7 @@ type Run = {
   found?: number;
   added?: number;
   candidateUrls?: string[];
+  providers?: Record<Provider, ProviderReport>;
 };
 type Snapshot = { lastWebImportAt?: string; runs: Run[]; items: RedditTopic[]; pilotStartedAt?: string; lastCollectedAt?: string };
 type Stored = { snapshot: Snapshot; etag: string };
@@ -140,11 +150,19 @@ function searchCounts(run: Run | undefined) {
   return { completedSearches, returned, dated, found, added };
 }
 
+function publicReport(report: ProviderReport) {
+  const { status, lastCollectedAt, completedSearches, found } = report;
+  if (!["success", "failed", "quota-paused", "not-configured"].includes(status)
+    || !Number.isSafeInteger(completedSearches) || !Number.isSafeInteger(found)) return null;
+  return { status, lastCollectedAt: isTimestamp(lastCollectedAt) ? lastCollectedAt : null, completedSearches, found };
+}
+
 function projectFeed(snapshot: Snapshot) {
   const now = Date.now();
   const { runs, items, pilotStartedAt } = snapshot;
   const visibleItems = pruneTopics(items, now);
   const latestRun = runs.at(-1);
+  const reports = latestRun?.providers;
   const successes = runs.filter(({ status }) => status === "success");
   const trialInProgress = pilotStartedAt && now < collectionSlot(Date.parse(pilotStartedAt)) + trialDays * discussionDayMs;
   const completedDays = new Set(successes.map(({ startedAt }) => dayStart(Date.parse(startedAt)))).size;
@@ -158,8 +176,13 @@ function projectFeed(snapshot: Snapshot) {
     items: visibleItems,
     lastCollectedAt,
     lastSearch: searchCounts(latestRun),
+    providers: reports?.tavily && reports?.serpapi ? {
+      tavily: publicReport(reports.tavily), serpapi: publicReport(reports.serpapi),
+    } : null,
     lastWebImportAt: snapshot.lastWebImportAt ?? null,
-    coverageLimited: (runs.length >= 2 && runs.slice(-2).every(run =>
+    coverageLimited: status === "degraded" || status === "paused"
+      || Boolean(reports && Object.values(reports).some(p => p.status === "failed" || p.status === "quota-paused"))
+      || (runs.length >= 2 && runs.slice(-2).every(run =>
       run.status === "success" && searchCounts(run)?.returned === 0))
       || reviewQueue(visibleItems, runs, now).undated.length > 0,
     collectionStarted: Boolean(pilotStartedAt),
@@ -211,9 +234,47 @@ function blobConfigured() {
   return Boolean(process.env.BLOB_STORE_ID?.trim() || process.env.BLOB_READ_WRITE_TOKEN?.trim());
 }
 
+function searchKeys() {
+  return { tavily: process.env.TAVILY_API_KEY?.trim(), serpapi: process.env.SERPAPI_API_KEY?.trim() };
+}
+
+async function runProvider(provider: Provider, apiKey: string | undefined, snapshot: Snapshot, now: number) {
+  // Before the migration, every completed search was a Tavily search. Once
+  // both can run, never borrow the other provider's success as a cursor.
+  const previous = snapshot.runs.findLast(run => run.providers)?.providers?.[provider];
+  const legacy = !previous && provider === "tavily" ? snapshot : undefined;
+  const lastCollectedAt = previous?.lastCollectedAt ?? legacy?.lastCollectedAt ?? null;
+  const firstAttemptAt = previous?.firstAttemptAt ?? legacy?.pilotStartedAt ?? (apiKey ? new Date(now).toISOString() : null);
+  const report: ProviderReport = {
+    status: "not-configured", firstAttemptAt, lastCollectedAt, completedSearches: 0, found: 0,
+  };
+  if (!apiKey) return { report, result: null };
+  const since = lastCollectedAt ? Date.parse(lastCollectedAt)
+    : (firstAttemptAt ? Date.parse(firstAttemptAt) : now) - trialDays * discussionDayMs;
+  const days = Math.min(discussionRetentionDays, Math.max(7, Math.ceil((now - since) / discussionDayMs)));
+  try {
+    const result = provider === "tavily"
+      ? await searchRedditTopics(apiKey, now, days, await readTavilySearchBudget(apiKey))
+      : await searchSerpApiReddit(apiKey, now, days);
+    report.status = result.failed ? "failed" : result.exhausted ? "quota-paused" : "success";
+    if (report.status === "success") report.lastCollectedAt = new Date().toISOString();
+    report.completedSearches = result.completedSearches;
+    report.found = result.items.length;
+    if (result.failed) console.warn("Incomplete Reddit search", provider);
+    return { report, result };
+  } catch (error) {
+    // Never pass upstream messages, request URLs or account data to logs.
+    const status = error instanceof Error
+      ? /^(?:SerpApi|Tavily usage) returned HTTP (\d{3})\.$/.exec(error.message)?.[1] : undefined;
+    console.warn("Reddit provider unavailable", provider, status ? `HTTP ${status}` : "Free allowance or request check failed");
+    report.status = "failed";
+    return { report, result: null };
+  }
+}
+
 async function collect(request: Request) {
   if (!cronAuthorized(request)) return collectionResponse(401, { error: "Unauthorized Reddit collection." });
-  const apiKey = process.env.TAVILY_API_KEY?.trim();
+  const keys = searchKeys();
   if (process.env.VERCEL_ENV !== "production" || !blobConfigured()) {
     return collectionResponse(503, { error: "Reddit collection is not configured in production." });
   }
@@ -225,7 +286,7 @@ async function collect(request: Request) {
     const snapshot = current?.snapshot ?? initialSnapshot;
     const { runs, items } = snapshot;
     const retained = pruneTopics(items, now);
-    if (!apiKey) {
+    if (!keys.tavily && !keys.serpapi) {
       if (current && (retained.length !== items.length || runs.length > maxRunHistory)) {
         await writeStored({ ...snapshot, items: retained, runs: runs.slice(-maxRunHistory) }, current.etag);
       }
@@ -247,51 +308,49 @@ async function collect(request: Request) {
       pilotStartedAt: snapshot.pilotStartedAt ?? run.startedAt,
       runs: [...recentRuns, run],
     };
-    // Claim the half-day slot before querying Tavily so repeated deliveries spend credits once.
+    // One conditional claim covers both providers, even on duplicate cron delivery.
     const claim = await writeStored(claimedSnapshot, current?.etag);
-    let result: Awaited<ReturnType<typeof searchRedditTopics>>;
-    try {
-      const budget = await readTavilySearchBudget(apiKey);
-      // Keep a seven-day overlap. If no full pass has succeeded yet, recover
-      // the initial week too, even when the pilot started during a quota pause.
-      const since = snapshot.lastCollectedAt ? Date.parse(snapshot.lastCollectedAt)
-        : Date.parse(claimedSnapshot.pilotStartedAt) - trialDays * discussionDayMs;
-      const searchDays = Math.min(discussionRetentionDays, Math.max(7, Math.ceil((now - since) / discussionDayMs)));
-      result = await searchRedditTopics(apiKey, now, searchDays, budget);
-    } catch (error) {
-      const httpStatus = error instanceof Error
-        ? /^Tavily (?:usage|Reddit search) returned HTTP (\d{3})\.$/.exec(error.message)?.[1]
-        : undefined;
-      console.warn("Tavily Reddit collection failed", httpStatus ? `HTTP ${httpStatus}` : "Could not verify free credits or complete search");
-      const failed: Run = { ...run, status: "failed", finishedAt: new Date().toISOString() };
-      await writeStored({ ...claimedSnapshot, runs: [...recentRuns, failed] }, claim.etag);
-      return collectionResponse(502, { error: "Tavily Reddit collection failed." });
-    }
+    const [tavily, serpapi] = await Promise.all([
+      runProvider("tavily", keys.tavily, snapshot, now),
+      runProvider("serpapi", keys.serpapi, snapshot, now),
+    ]);
+    const providers = { tavily: tavily.report, serpapi: serpapi.report };
+    const statuses = Object.values(providers).map(report => report.status);
+    const results = [tavily.result, serpapi.result].filter(result => result !== null);
     const merged = new Map(retained.map((item) => [item.id, item]));
-    for (const item of result.items) {
-      if (!merged.has(item.id)) merged.set(item.id, item);
+    const found = new Set<string>();
+    const candidates = new Map<string, string>();
+    for (const result of results) {
+      for (const item of result.items) {
+        found.add(item.id);
+        if (!merged.has(item.id)) merged.set(item.id, item);
+      }
+      for (const url of result.candidateUrls) {
+        const link = threadLink(url);
+        if (link && !merged.has(link.id) && !results.some(r => r.datedIds.has(link.id))) {
+          candidates.set(link.id, link.url);
+        }
+      }
     }
     const complete: Run = {
-      ...run,
-      status: result.exhausted ? "quota-paused" : "success",
+      ...run, providers,
+      status: statuses.includes("success") ? "success" : statuses.includes("failed") ? "failed" : "quota-paused",
       finishedAt: new Date().toISOString(),
-      completedSearches: result.completedSearches,
-      returned: result.returned,
-      dated: result.dated,
-      found: result.items.length,
+      completedSearches: results.reduce((sum, r) => sum + r.completedSearches, 0),
+      returned: results.reduce((sum, r) => sum + r.returned, 0),
+      dated: results.reduce((sum, r) => sum + r.dated, 0),
+      found: found.size,
       added: merged.size - retained.length,
-      candidateUrls: result.candidateUrls,
+      candidateUrls: [...candidates.values()],
     };
     const newest = [...merged.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.id.localeCompare(b.id));
     await writeStored({
       ...claimedSnapshot,
       items: newest,
-      // Retain new posts from a partial pass, but retry omitted scopes over
-      // the entire outstanding window once the free allowance returns.
-      lastCollectedAt: result.exhausted ? snapshot.lastCollectedAt : complete.finishedAt,
+      lastCollectedAt: complete.status === "success" ? complete.finishedAt : snapshot.lastCollectedAt,
       runs: [...recentRuns, complete],
     }, claim.etag);
-    return collectionResponse(200, { status: complete.status, ...searchCounts(complete) });
+    return collectionResponse(complete.status === "failed" ? 502 : 200, { status: complete.status, ...searchCounts(complete) });
   } catch (error) {
     if (error instanceof BlobPreconditionFailedError) {
       return collectionResponse(409, { error: "Another Reddit collection changed the snapshot." });
@@ -302,7 +361,7 @@ async function collect(request: Request) {
 }
 
 // The daily web review shares the same conditional write and cache invalidation
-// as the collector, but never claims a Tavily slot or advances its cursor.
+// as the collector, but never claims a slot or advances either provider's cursor.
 export async function POST(request: Request) {
   if (process.env.VERCEL_ENV !== "production" || !blobConfigured()) return collectionResponse(403, {});
   const length = Number(request.headers.get("content-length"));
@@ -352,7 +411,8 @@ export async function GET(request: Request) {
     return snapshotResponse();
   }
   if (!blobConfigured()) return snapshotResponse(projectFeed(initialSnapshot));
-  const configured = Boolean(process.env.TAVILY_API_KEY?.trim());
+  const keys = searchKeys();
+  const configured = Boolean(keys.tavily || keys.serpapi);
   try {
     const current = await publicReddit.read();
     return snapshotResponse(current?.feed ?? projectFeed(initialSnapshot), { configured });
