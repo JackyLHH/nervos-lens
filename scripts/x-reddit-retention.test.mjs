@@ -505,9 +505,10 @@ function mockRedditProviders() {
         account: { current_plan: "Researcher", plan_limit: scenario.tavilyCredits, plan_usage: 0 },
         key: { limit: null, usage: 0 },
       });
+      const results = scenario.tavilyBatches?.[scenario.tavilyStarts.length] ?? scenario.tavily;
       scenario.tavilyStarts.push(JSON.parse(init.body).start_date);
       await scenario.wait;
-      return Response.json({ results: scenario.tavily });
+      return Response.json({ results });
     }
     if (url.hostname !== "serpapi.com" || url.searchParams.get("api_key") !== process.env.SERPAPI_API_KEY) {
       throw new Error("Unexpected provider request");
@@ -519,10 +520,11 @@ function mockRedditProviders() {
       account_rate_limit_per_hour: 50, this_hour_searches: 0,
     });
     if (url.pathname !== "/search.json") throw new Error("Unexpected SerpApi endpoint");
+    const results = scenario.serpapiBatches?.[scenario.googleRanges.length] ?? scenario.serpapi;
     scenario.googleRanges.push(url.searchParams.get("tbs"));
     await scenario.wait;
     if (scenario.failGoogle) throw new Error("Network failure at " + url);
-    return Response.json({ search_metadata: { status: "Success" }, organic_results: scenario.serpapi });
+    return Response.json({ search_metadata: { status: "Success" }, organic_results: results });
   });
   return scenario;
 }
@@ -586,6 +588,71 @@ test("overlapping search hits and undated variants of existing Reddit links leav
   assert.equal(result.added, 0);
   assert.deepEqual(after.items, before);
   assert.deepEqual(await (await review("queue")).json(), { undated: [], estimated: [] });
+});
+
+const threadUrl = id => reviewed.url.replace("abc/ckb/", id + "/");
+
+test("irrelevant dated hits cannot drop undated community candidates, but expired and future dates still exclude them", async () => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const mock = mockRedditProviders();
+  const title = "Voting is open";
+  const hit = (id, age) => ({ url: threadUrl(id), title, published_date: age == null ? null : ago(age * day) });
+  // The community query accepts these titles. The keyword queries reject them.
+  mock.tavilyBatches = [
+    ["same", "cross", "expired1", "expired2", "future1", "future2"].map(id => hit(id)),
+    [hit("same", 1), hit("expired1", 8), hit("future1", -1)],
+  ];
+  mock.serpapiBatches = [[], [
+    { ...googlePost("CROSS"), title },
+    { ...googlePost("expired2", "Dec 27, 2026"), title },
+    { ...googlePost("future2", "Jan 5, 2027"), title },
+  ]];
+  const result = await runReddit();
+  assert.equal(result.completedSearches, 7);
+  assert.equal(result.added, 0);
+  const queue = await (await review("queue")).json();
+  assert.deepEqual(queue.undated.sort(), [threadUrl("cross"), threadUrl("same")]);
+  assert.deepEqual(queue.estimated, []);
+  assert.equal((await readReddit()).coverageLimited, true);
+});
+
+test("twenty known IDs leave room for later candidates and shared links enter the private queue only once", async t => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const log = t.mock.method(console, "info", () => {});
+  const mock = mockRedditProviders();
+  const rows = Array.from({ length: 20 }, (_, i) => ({ ...reviewed, url: threadUrl("known" + i) }));
+  await store.put(redditPath, JSON.stringify({ items: [], runs: [
+    { startedAt: ago(day), finishedAt: ago(day), status: "success" },
+  ] }));
+  assert.equal((await review("apply", rows)).status, 200);
+  const before = (await readReddit()).items;
+  mock.tavilyBatches = [rows, ["fresh", "shared"].map(id => ({ url: threadUrl(id), title: reviewed.title }))];
+  mock.serpapi = [googlePost("SHARED", "yesterday")];
+  assert.equal((await runReddit()).added, 0);
+  const expected = [threadUrl("fresh"), threadUrl("shared")];
+  assert.deepEqual((await stored(redditPath)).runs.at(-1).candidateUrls.sort(), expected);
+  assert.deepEqual((await (await review("queue")).json()).undated.sort(), expected);
+  assert.deepEqual((await readReddit()).items, before);
+  const [, counts] = log.mock.calls.find(call => call.arguments[0] === "Reddit collection counts").arguments;
+  assert.deepEqual(JSON.parse(counts), {
+    mode: "scheduled", tavilyReturned: 22, serpapiReturned: 3, uniqueMatches: 22, overlapIncludingUndated: 1,
+    alreadyStored: 20, queued: 2, truncated: 0, added: 0,
+  });
+});
+
+test("each provider can fill twenty candidate slots after cross-provider duplicate removal", async () => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const mock = mockRedditProviders();
+  const ids = prefix => Array.from({ length: 20 }, (_, i) => prefix + i);
+  const shared = ids("shared");
+  mock.tavily = shared.map(id => ({ url: threadUrl(id), title: reviewed.title }));
+  const google = [...shared.slice(0, 9), ...ids("extra"), "overflow"].map(id => ({
+    ...googlePost(id, "yesterday"), title: "Fiber Network on CKB blockchain",
+  }));
+  mock.serpapiBatches = [google.slice(0, 10), google.slice(10, 20), google.slice(20)];
+  assert.equal((await runReddit()).added, 0);
+  const queue = await (await review("queue")).json();
+  assert.deepEqual(queue.undated.sort(), [...shared, ...ids("extra")].map(threadUrl).sort());
 });
 
 test("SerpApi failures leave Tavily active and the next Google pass recovers its own outstanding window", async t => {
