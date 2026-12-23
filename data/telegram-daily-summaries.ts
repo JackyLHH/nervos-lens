@@ -5,9 +5,18 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-22T01:01:47.647Z";
+export const telegramSummaryUpdatedAt = "2026-12-23T01:04:09.777Z";
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    date: "2026-12-22",
+    messageCount: 101,
+    participantCount: 25,
+    paragraphs: [
+      "Participants discussed the sharp drop in CKB and whether it could recover without setting a new low. A separate discussion examined how block demand affects transaction fees and how ongoing issuance fits into CKB’s economic model.",
+      "Discussion also covered a request for votes on a shared spending tool and a follow-up grant proposal for CKB educational content."
+    ]
+  },
   {
     date: "2026-12-21",
     messageCount: 98,
