@@ -1,6 +1,205 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-22T00:00:00.000Z",
+      "windowEnd": "2026-12-23T00:00:00.000Z",
+      "generatedAt": "2026-12-23T01:02:09.869Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "cover": {
+        "headline": "CrowdCell puts crowdfunding updates on CKB testnet",
+        "alt": "An engraved hand slides a vermilion announcement plate into a ledger connected by metal links."
+      },
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "CrowdCell shipped most of its third milestone on CKB testnet, including mobile fixes, campaign link previews and a creator guide. Creators can now publish campaign updates on-chain with a refundable deposit. The project is looking for at least three campaigns run by outside testers.",
+          "urls": [
+            "https://talk.nervos.org/t/10937/28"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "CellCat opened its full CKB testnet gameplay loop on the public site, from adoption and breeding to trading and redeeming cats for CKB. Its new CCC wallet panel supports JoyID and other compatible wallets.",
+          "urls": [
+            "https://talk.nervos.org/t/11308/20"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Data.cell’s offline replay of 1,000 CKB mainnet blocks found that resetting between batches preserved all 12 large-transfer alerts but dropped one of four direct spend links. Saving scan state in SQLite recovered the link across all six tested batch sizes. Live reorganization recovery remains untested.",
+          "urls": [
+            "https://talk.nervos.org/t/11526/7"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "KeyMe’s proposer reported completing the five authorship correction steps requested by the committee and asked it to confirm whether the requirements were satisfied.",
+          "urls": [
+            "https://talk.nervos.org/t/11258/29"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The treasury discussion turned to who would set and enforce funding performance rules. One participant proposed a public review process led by CKBA or selected representatives, with conflict-of-interest safeguards.",
+          "urls": [
+            "https://talk.nervos.org/t/11489/23",
+            "https://talk.nervos.org/t/11489/24"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "CKBA published issue 31 of its ecosystem update, rounding up wallet security work, community grants and testnet apps, and reporting that judging was underway for the Fiber Network Product Hackathon.",
+          "urls": [
+            "https://talk.nervos.org/t/9821/37"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "crowdcell-test-campaigns",
+            "question": "CrowdCell is recruiting at least three outside campaigns for testnet",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/10937/28"
+            ]
+          },
+          {
+            "id": "data-cell-transfer-monitor",
+            "question": "Data.cell recovers a missed spend link in offline replay; live reorganization recovery is untested",
+            "status": "updated",
+            "sources": [
+              "https://talk.nervos.org/t/11526/7"
+            ]
+          },
+          {
+            "id": "keyme-authorship-confirmation",
+            "question": "Will the committee confirm KeyMe’s authorship corrections?",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11258/29"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "DAO grants",
+            "sources": [
+              "https://talk.nervos.org/t/11258/29"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-22",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only",
+          "x:legacy"
+        ],
+        "today": {
+          "start": "2026-12-22",
+          "end": "2026-12-22",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 61,
+          "topics": [
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum security",
+              "trend": null
+            },
+            {
+              "name": "Ecosystem adoption",
+              "trend": null
+            },
+            {
+              "name": "Community marketing",
+              "trend": null
+            },
+            {
+              "name": "DAO grants",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 24,
+            "neutral": 49,
+            "negative": 27
+          },
+          "market": "Concerned",
+          "ecosystem": "Mixed",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-16",
+          "end": "2026-12-22",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 428,
+          "topics": [
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum security",
+              "trend": null
+            },
+            {
+              "name": "Ecosystem adoption",
+              "trend": null
+            },
+            {
+              "name": "DAO grants",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 33,
+            "neutral": 48,
+            "negative": 19
+          },
+          "market": "Mixed",
+          "ecosystem": "Mixed",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 30,
+        "topics": 2,
+        "replies": 19,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-21T00:00:00.000Z",
       "windowEnd": "2026-12-22T00:00:00.000Z",
       "generatedAt": "2026-12-22T01:02:31.580Z",
