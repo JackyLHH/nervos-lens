@@ -1,6 +1,223 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-23T00:00:00.000Z",
+      "windowEnd": "2026-12-24T00:00:00.000Z",
+      "generatedAt": "2026-12-24T01:10:42.984Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "highlights": [
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "The open-source fiber_dart SDK can start, inspect and restart an embedded Fiber node from Flutter on an Android emulator. The prototype bundles the native library. Channels, invoices and payments are still on the roadmap.",
+          "urls": [
+            "https://talk.nervos.org/t/11556"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "CKB Service Runner deployed a backup executor for CKAutomata’s scheduled and recurring payments to testnet. It ran both payment types on a local devnet. The first testnet payment is still pending.",
+          "urls": [
+            "https://talk.nervos.org/t/11454/9",
+            "https://talk.nervos.org/t/11454/11"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Owl Pilot showed a passkey wallet with scoped signing sessions and sponsored network fees on CKB testnet. CrowdCell asked how sessions would handle two pledges competing to update the same campaign cell.",
+          "urls": [
+            "https://talk.nervos.org/t/11554",
+            "https://talk.nervos.org/t/11554/2"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "QuotaCell’s grant proposal failed its community vote. The developer said the shared-spending app’s existing testnet implementation and open-source repository will stay available.",
+          "urls": [
+            "https://talk.nervos.org/t/11447/14",
+            "https://x.com/ckbdaoupdates/status/2135543280091668765"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The PDS-Anchor Spark proposal would checkpoint AT Protocol repository state on CKB so users can verify continuity when switching personal data servers. The applicant reported a successful testnet proof of concept.",
+          "urls": [
+            "https://talk.nervos.org/t/11552"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The DAO Committee is reviewing KeyMe’s supporting materials. The project is awaiting feedback on any remaining requirements and timing for the first payment.",
+          "urls": [
+            "https://talk.nervos.org/t/11258/30"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "Fiber node prototype runs inside a Flutter app on Android",
+        "alt": "Engraved smartphone cutaway with a vermilion module representing the embedded Fiber node and a small peer network on the screen."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "fiber-dart-async-api",
+            "question": "fiber_dart plans an asynchronous API and event stream",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11556"
+            ]
+          },
+          {
+            "id": "ckautomata-csr-testnet-payment",
+            "question": "CKAutomata and CKB Service Runner prepare their first scheduled testnet payment",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11454/9",
+              "https://talk.nervos.org/t/11454/11"
+            ]
+          },
+          {
+            "id": "keyme-authorship-confirmation",
+            "question": "KeyMe’s supporting materials are with the DAO Committee, with payment timing still pending",
+            "status": "updated",
+            "sources": [
+              "https://talk.nervos.org/t/11258/30"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "CKB payments",
+            "sources": [
+              "https://talk.nervos.org/t/11454/9",
+              "https://talk.nervos.org/t/11454/11"
+            ]
+          },
+          {
+            "name": "Community Fund DAO",
+            "sources": [
+              "https://x.com/ckbdaoupdates/status/2135543280091668765",
+              "https://talk.nervos.org/t/11258/30",
+              "https://talk.nervos.org/t/11447/14"
+            ]
+          },
+          {
+            "name": "Fiber Network",
+            "sources": [
+              "https://talk.nervos.org/t/11556"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-23",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only",
+          "x:legacy"
+        ],
+        "today": {
+          "start": "2026-12-23",
+          "end": "2026-12-23",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 66,
+          "topics": [
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum security",
+              "trend": null
+            },
+            {
+              "name": "CKB ecosystem growth",
+              "trend": null
+            },
+            {
+              "name": "CKB protocol",
+              "trend": null
+            },
+            {
+              "name": "CKB payments",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 30,
+            "neutral": 50,
+            "negative": 20
+          },
+          "market": "Concerned",
+          "ecosystem": "Mixed",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-17",
+          "end": "2026-12-23",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 465,
+          "topics": [
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum security",
+              "trend": null
+            },
+            {
+              "name": "CKB ecosystem growth",
+              "trend": null
+            },
+            {
+              "name": "Community Fund DAO",
+              "trend": null
+            },
+            {
+              "name": "Fiber Network",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 32,
+            "neutral": 47,
+            "negative": 21
+          },
+          "market": "Mixed",
+          "ecosystem": "Mixed",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 19,
+        "topics": 3,
+        "replies": 26,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-22T00:00:00.000Z",
       "windowEnd": "2026-12-23T00:00:00.000Z",
       "generatedAt": "2026-12-23T01:02:09.869Z",
