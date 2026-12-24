@@ -5,9 +5,18 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-23T01:04:09.777Z";
+export const telegramSummaryUpdatedAt = "2026-12-24T01:10:01.785Z";
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    "date": "2026-12-23",
+    "messageCount": 66,
+    "participantCount": 34,
+    "paragraphs": [
+      "Participants discussed how networks might adopt post-quantum signatures and the work involved in updating wallets, applications and users. They also asked what could turn CKB’s technical flexibility into practical adoption, pointing to the Fiber hackathon and reusable streaming payments.",
+      "Governance discussion covered the failed QuotaCell vote and a proposed backup executor for CKAutomata. Participants also shared a passkey wallet prototype with sponsored transaction fees and invited testers for a CKB poker game."
+    ]
+  },
   {
     date: "2026-12-22",
     messageCount: 101,
