@@ -5,9 +5,18 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-24T01:10:01.785Z";
+export const telegramSummaryUpdatedAt = "2026-12-25T01:10:07.701Z";
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    "date": "2026-12-24",
+    "messageCount": 50,
+    "participantCount": 25,
+    "paragraphs": [
+      "Participants exchanged troubleshooting suggestions for a Neuron update problem and compared wallets that support CKB. A separate discussion asked how to identify ecosystem fund holdings on-chain and what information is public about the fund’s multisig signers.",
+      "Market discussion focused on whether the recent price range was a pause before a rebound or a sign that CKB could remain under pressure."
+    ]
+  },
   {
     "date": "2026-12-23",
     "messageCount": 66,
