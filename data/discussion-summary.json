@@ -1,6 +1,218 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-24T00:00:00.000Z",
+      "windowEnd": "2026-12-25T00:00:00.000Z",
+      "generatedAt": "2026-12-25T01:12:15.811Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "cover": {
+        "headline": "Proba adds app-verified testing and Fiber payout recovery",
+        "alt": "Black-ink engraving of a testing terminal and mechanical press stamping a single vermilion proof slip."
+      },
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Proba added custom test steps and signed confirmations from the apps under test. The project says the update is live on CKB mainnet and testnet. If a tester’s Fiber channel force-closes, the wallet opens a replacement and checks the closing transaction before retrying an interrupted payout.",
+          "urls": [
+            "https://talk.nervos.org/t/11510/2"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Payung’s hackathon demo uses a Fiber hold invoice to reserve a 65 CKB payout before a delivery rider pays for 30 minutes of rain cover. In the replay, the invoice settles at the rain threshold or releases the funds if it stays dry.",
+          "urls": [
+            "https://talk.nervos.org/t/11586"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Fiber’s latest development log reports routing and recovery fixes and a new invoice listing API on the development branch. The branch now requires CKB node v0.209.0 or newer.",
+          "urls": [
+            "https://x.com/fiberdevs/status/2136072347094257847"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "Tranfr requested $6,500 for a 12-week effort to bring its programmable asset recovery and inheritance tools to CKB mainnet.",
+          "urls": [
+            "https://talk.nervos.org/t/11585"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "Vellum reported that all three grant milestones were approved and said it is preparing a CKBoost challenge.",
+          "urls": [
+            "https://talk.nervos.org/t/10613/30"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The Spark committee conditionally approved $400 in CKB for the CKB Quantum Exposure Index. The applicant accepted the revised amount.",
+          "urls": [
+            "https://talk.nervos.org/t/11453/4",
+            "https://talk.nervos.org/t/11453/5"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "vellum-ckboost-challenge",
+            "question": "Vellum is preparing a CKBoost challenge after its grant completion",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/10613/30"
+            ]
+          },
+          {
+            "id": "tranfr-mainnet-grant",
+            "question": "Tranfr’s grant proposal seeks funding for mainnet recovery and inheritance tools",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11585"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Fiber payments",
+            "sources": [
+              "https://talk.nervos.org/t/11510/2",
+              "https://x.com/fiberdevs/status/2136072347094257847",
+              "https://talk.nervos.org/t/11586"
+            ]
+          },
+          {
+            "name": "Post-quantum security",
+            "sources": [
+              "https://talk.nervos.org/t/11453/4",
+              "https://talk.nervos.org/t/11453/5"
+            ]
+          },
+          {
+            "name": "Spark grants",
+            "sources": [
+              "https://talk.nervos.org/t/11453/4",
+              "https://talk.nervos.org/t/11453/5"
+            ]
+          },
+          {
+            "name": "Community and adoption",
+            "sources": [
+              "https://talk.nervos.org/t/10613/30"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-24",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only"
+        ],
+        "today": {
+          "start": "2026-12-24",
+          "end": "2026-12-24",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 76,
+          "topics": [
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            },
+            {
+              "name": "Wallets and Neuron",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum security",
+              "trend": null
+            },
+            {
+              "name": "Spark grants",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 33,
+            "neutral": 53,
+            "negative": 14
+          },
+          "market": "Optimistic",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-18",
+          "end": "2026-12-24",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 482,
+          "topics": [
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "DAO governance",
+              "trend": null
+            },
+            {
+              "name": "Community and adoption",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum security",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 33,
+            "neutral": 49,
+            "negative": 18
+          },
+          "market": "Mixed",
+          "ecosystem": "Mixed",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 31,
+        "topics": 5,
+        "replies": 30,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-23T00:00:00.000Z",
       "windowEnd": "2026-12-24T00:00:00.000Z",
       "generatedAt": "2026-12-24T01:10:42.984Z",
