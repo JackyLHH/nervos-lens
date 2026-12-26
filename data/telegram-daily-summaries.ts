@@ -5,9 +5,18 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-25T01:10:07.701Z";
+export const telegramSummaryUpdatedAt = "2026-12-26T01:00:49.432Z";
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    "date": "2026-12-25",
+    "messageCount": 67,
+    "participantCount": 22,
+    "paragraphs": [
+      "Participants discussed whether growing interest in post-quantum security could draw attention to CKB. Some saw an opening for the ecosystem, while others pointed out that competing networks can upgrade too.",
+      "A separate exchange questioned how much CKB ecosystem organizations still hold and which balances can be checked publicly."
+    ]
+  },
   {
     "date": "2026-12-24",
     "messageCount": 50,
