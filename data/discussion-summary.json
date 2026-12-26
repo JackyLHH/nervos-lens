@@ -1,6 +1,252 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-25T00:00:00.000Z",
+      "windowEnd": "2026-12-26T00:00:00.000Z",
+      "generatedAt": "2026-12-26T01:02:01.495Z",
+      "sources": [
+        "x",
+        "nervos-talk",
+        "reddit"
+      ],
+      "highlights": [
+        {
+          "category": "DAOs & Funding",
+          "detail": "CKAutomata’s funding proposal passed with 51.36% of weighted votes in favor, just above the 51% threshold. The project aims to let Nervos DAO depositors collect compensation periodically while keeping their original CKB deposited. The close result renewed debate over voting thresholds and how the DAO tracks the results of past grants.",
+          "urls": [
+            "https://talk.nervos.org/t/11454/15",
+            "https://talk.nervos.org/t/11454/27",
+            "https://talk.nervos.org/t/11588/2"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Fiber’s latest dev log describes changes merged into develop. A new invoice lookup RPC helps apps find pending invoices after a restart. Routing can use busy channels as a fallback, and nodes can resume tracking their own force-closed channels after restarting.",
+          "urls": [
+            "https://www.reddit.com/r/NervosNetwork/comments/1ytan5r/"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Sorus opened its MIT-licensed testnet code for badges and tickets. Collections share a single CKB cell, so holders can receive an item without locking CKB for it. The team tested ticket cancellation with Reune’s design and flagged limited wallet support.",
+          "urls": [
+            "https://talk.nervos.org/t/11587",
+            "https://talk.nervos.org/t/11584/2",
+            "https://x.com/tecmeup/status/2136556923294032169"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Payung’s builder said the Jakarta delivery rider pilot uses testnet CKB to demonstrate payouts through Fiber hold invoices. Paying riders in Indonesian rupiah is on the post-hackathon roadmap and would need a local payout partner.",
+          "urls": [
+            "https://talk.nervos.org/t/11586/3"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "The Owl Paymaster developer plans to extend sponsorship to cell capacity as well as fees, so users can try supported apps without first obtaining CKB.",
+          "urls": [
+            "https://talk.nervos.org/t/11554/7"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "Rypto answered questions about covering other networks while seeking a second CKB advocacy grant. The applicant said the coverage is unpaid and intended to reach audiences outside Nervos.",
+          "urls": [
+            "https://talk.nervos.org/t/11523/6"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "The Data.cell developer asked for access to an independently synced CKB mainnet node with historical transactions, so the team can cross-check its transfer verification work.",
+          "urls": [
+            "https://talk.nervos.org/t/11526/8"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "CKAutomata funding passes with 51.36% support",
+        "alt": "An engraved beam balance with two stacks of metal weights and a small vermilion adjustment weight, tilted slightly to one side."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "ckautomata-funded-milestones",
+            "question": "CKAutomata milestones following grant approval",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11454/15"
+            ]
+          },
+          {
+            "id": "sorus-wallet-support",
+            "question": "Sorus opens testnet badges and tickets for integration testing",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11587"
+            ]
+          },
+          {
+            "id": "payung-rupiah-payout",
+            "question": "Payung plans a rupiah payout route for Jakarta delivery riders",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11586/3"
+            ]
+          },
+          {
+            "id": "data-cell-transfer-monitor",
+            "question": "Data.cell seeks an independent mainnet node to cross-check historical transfers",
+            "status": "updated",
+            "sources": [
+              "https://talk.nervos.org/t/11526/8"
+            ]
+          },
+          {
+            "id": "rypto-advocacy-phase-two",
+            "question": "Rypto explains how coverage of other networks fits its CKB advocacy plan",
+            "status": "responded",
+            "sources": [
+              "https://talk.nervos.org/t/11523/6"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Community events",
+            "sources": [
+              "https://talk.nervos.org/t/11584/2"
+            ]
+          },
+          {
+            "name": "Fiber payments",
+            "sources": [
+              "https://talk.nervos.org/t/11586/3"
+            ]
+          },
+          {
+            "name": "CKB outreach",
+            "sources": [
+              "https://talk.nervos.org/t/11523/6"
+            ]
+          },
+          {
+            "name": "DAO funding and accountability",
+            "sources": [
+              "https://talk.nervos.org/t/11588/2",
+              "https://talk.nervos.org/t/11454/15"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-25",
+        "partial": true,
+        "gaps": [
+          "nervos-talk:headline-only",
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only"
+        ],
+        "today": {
+          "start": "2026-12-25",
+          "end": "2026-12-25",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 92,
+          "topics": [
+            {
+              "name": "Community events",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum security",
+              "trend": null
+            },
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            },
+            {
+              "name": "CKB outreach",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 54,
+            "neutral": 34,
+            "negative": 12
+          },
+          "market": "Optimistic",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-19",
+          "end": "2026-12-25",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 504,
+          "topics": [
+            {
+              "name": "CKB price",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum security",
+              "trend": null
+            },
+            {
+              "name": "DAO funding and accountability",
+              "trend": null
+            },
+            {
+              "name": "Fiber payments",
+              "trend": null
+            },
+            {
+              "name": "CKB outreach",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 37,
+            "neutral": 45,
+            "negative": 18
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 44,
+        "topics": 5,
+        "replies": 38,
+        "repliesPartial": false,
+        "reddit": 1,
+        "redditPartial": true,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-24T00:00:00.000Z",
       "windowEnd": "2026-12-25T00:00:00.000Z",
       "generatedAt": "2026-12-25T01:12:15.811Z",
