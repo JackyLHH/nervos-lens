@@ -101,12 +101,69 @@
   .forum-follow-ups[data-expanded="false"] .activity-filter { min-height: 2.5rem; }
   .forum-footer { row-gap: 0; }
 }
+
+.analysis-report .forum-follow-ups .activity-stats {
+  margin: 0 0 1.15rem;
+  gap: 0;
+}
+.analysis-report .forum-follow-ups .activity-stats > div {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  justify-content: center;
+  gap: .62rem;
+}
+.analysis-report .forum-follow-ups .activity-stats > div + div { border-left: var(--rule); }
+.analysis-report .forum-follow-ups .activity-stats dt { font-size: .97rem; margin: 0; }
+.analysis-report .forum-follow-ups .activity-stats dd { font-size: 2rem; }
+.analysis-report .activity-replies { margin: 0; }
+.analysis-report .activity-replies li { padding: 0; }
+.analysis-report .activity-replies li:first-child { border: 0; }
+.analysis-report .activity-replies a { padding: 1.2rem .45rem; }
+.analysis-report .activity-replies a:hover { background: var(--wash); }
+.analysis-report .activity-replies strong {
+  margin: 0 0 .36rem;
+  text-wrap: pretty;
+  font: 625 calc(1.29rem * var(--body-zoom))/1.22 var(--serif);
+}
+.analysis-report .activity-replies a:hover strong { text-underline-offset: .18em; }
+.analysis-report .forum-follow-ups .activity-replies p {
+  color: #49453c;
+  font: 440 calc(1.075rem * var(--body-zoom))/1.47 var(--serif);
+}
+.analysis-report .activity-replies strong span { font: 500 .8em/1 var(--font); }
+.analysis-report .forum-byline { color: var(--subtle); gap: .28rem .55rem; font-weight: 480; }
+.analysis-report .forum-byline b { color: var(--ink); font-weight: 620; }
+.analysis-report .forum-byline .forum-author { color: var(--accent-dark); font-size: .81rem; }
+.analysis-report .activity-replies .reply-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: .48rem;
+}
+.reply-context span { color: var(--positive); font: 575 .8rem/1.35 var(--font); text-transform: none; }
+.reply-context span + span { padding-left: .55rem; border-left: var(--rule); }
 @container activity (min-width: 46rem) {
-  .forum-follow-ups[data-expanded="true"] .activity-replies a {
+  .analysis-report .activity-replies a {
     display: grid;
-    grid-template-columns: minmax(13rem, 21%) minmax(0, 1fr);
-    gap: 1.5rem;
+    grid-template-columns: clamp(12rem, 21%, 17rem) minmax(0, 1fr);
+    gap: clamp(1rem, 3cqi, 3.25rem);
   }
-  .forum-follow-ups[data-expanded="true"] .forum-byline { align-content: start; padding-top: .28rem; }
-  .forum-byline time { width: 100%; }
+  .analysis-report .forum-byline { align-content: start; padding-top: .15rem; }
+  .analysis-report .forum-byline time { width: 100%; }
+}
+@container activity (max-width: 46rem) {
+  .analysis-report .activity-replies a { padding: 1rem 0; }
+  .analysis-report .forum-byline { margin-bottom: .42rem; font-size: .8rem; }
+  .analysis-report .activity-replies strong { font-size: calc(1.16rem * var(--body-zoom)); }
+  .analysis-report .forum-follow-ups .activity-stats > div {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: .22rem;
+    text-align: center;
+    justify-content: end;
+  }
+  .analysis-report .forum-follow-ups .activity-stats dt { font-size: clamp(.72rem,3.6cqi,.9rem); }
+  .analysis-report .forum-follow-ups .activity-stats dd { font-size: 1.6rem; }
 }

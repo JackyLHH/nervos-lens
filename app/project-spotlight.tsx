@@ -21,6 +21,7 @@ type Props = {
 };
 
 const limit = 5;
+const shortDate = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
 
 export function ProjectSpotlight({ items, issues, end, days, loading, available, partialTelegram = [], expanded = false }: Props) {
   const { get, set } = useAnalysisControls();
@@ -40,6 +41,7 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
   const dates = Array.from({ length: days }, (_, i) =>
     new Date(Date.parse(firstDay) + i * 86_400_000).toISOString().slice(0, 10));
   const prior = days === 7;
+  const calendar = dates.map(date => shortDate.format(Date.parse(date)));
   return (
     <section className="analysis-panel project-spotlight" aria-label="Project Spotlight">
       {!expanded && <div className="analysis-heading">
@@ -53,11 +55,9 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
         <p>No matching project names in the available records.</p>
       ) : <>
         {expanded && <>
-          {(!loading && partial || platform) && <p className="spot-note">
-            {!loading && partial && <span className="analysis-flag">Partial coverage</span>} {platform && "Totals include all sources."}
-          </p>}
-          <ReportTools placeholder="Search project names or aliases" count={visible.length} total={rows.length}
-            noun="projects" active={!!(query || platform || sort)} onReset={() => set({ q: "", platform: "", sort: "" })}>
+          <ReportTools placeholder="Search projects" searchLabel="Search project names or aliases" count={visible.length} total={rows.length}
+            note={!loading && partial && <span className="analysis-flag">Partial coverage</span>}
+            noun="projects" active={!!(platform || sort)} onReset={() => set({ q: "", platform: "", sort: "" })}>
             <select value={platform} aria-label="Mentioned on" onChange={e => set({ platform: e.target.value })}>
               <option value="">All sources</option>
               {(["x", "nervos-talk", "reddit", "telegram"] as const).map(id => <option key={id} value={id}>{sourceLabels[id]}</option>)}
@@ -72,8 +72,12 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
         </>}
         {!visible.length ? <p>No projects match these filters.</p> : <div className="spot-table" data-prior={prior}>
           <div className="spot-row spot-labels" aria-hidden="true">
-            <span>Project &amp; sources</span><span>{expanded ? "Daily mentions" : "Mentions"}</span>
-            <span>Total</span>{prior && <span>Prior 7</span>}
+            {expanded ? <>
+              <span>Project</span><span className="spot-platforms">Sources</span>
+              <span className="spot-axis"><span>{calendar[0]}</span><b>Daily mentions</b><span>{calendar.at(-1)}</span></span>
+              <span>Total</span>
+            </> : <><span>Project &amp; sources</span><span>Mentions</span><span>Total</span></>}
+            {prior && <span>Prior 7</span>}
           </div>
           <ol>
             {visible.map(row => {
@@ -88,9 +92,10 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
                       event.currentTarget.focus({ preventScroll: true });
                       select({ name, start: firstDay, end, days: projectCoverage(row, issues, firstDay, end) });
                     }}>
-                    <span className="spot-name"><span>{name}</span><small>{sources}</small></span>
+                    <span className="spot-name"><span>{name}</span>{!expanded && <small>{sources}</small>}</span>
+                    {expanded && <span className="spot-platforms">{sources}</span>}
                     {expanded ? <span className="spot-bars" aria-hidden="true">
-                      {daily.map((n, i) => <i key={i} title={dates[i] + " · " + n} style={{ height: n / peak * 100 + "%" }} />)}
+                      {daily.map((n, i) => <i key={i} data-hint={calendar[i] + " · " + n} style={{ "--daily": n / peak * 100 + "%" } as React.CSSProperties} />)}
                     </span> : <span className="spot-share" aria-hidden="true">
                       <i style={{ width: current.length / most * 100 + "%" }} />
                     </span>}
