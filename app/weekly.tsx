@@ -128,7 +128,6 @@ export function WeeklyArchive() {
                 <Image src={issue.thumbnail} fill alt="" loading={index === 0 ? "eager" : "lazy"} unoptimized />
               </span>
               <span className="digest-issue-title">
-                <small>Issue {String(issue.number).padStart(3, "0")}</small>
                 <time dateTime={issue.end}>{issue.dateline.period}</time><span aria-hidden="true">↗</span>
               </span>
               <span className="sr-only">Open weekly briefing in a new tab</span>

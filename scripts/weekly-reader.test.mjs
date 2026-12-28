@@ -44,12 +44,14 @@ test("Weekly archive uses Sunday permalinks and thumbnails, with a separate perm
   assert.equal(issues.length, 17);
   const links = Array.from(html.matchAll(/href="\/\?edition=weekly&amp;week=([\d-]+)" target="_blank"/g), match => match[1]);
   assert.deepEqual(links, issues.map(issue => issue.end).sort().reverse());
+  assert.doesNotMatch(html, /Issue\s+\d+/i);
   assert.match(html, /github\.com\/JackyLHH\/nervos-lens-archive\/tree\/main\/weekly"/);
   assert.equal(selectedWeeklyIssue([]), issues[0]);
   for (const issue of issues) {
     assert.equal(selectedWeeklyIssue([issue.end]), issue);
     assert.equal(new Date(issue.end).getUTCDay(), 0);
     assert.ok(html.includes('src="' + issue.thumbnail + '"'));
+    assert.ok(html.includes('<time dateTime="' + issue.end + '">' + issue.dateline.period + '</time>'));
     assert.equal(weeklyFilesFor(issue).permalink, "/?edition=weekly&week=" + issue.end);
   }
   for (const invalid of [[""], ["invalid"], [issues[0].start], [fixture[17].end], [issues[0].end, issues[0].end]]) {
