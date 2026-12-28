@@ -1,4 +1,4 @@
-import { ShareButton, useSharePanel } from "./analysis-share";
+import { ShareButton } from "./analysis-share";
 import { useMemo, useState } from "react";
 import { sourceLabels, type SourceId, type Topic } from "../lib/briefing";
 import type { AnalysisWindow } from "../lib/analysis";
@@ -43,11 +43,6 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
     new Date(Date.parse(firstDay) + i * 86_400_000).toISOString().slice(0, 10));
   const prior = days === 7;
   const calendar = dates.map(date => shortDate.format(Date.parse(date)));
-  useSharePanel("projects", () => ({
-    partial, days, rows: visible.map(({ name, current, daily, platforms }) => ({
-      name, daily, total: current.length, sources: platforms.map(id => sourceLabels[id]).join(" · ") || "Briefing only",
-    })),
-  }));
   return (
     <section className="analysis-panel project-spotlight" id="analysis-projects" aria-label="Project Spotlight">
       {!expanded && <div className="analysis-heading">

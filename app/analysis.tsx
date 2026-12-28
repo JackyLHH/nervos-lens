@@ -1,4 +1,4 @@
-import { AnalysisSharing, ShareButton, useSharePanel } from "./analysis-share";
+import { AnalysisSharing, ShareButton, useShareField } from "./analysis-share";
 import Link from "next/link";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { CommunityParticipation, DiscussionActivity, ForumFollowUps } from "./analysis-activity";
@@ -35,7 +35,6 @@ function MoodHistory({ days, selected, select }: {
 }) {
   const group = useId();
   const current = days.find(d => d.date === selected);
-  useSharePanel("trend", () => ({ days, selected }));
   if (days.length < 30) return null;
   const slots = days.length;
   const changed = days.filter(day => day.previousAvailable && day.topics.length && day.topics[0].previousRank !== 1);
@@ -90,7 +89,7 @@ function DailyOverview({ issues, history, dates, children }: {
   const select = (next: string) => set({ date: next === latest ? "" : next });
   const day = snapshotForDate(date, history, issues);
   const { mood } = day;
-  useSharePanel("snapshot", () => day);
+  useShareField("date", date);
   const context = useMemo(() => discussionContext(issues, telegramSummaries, date), [issues, date]);
   const archive = useMemo(() => briefingArchive(issues), [issues]);
   const sources = day.sources.map(source => platformNames[source as keyof typeof platformNames]);

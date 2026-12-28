@@ -3,25 +3,22 @@
 import Image from "next/image";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { siteOrigin } from "../lib/site-origins";
-import { formatBriefingDate } from "../lib/daily-briefing-date";
 import { ToolIcon } from "./press-tools";
 import { PlatformIcon } from "./source-stats";
-import { shareTitles, type SharePanels, type ShareSnapshot, type ShareTarget } from "./analysis-share-model";
+import { shareDetails, shareSnapshot, shareTitles, type ShareField, type ShareTarget } from "./analysis-share-model";
 import "./analysis-share.css";
 
-type Registry = Map<keyof SharePanels, () => SharePanels[keyof SharePanels]>;
+type Registry = Map<ShareField, string>;
 const Sharing = createContext<{ registry: Registry; open: (key: ShareTarget) => void } | null>(null);
 
-// Each chart owns its filters. Read their current values only when a reader
-// requests an image, without copying the underlying feed into another store.
-export function useSharePanel<K extends keyof SharePanels>(key: K, read: () => SharePanels[K]) {
+// Keep only the active controls needed to reopen the shared view.
+export function useShareField(key: ShareField, value?: string) {
   const sharing = useContext(Sharing);
   useLayoutEffect(() => {
-    if (!sharing) return;
-    sharing.registry.set(key, read);
+    if (!sharing || !value) return;
+    sharing.registry.set(key, value);
     return () => { sharing.registry.delete(key); };
-  }, [key, read, sharing]);
+  }, [key, value, sharing]);
 }
 
 export function ShareButton({ target }: { target: ShareTarget }) {
@@ -61,36 +58,6 @@ export function AnalysisSharing({ children, start, end, loading }: {
   </Sharing.Provider>;
 }
 
-function shareDetails({ target, panels, start, end, selected }: ShareSnapshot) {
-  const day = target === "price" ? panels.price?.selected ?? selected :
-    target === "developers" ? panels.developers?.asOf.slice(0, 10) || end : target === "projects" ? end : selected;
-  const title = shareTitles[target];
-  const label = target === "projects" ? formatBriefingDate(start) + " – " + formatBriefingDate(end)
-    : (target === "developers" ? "30 days to " : "") + formatBriefingDate(day);
-  const url = new URL("/", siteOrigin);
-  url.searchParams.set("view", "analysis");
-  if (target === "activity" || target === "overview" || target === "snapshot") url.searchParams.set("date", day);
-  if (panels.price?.selected && (target === "price" || panels.price.selected !== end)) {
-    url.searchParams.set("priceDate", panels.price.selected);
-  }
-  if (target === "activity" || target === "overview") {
-    const visible = panels.activity?.series.map(s => s.id);
-    if (visible && visible.length < 4) url.searchParams.set("sources", visible.join(",") || "none");
-  }
-  if (target === "overview") {
-    if (panels.telegram && panels.telegram.selected !== end) url.searchParams.set("telegramDate", panels.telegram.selected);
-    if (panels.coverage?.selected) url.searchParams.set("coverageDate", panels.coverage.selected);
-    if (panels.forum) url.searchParams.set("forumFilter", panels.forum.choice);
-    if (panels.watch && panels.watch.choice !== "all") url.searchParams.set("watchFilter", panels.watch.choice);
-  } else url.hash = "analysis-" + target;
-  const text = "Nervos Lens · " + title + " · " + label + " UTC";
-  return {
-    x: "https://x.com/intent/tweet?" + new URLSearchParams({ text, url: url.href }),
-    filename: "Nervos-Lens-" + title.replace(/ & /g, "-").replaceAll(" ", "-") + "-" + day + ".jpg",
-    label, title,
-  };
-}
-
 type Preview = ReturnType<typeof shareDetails> & { src: string; width: number; height: number };
 
 function ShareDialog({ target, start, end, registry, waiting, close }: {
@@ -109,14 +76,9 @@ function ShareDialog({ target, start, end, registry, waiting, close }: {
     let disposed = false;
     let src: string | undefined;
     async function prepare() {
-      const panels: Partial<SharePanels> = {};
-      for (const [key, read] of registry) {
-        if (target === "overview" || key === target) Object.assign(panels, { [key]: read() });
-      }
-      const selected = panels.snapshot?.date ?? panels.activity?.selected ?? end;
-      const snapshot = { start, end, selected, panels, target };
       const { shareImage } = await import("./analysis-share-image");
       if (disposed) return;
+      const snapshot = shareSnapshot(target, start, end, Object.fromEntries(registry));
       const { blob, width, height } = await shareImage(snapshot);
       if (disposed) return;
       src = URL.createObjectURL(blob);
