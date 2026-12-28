@@ -120,6 +120,25 @@ test('UTC aggregates use public edition and frozen counts without persisting evi
   assert.equal(calls.length, 3);
 });
 
+test('archived Reddit figures distinguish a completed search from missing coverage', async t => {
+  const { read, run, put, fetcher } = await fixture(t);
+  const searched = (searchedDays, items = []) => (url, options) => url.endsWith('/api/reddit')
+    ? Response.json({ status: 'active', lastCollectedAt: edition.windowEnd, coverageLimited: true, searchedDays, items })
+    : fetcher(url, options);
+  await run([], searched(['2026-12-17']));
+  assert.equal((await read()).activity.reddit, null);
+  await put({ ...edition, market: null });
+  await run([], searched([day]));
+  const zero = await read();
+  assert.equal(zero.activity.reddit, 0);
+  assert.equal(zero.coverage.redditPartial, true);
+  assert.equal(zero.coverage.redditSnapshot, false);
+  await put(edition);
+  const thread = { ...post, source: 'reddit', id: 'reddit:1' };
+  await run([], searched([day], [thread, thread]));
+  assert.equal((await read()).activity.reddit, 1);
+});
+
 test('legacy days use public feed time and same-day counts only, revisions replace just analysis.json', async t => {
   const { read, run, put } = await fixture(t);
   await put({ ...edition, telegram: { ...edition.telegram, date: '2026-12-17' }, sentiment: null });

@@ -10,7 +10,7 @@ The activity chart counts collected records, while the sentiment sample uses the
 
 - A topic marked › opens public evidence from that day. Other topics can still be ranked without a linked story.
 - The three-group Telegram series starts on Dec 18, 2026. Earlier published snapshots remain individually readable and carry an earlier-coverage notice. Compare ranks only across consecutive UTC dates in the comparable series. A missing prior ranking leaves the change unmarked.
-- Daily trend bars appear after 30 calendar days. Gaps stay visible within the 60-day window. The weekly sentiment panel in the newspaper uses its own seven-day calculation.
+- Daily trend bars appear after 30 calendar days. Gaps stay visible within the 60-day window. The daily JSON preserves both `today` and `week`. Daily displays only `today`. Weekly uses Sunday’s `week` across seven days of evidence, including days with too few reliable opinions for a daily percentage. Neither edition averages daily percentages.
 
 ## Prepare a private evidence file
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { analysisMarketDays, marketDays, marketLookback, matchFigures } from "./edition-markets.mjs";
+import { analysisMarketDays, marketDays, marketLookback, matchFigures, weeklyMarkets } from "./edition-markets.mjs";
 import { dailyChange } from "../lib/market-change.ts";
 
 const day = "2026-12-31";
@@ -85,4 +85,51 @@ test("retain available figures for the same date if a source is unavailable", ()
   const previous = { closeUsd: 2, marketCapUsd: 25e6, hashRatePhs: null };
   const stats = { data: [hashRow(explorerStart, 90e12)] };
   assert.deepEqual(matchFigures(day, null, stats, previous), { ...previous, hashRatePhs: 90 });
+});
+
+test("Weekly fills only missing Sunday figures across years and retries only the incomplete feed", async () => {
+  const first = "2026-12-27", last = "2027-01-03";
+  const saved = {
+    [first]: { closeUsd: 1, marketCapUsd: 20e6, hashRatePhs: 92 },
+    [last]: { closeUsd: null, marketCapUsd: 22e6, hashRatePhs: null },
+  };
+  const original = structuredClone(saved), waits = [], warnings = [];
+  let charts = 0, stats = 0;
+  const rows = await weeklyMarkets(last, saved, {
+    request: async url => {
+      if (url.includes("coingecko")) {
+        charts++;
+        return { prices: [[Date.parse("2026-12-28"), 99], [Date.parse("2027-01-04"), 2]],
+          market_caps: [[Date.parse(last), 100e6]] };
+      }
+      if (++stats === 1) return null;
+      return { data: [hashRow(Date.parse(last + "T00:00:00+08:00") / 1000, 95e12)] };
+    },
+    wait: async time => waits.push(time), warn: text => warnings.push(text),
+  });
+  assert.deepEqual(saved, original);
+  assert.deepEqual(rows, { [first]: saved[first], [last]: { closeUsd: 2, marketCapUsd: 22e6, hashRatePhs: 95 } });
+  assert.deepEqual([charts, stats, waits, warnings], [1, 2, [1000], []]);
+  assert.deepEqual(await weeklyMarkets(last, rows, { request: () => assert.fail("cache hit") }), rows);
+});
+
+test("Weekly reports the exact missing comparison after bounded retries and never substitutes a nearby day", async () => {
+  const saved = { closeUsd: 1, marketCapUsd: 20e6, hashRatePhs: 92 };
+  const warnings = [];
+  let attempts = 0;
+  const rows = await weeklyMarkets("2027-01-03", {
+    "2026-12-27": { ...saved, closeUsd: null }, "2027-01-03": saved,
+  }, {
+    request: async url => {
+      assert.match(url, /coingecko/);
+      attempts++;
+      return { prices: [[Date.parse("2026-12-27"), 99]] };
+    },
+    wait: async () => {}, warn: text => warnings.push(text),
+  });
+  assert.equal(attempts, 3);
+  assert.equal(rows["2026-12-27"].closeUsd, null);
+  assert.deepEqual(rows["2027-01-03"], saved);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /2026-12-27 closeUsd$/);
 });

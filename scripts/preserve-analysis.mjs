@@ -140,7 +140,7 @@ function dailyFile(entry, activity, observed, stories, projects, followUps, feed
         || forumFollowUpsPartial || observed.topics < topics || (observed.counts.x ?? 0) < (counts.x ?? 0)
         || (observed.counts.reddit ?? 0) < (counts.reddit ?? 0) },
     methods: {
-      feeds: paths, activity: 'Use published totals when available. A higher live count of distinct Reddit threads includes late discoveries. Null means unavailable.',
+      feeds: paths, activity: 'Use published totals when available. Late Reddit discoveries can raise the count. For Reddit, zero means no threads were recorded and null means the count is unknown. Search coverage can be incomplete.',
       sentiment: 'Only the reporting day contributes to mood and ranks. Coverage flags refer to the published edition.',
       editorial: 'Dated edition including the lead story. What to Watch counts updates supported by that day’s public references.',
       projects: 'Nonzero mentions in public titles and reply excerpts, deduplicated by text. Telegram counts once per project per daily summary.',
@@ -186,7 +186,10 @@ export async function preserveAnalysis(repo, fetcher = fetch, { now = Date.now()
   const telegram = pending.map(e => e.summary).filter(Boolean);
   const editions = pending.map(e => e.issue);
   const args = [end, analysisWindowDays, editions];
-  const activity = activityDays(items, telegram, ...args, feeds.reddit.status === 'active' && !feeds.reddit.coverageLimited);
+  // Match the public Analysis page. Only completed searches can fill missing
+  // Reddit counts with zero. An older feed without this field remains usable.
+  const searchedDays = Array.isArray(feeds.reddit.searchedDays) ? feeds.reddit.searchedDays : [];
+  const activity = activityDays(items, telegram, ...args, feeds.reddit.status === 'active' && !feeds.reddit.coverageLimited, searchedDays);
   const observed = activityDays(items, [], end, analysisWindowDays);
   const replies = forumFollowUps(items, ...args);
   const { rows } = projectSpotlight(items, telegram, ...args, identify);

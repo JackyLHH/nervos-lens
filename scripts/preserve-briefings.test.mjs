@@ -74,6 +74,9 @@ test('archives by UTC reporting day across years, then indexes daily statistics 
   const initial = await readFile(readme, 'utf8');
   assert.ok(initial.indexOf('### 2027') < initial.indexOf('### 2026'));
   assert.match(initial, /permanently archived/);
+  assert.match(initial, /Every Monday at 03:00 UTC/);
+  assert.match(initial, /latest 17 editions of each publication/);
+  assert.match(initial, /\[Methodology\]\(https:\/\/nervoslens\.top\/\?view=methodology\)/);
   assert.ok(!initial.includes('[Analysis]'));
   await writeFile(join(repo, path(older), 'analysis.json'), '{}');
   await preserveBriefings(repo, () => assert.fail('index-only used network'), true);
@@ -264,7 +267,11 @@ test('Weekly preserves the Sunday bundle, catches gaps and revisions, and coexis
   const correction = weeklySource([first], { json: { coverage: 'Updated' } });
   assert.deepEqual((await preserveWeekly(repo, correction.fetcher, later)).changed, [first]);
   assert.equal(JSON.parse(await readFile(join(dir, 'analysis.json'))).coverage, 'Updated');
-  assert.match(await readFile(join(repo, 'weekly/README.md'), 'utf8'), /2027\/01\/2027-01-03/);
+  const weeklyReadme = await readFile(join(repo, 'weekly/README.md'), 'utf8');
+  assert.match(weeklyReadme, /2027\/01\/2027-01-03/);
+  assert.match(weeklyReadme, /Monday through Sunday in UTC/);
+  assert.match(weeklyReadme, /distinct Telegram participants across the week/);
+  assert.match(weeklyReadme, /\[Daily archive\]\(\.\.\/\)/);
   await preserveBriefings(repo, () => assert.fail(), true);
   assert.match(await readFile(join(repo, 'README.md'), 'utf8'), /\[Browse Nervos Weekly\]\(weekly\/\)/);
   assert.deepEqual(await readFile(file(repo, older, 'json')), daily);

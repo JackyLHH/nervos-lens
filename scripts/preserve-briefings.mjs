@@ -155,14 +155,13 @@ function readme(days, analysis, hasWeekly) {
     + folder(latest) + '/' + stem(latest) + '.' + ext + ')');
   if (analysis.has(latest)) links.push(analysisLink(latest));
   const lines = [
-    '# Nervos Today', '',
-    '[Browse Nervos Weekly](' + (hasWeekly ? 'weekly/' : siteOrigin + '/?view=digest&edition=weekly') + ') · Monday to Sunday in UTC', '',
-    'Daily briefings from [Nervos Lens](' + siteOrigin + ') are permanently archived here as PDF, Markdown and JSON.',
-    'Each available daily statistical summary is stored alongside its issue as `analysis.json`.',
-    'Dates refer to the reporting day in UTC. Previous revisions remain in Git history.', '',
-    '**Latest · ' + latest + '**  —  ' + links.join(' · '), '',
-    '## Archive · ' + days.length + (days.length === 1 ? ' issue' : ' issues'), '',
-    'Select a day to open its folder. The last column links to a snapshot of the daily figures. Missing observations remain unknown. Coverage flags identify partial inputs.', '',
+    '# Nervos Lens Archive', '',
+    '[Browse Nervos Weekly](' + (hasWeekly ? 'weekly/' : siteOrigin + '/?view=digest&edition=weekly') + ') · [Latest daily issue](' + siteOrigin + ') · [Live analysis](' + siteOrigin + '/?view=analysis) · [Methodology](' + siteOrigin + '/?view=methodology)', '',
+    '**Nervos Today** and **Nervos Weekly** are permanently archived here. Each issue has a PDF, Markdown, the published JSON and a separate `analysis.json` with public statistics. Git history preserves earlier revisions.', '',
+    'Every Monday at 03:00 UTC, the archive checks the previous Monday through Sunday for seven daily issues and one weekly issue. It also checks the [website archive](' + siteOrigin + '/?view=digest) for late issues and revisions while they remain among the latest ' + siteArchiveLimit + ' editions of each publication.', '',
+    '## Nervos Today · ' + days.length + (days.length === 1 ? ' issue' : ' issues'), '',
+    '**Latest archived issue · ' + latest + '**  —  ' + links.join(' · '), '',
+    'Select a UTC reporting day to open its folder. The last column links to that day’s statistics. Check `coverage` for gaps. A count of `0` means no items were recorded. A `null` count means the total was unknown. Live figures can change after archiving as more posts are verified.', '',
   ];
   for (const [year, issues] of Object.entries(Object.groupBy(days, day => day.slice(0, 4))).reverse()) {
     lines.push('### ' + year, '');
@@ -300,8 +299,9 @@ function weeklyAnalysis(end, json, markdown) {
 
 function weeklyReadme(weeks) {
   const lines = ['# Nervos Weekly', '',
-    '[Read the latest issue](' + siteOrigin + '/?edition=weekly) · [Daily archive](../)', '',
-    'Each issue covers Monday through Sunday in UTC. Folders use the Sunday date. The analysis file preserves the seven-day sample and coverage notes.', '',
+    '[Read the latest issue](' + siteOrigin + '/?edition=weekly) · [Weekly archive on the website](' + siteOrigin + '/?view=digest&edition=weekly) · [Daily archive](../) · [Methodology](' + siteOrigin + '/?view=methodology)', '',
+    'Each issue covers Monday through Sunday in UTC. The folder name is the Sunday date. **The Week Ahead** covers the following week. Developer rankings come from a rolling seven-day [CKB Pulse](https://pulse.lusocryptolabs.com/digest?p=week&lang=en) snapshot with its own cutoff.', '',
+    'The weekly JSON includes the stories, sources and developer activity. The separate `analysis.json` records daily figures, weekly sentiment, distinct Telegram participants across the week and any coverage gaps. A person who participates on multiple days counts once for the week.', '',
     '| Reporting week | PDF | Markdown | JSON | Weekly statistics |', '| --- | --- | --- | --- | --- |'];
   for (const end of weeks) {
     const dir = folder(end) + '/';

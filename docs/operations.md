@@ -72,9 +72,9 @@ The times below are UTC targets. Inspect delivery timestamps and outputs to conf
 
 ### Analysis retention
 
-Analysis covers 60 UTC dates. The website lists the latest 17 published editions. The [public archive](https://github.com/JackyLHH/nervos-lens-archive) has no automatic expiry. The three public feeds expire records by each post or reply timestamp after 60 rolling days. Discussions opens on seven days and also offers 24 hours, 30 days and 60 days. Totals follow the selected range, forum mode and search. Source cards always show 24 hours, seven days and 30 days. CKB Pulse supplies its own monthly rankings.
+Analysis covers 60 UTC dates. Archive lists up to 17 daily and 17 weekly editions separately. The [public archive](https://github.com/JackyLHH/nervos-lens-archive) has no automatic expiry. The three public feeds expire records by each post or reply timestamp after 60 rolling days. Discussions opens on seven days and also offers 24 hours, 30 days and 60 days. Totals follow the selected range, forum mode and search. Source cards always show 24 hours, seven days and 30 days. CKB Pulse supplies its own monthly rankings.
 
-The daily `--append` command records `dailyActivity` from verified pre-selection totals. It saves counts and coverage flags only. Never derive totals from the selected stories. Older editions without these fields use available public records. Missing records must not become artificial zeroes. The existing archive expiry removes the associated metrics with each expired date. The separate Telegram daily summaries provide aggregate participant and message counts.
+The daily `--append` command records `dailyActivity` from verified pre-selection totals. It saves counts and coverage flags only. Never derive totals from the selected stories. Older editions without these fields use available public records. For Reddit, a successful search after day-end can establish zero recorded threads for the preceding UTC day. The public feed lists those dates in `searchedDays`. Keep the limited-coverage flag and omit percentage changes based on search-only zeros. Unconfirmed counts stay null. Never convert a failed or paused run into a zero. The existing archive expiry removes the associated metrics with each expired date. The separate Telegram daily summaries provide aggregate participant and message counts.
 
 ### X
 
@@ -178,7 +178,7 @@ The optional `/admin` archive accepts one Telegram Desktop single-chat `result.j
 
 ## Publish a Daily Briefing
 
-Choose **Archive** to open the [Daily Briefing Archive](https://nervoslens.top/?view=digest). Check that the newest cover, issue heading and Markdown title all use the same UTC reporting date, for example **Dec 17, 2026 Daily Briefing**. Keep the archive URL `/?view=digest` and its analytics path `/daily-briefing` stable.
+Choose **Archive** to open the [Daily Briefing Archive](https://nervoslens.top/?view=digest). Check that the newest cover, issue heading and Markdown title all use the same UTC reporting date even though the cover label shows the date alone. Keep the archive URL `/?view=digest` and its analytics path `/daily-briefing` stable.
 
 The maintainer's Codex desktop task is scheduled to start at 01:00 UTC and covers the previous UTC calendar day. Publication follows validation and deployment. The visible title and downloaded filenames use that day's date. The preparation script's `--date` option and the website's `day` query parameter use the **exclusive end date**, one day later.
 
@@ -197,7 +197,7 @@ At 02:00 UTC, start with the completed reporting date. Compare the private run r
 1. Recheck both X receipts and their matching published windows. Inspect the forum topic timestamp and the private reply snapshot independently. Recheck Reddit for a completed collection since midnight. Compare its retained in-window post IDs and coverage status with the morning evidence. Distinguish a confirmed empty result from a failed, paused or late run.
 2. Check all three Telegram groups, the approved export dates and any manual supplements. If inputs changed, rebuild the affected evidence and sentiment batches, including the Telegram summary and participation counts where applicable. Preserve a record of missing coverage. Never treat absent files as zero participation.
 3. Inspect the active GitHub branch or pull request before retrying. Continue unfinished work from verified inputs. If the issue already exists, correct only the latest issue for that same UTC date with fresh evidence. Skip publication if nothing changed. If any earlier records disappeared, the source list changed, a citation is missing or coverage declined, preserve the published issue and flag the difference for review.
-4. Check the merged commit against the production deployment. Verify [latest.json](https://nervoslens.top/editions/latest.json), the matching [Archive](https://nervoslens.top/?view=digest) entry, the Top Story and illustration, both public sentiment periods, the Telegram date and the one-page PDF. On [Analysis](https://nervoslens.top/?view=analysis), choose that day and verify the snapshot and briefing link. Report any remaining gap with its date and the next recovery step.
+4. Check the merged commit against the production deployment. Verify [latest.json](https://nervoslens.top/editions/latest.json), the matching [Archive](https://nervoslens.top/?view=digest) entry, the Top Story and illustration, the reporting day’s sentiment in the reader, Markdown and one-page PDF, and the matching Telegram date. Check both `sentiment.today` and `sentiment.week` in the daily JSON. The weekly reader shows the Sunday issue’s seven-day window. Neither reader has a sentiment period switch. On [Analysis](https://nervoslens.top/?view=analysis), choose that day and verify the snapshot and briefing link. Check that the three cards follow the selected UTC date, that Full reports opens each of the four reports, and that the six share icons and overview export still work after a layout change. Report any remaining gap with its date and the next recovery step.
 
 For a sentiment repair, remove the old `sentiment` from a temporary copy of the issue. If verified additional public posts or replies change the daily totals, also remove `dailyActivity` from that copy before validation. Rebuild sentiment from the same frozen inputs with `finish --issue` without `--link-topics`. Use `--append` with the new evidence to recalculate the counts, then run `--compare-base`. Check that all other fields and earlier issues are unchanged. A sentiment-only repair must preserve the original counts.
 
@@ -205,21 +205,33 @@ A missing required input or failed validation keeps the draft private. Leave the
 
 ### Publish a weekly briefing
 
-Work from a clean branch off main. Set `END` to the last completed Sunday in UTC. Check the seven dated issues and their approved public summaries, the daily source coverage, and the dated Mac snapshot under `~/Library/Application Support/Nervos Lens/WeeklyPulse/snapshots/`. Copy that snapshot to `data/weekly/$END-pulse.json`. The cutoff printed on the page must match Pulse, including any delay. Never substitute a later week's live rankings.
+On Monday at 02:15 UTC, check for a Sunday release or correction still in progress. Wait for it to finish and verify the deployed daily index before starting from a clean branch off the updated main. Check for an open weekly PR or a published issue first. Resume the same week if interrupted. Set `END` to the last completed Sunday in UTC (`node scripts/archive-week.mjs`). Check the seven dated issues and their approved public summaries, the daily source coverage, and the dated Mac snapshot under `~/Library/Application Support/Nervos Lens/WeeklyPulse/snapshots/`. Copy that snapshot to `data/weekly/$END-pulse.json`. The cutoff printed on the page must match Pulse, including any delay. Never substitute a later week's live rankings.
 
-Use the first issue as an editorial example. Prepare `data/weekly/$END.json` and a new illustration at `public/press/weekly-$END.png`. Number weeks consecutively from the Sunday of December 27, 2026. Only publish anonymous Telegram summaries and the deduplicated weekly count. Check The Week Ahead against the announcements. Start the list directly under the heading and keep confirmed deadlines in the entries. Record sample size and coverage limits in the JSON files only. Stop on a missing required input and report the gap. Do not overwrite another week or block a daily release.
+Before drafting, run the two commands below. Preflight is read-only. Freeze the aggregate file while Sunday’s verified seven-day count is available, so a delayed release can resume after the daily window moves. Save the worktree location for recovery.
+
+```sh
+node scripts/prepare-weekly.mjs "$END" --preflight
+node scripts/prepare-weekly.mjs "$END" --freeze-metrics
+```
+
+A day with too few opinions keeps its null mood. The weekly estimate still needs seven days of evidence and a valid independently weighted mood. Check all seven Telegram summaries and the matching cross-day participant count. If the count is missing, recover the verified Sunday aggregates before the next handoff. Never sum daily users, use the current rolling count for another week or replace a verified file on a mismatch. If Sunday inputs change during preparation, pause, compare dates and counts, and revalidate from the corrected main in a fresh checkout.
+
+Use the latest approved weekly issue as an editorial example. Prepare `data/weekly/$END.json` and a new illustration at `public/press/weekly-$END.png`. Number weeks consecutively from the Sunday of December 27, 2026. Only publish anonymous Telegram summaries and the deduplicated weekly count. Check The Week Ahead against the announcements. Start the list directly under the heading and keep confirmed deadlines in the entries. Record sample size and coverage limits in the JSON files only. Stop on a missing required input and report the gap. Do not overwrite another week or block a daily release.
 
 ```sh
 node scripts/prepare-weekly.mjs "$END" --stamp
+node scripts/prepare-weekly.mjs "$END" --check
 npm run weekly:preview -- "$END"
 npm run typecheck
 npm run lint
 node --test scripts/*.test.mjs
 ```
 
-Inspect the cover, links, dated reading view and all downloads. Commit the dated weekly sources, artwork, generated `data/weekly/published.ts`, dated files in `public/weekly/` and `briefings.json` together. The renderer freezes market observations, rankings, topics and coverage independently of the daily retention window. Check the PR preview before merging. Verify the production index, its checksum and the dated edition before archiving. Never remove an older web copy before verifying all four permanent files on GitHub.
+Check the two Sundays’ closing prices, market caps, hash rates and changes. The weekly renderer fills missing observations for these dates in memory and retries unavailable sources twice. Investigate any remaining gaps and keep unknown figures as dashes. Never commit a daily market cache from a weekly run.
 
-The weekly-only recovery command is `bash scripts/sync-briefing-library.sh "$HOME/Library/Application Support/Nervos Lens/Archive/nervos-lens-archive" --weekly-only`. It fetches the published index, verifies checksums and fills late weeks without refreshing daily files. Check the latest `missingWeeks` and `missing` lists separately.
+Inspect the cover, links, dated reading view, one-page PDF, JPG and Markdown. Run `npm run build` before opening the PR. Commit `data/weekly/$END.json`, `$END-pulse.json` and `$END-metrics.json` in the same directory, the dated illustration, generated `data/weekly/published.ts`, dated files in `public/weekly/` and `briefings.json` together. The renderer freezes market observations, rankings, topics and coverage independently of the daily retention window. Check the PR preview before merging. Verify the production index, its checksum and the dated edition before archiving. Generate the new index before retiring the oldest web copy. Verify all four permanent files on GitHub before removing anything from the website. Leave historical files in the permanent archive intact.
+
+The weekly-only recovery command is `bash scripts/sync-briefing-library.sh "$HOME/Library/Application Support/Nervos Lens/Archive/nervos-lens-archive" --weekly-only`. It fetches the published index, verifies checksums and fills late weeks without refreshing daily files. Wait for the scheduled job to finish. Confirm the status report has the expected Sunday in `through`, seven daily issues and empty `missingWeeks` and `missing` lists. Use the weekly-only retry solely for a late weekly edition. A missing daily file or a failed full run requires a full retry after the cause is fixed. Check the remote files, including their edition hashes. Do not run two syncs concurrently.
 
 ## Preserve public editions
 
