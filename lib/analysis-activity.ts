@@ -12,6 +12,7 @@ export type ActivityDay = {
   replies: number;
   participants: number | null;
   estimated: boolean;
+  redditSearchZero?: boolean;
 };
 
 const dayMs = 86_400_000;
@@ -44,7 +45,7 @@ function walkTalk(items: readonly Topic[], visit: (topic: Topic, reply: TalkRepl
 }
 
 export function activityDays(items: readonly Topic[], telegram: readonly TelegramDailySummary[], end: string, days: AnalysisWindow,
-  issues: readonly PublishedDiscussionSummary[] = [], currentReddit = false) {
+  issues: readonly PublishedDiscussionSummary[] = [], currentReddit = false, redditSearchedDays: readonly string[] = []) {
   const rows: ActivityDay[] = dates(end, days).map(date => ({
     date, counts: { x: null, "nervos-talk": null, reddit: null, telegram: null },
     topics: 0, replies: 0, participants: null, estimated: false,
@@ -90,6 +91,14 @@ export function activityDays(items: readonly Topic[], telegram: readonly Telegra
       row.estimated = saved.redditEstimated;
     }
   }
+  // A completed search can establish that we recorded no posts. It cannot
+  // establish that nothing was published. Keep saved figures and late finds.
+  for (const date of redditSearchedDays) {
+    const row = calendar.get(date);
+    if (!row || row === rows[0] || row.counts.reddit !== null) continue;
+    row.counts.reddit = 0;
+    row.redditSearchZero = true;
+  }
   for (const summary of telegram) {
     const row = calendar.get(summary.date);
     if (!row) continue;
@@ -106,7 +115,8 @@ export function dailyChange(current: ActivityDay, previous: ActivityDay | undefi
   if (source === "reddit" && (current.snapshot?.redditPartial || previous.snapshot?.redditPartial)) return null;
   if (source === "telegram" && (current.date === scopeStart || partialTelegram.includes(current.date)
     || partialTelegram.includes(previous.date))) return null;
-  if (source === "reddit" && (current.estimated || previous.estimated)) return null;
+  if (source === "reddit" && (current.estimated || previous.estimated
+    || current.redditSearchZero || previous.redditSearchZero)) return null;
   const before = previous.counts[source], after = current.counts[source];
   return before && after !== null ? (after - before) / before : null;
 }

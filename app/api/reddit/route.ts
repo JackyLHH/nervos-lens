@@ -164,6 +164,13 @@ function projectFeed(snapshot: Snapshot) {
   const latestRun = runs.at(-1);
   const reports = latestRun?.providers;
   const successes = runs.filter(({ status }) => status === "success");
+  // Every search revisits at least seven days. Credit only the preceding
+  // complete UTC day, not every date a provider might have indexed.
+  const searchedDays = [...new Set(successes
+    .filter(run => Number.isSafeInteger(run.completedSearches) && (run.completedSearches ?? 0) > 0)
+    .map(run => dayStart(Date.parse(run.startedAt)) - discussionDayMs)
+    .filter(start => start >= now - discussionRetentionDays * discussionDayMs && start < dayStart(now))
+    .map(start => new Date(start).toISOString().slice(0, 10)))];
   const trialInProgress = pilotStartedAt && now < collectionSlot(Date.parse(pilotStartedAt)) + trialDays * discussionDayMs;
   const completedDays = new Set(successes.map(({ startedAt }) => dayStart(Date.parse(startedAt)))).size;
   const hasBackfill = visibleItems.some(({ publishedAtEstimated }) => publishedAtEstimated === false);
@@ -174,6 +181,7 @@ function projectFeed(snapshot: Snapshot) {
   return {
     status,
     items: visibleItems,
+    searchedDays,
     lastCollectedAt,
     lastSearch: searchCounts(latestRun),
     providers: reports?.tavily && reports?.serpapi ? {

@@ -54,6 +54,7 @@ type RedditSnapshot = {
   nextCollectedAt: number | null;
   coverageLimited?: boolean;
   collectionStarted?: boolean;
+  searchedDays?: string[];
   trial: { completedDays: number; totalDays: number; completedRuns?: number; totalRuns?: number; ended?: boolean } | null;
   preview: boolean;
 };
@@ -282,6 +283,7 @@ export default function Dashboard({ publishedIssues, activity }: {
       items: isAnalysis ? [...(talkActivity?.snapshot?.items ?? []), ...(xSnapshot?.items ?? []),
         ...(redditResult?.snapshot?.items ?? [])] : [],
       available,
+      redditSearchedDays: redditResult?.snapshot?.searchedDays,
     };
   }, [isAnalysis, talkActivity, redditResult, xSnapshot, xFailed]);
   const readingHome = view === "today";

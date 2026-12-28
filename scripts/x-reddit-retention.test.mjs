@@ -205,6 +205,21 @@ test("Reddit resumes after a long pause without extra queries or reintroducing e
 
 const readX = async () => (await x.GET(new Request(local))).json();
 const readReddit = async () => (await reddit.GET(new Request(local))).json();
+test("only successful Reddit searches mark the preceding complete UTC day, once per date", async () => {
+  const run = (age, status, completedSearches) => ({
+    status, startedAt: ago(age), finishedAt: ago(age), completedSearches, private: "hidden",
+  });
+  await store.put(redditPath, JSON.stringify({ items: [], runs: [
+    run(cutoff, "success", 7), run(5 * day, "success"), run(4 * day, "success", 0),
+    run(3 * day, "quota-paused", 2), run(2 * day, "failed", 1), run(day, "running", 1),
+    run(day / 2, "success", 4), run(0, "success", 7),
+  ] }));
+  const result = await readReddit();
+  assert.deepEqual(result.searchedDays, ["2027-01-03"]);
+  assert.equal(result.runs, undefined);
+  assert.ok(!JSON.stringify(result).includes("hidden"));
+});
+
 const seedReddit = async () => {
   const item = {
     source: "reddit", id: "reddit:abc", url: "https://www.reddit.com/r/NervosNetwork/comments/abc/",

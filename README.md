@@ -24,7 +24,7 @@ From a dated issue, use **Older issue** or **Newer issue** at the foot of the pa
 
 Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Topics** and briefing link for that UTC day. Choose **Peak day** to investigate a spike. Use the left and right arrow keys on the chart to move one day at a time. The rightmost column returns to the latest day. Both headings show the selected date in gray. **Read briefing** appears below **Hot Topics** when an issue is available. On a phone, tap the compact mood and topic preview to reach the details.
 
-- **Stacked bars** show the recorded counts by source. Toggle a source to change the chart and its peak day. Published mood and topics keep their original sample.
+- **Stacked bars** show the recorded counts by source. Toggle a source to change the chart and its peak day. Published mood and topics keep their original sample. For Reddit, **0** means no threads were recorded. **—** means the count is unknown. We skip daily changes when a zero is based on search results alone.
 - **Gaps** mean coverage is missing. A date with no published analysis can still have a briefing. Earlier snapshots are readable individually. Comparable rankings and mood trends begin with three-group Telegram coverage on Dec 18, 2026. The trend chart appears after 30 calendar days.
 - **Ecosystem Breakdown** counts stories by category. **Telegram Participation** compares messages with distinct senders. **Price & Sentiment** pairs CKB's close with the difference between positive and negative opinion shares. **Developer Momentum** follows [CKB Pulse](https://pulse.lusocryptolabs.com/digest?p=month&lang=en) over its own rolling 30 days.
 

@@ -181,13 +181,14 @@ const reportHints = {
   daily: "Sort by a column or open a date to read its briefing. Bars share a scale within each column. A dash means no data.",
 };
 
-export function Analysis({ issues, activity, items, available, xLoading, redditLoading, forumLoading }: {
+export function Analysis({ issues, activity, items, available, redditSearchedDays, xLoading, redditLoading, forumLoading }: {
   issues: readonly PublishedDiscussionSummary[];
   activity: DeveloperActivitySnapshot | null;
   items: readonly Topic[];
   available: readonly SourceId[];
   xLoading: boolean;
   redditLoading: boolean;
+  redditSearchedDays?: readonly string[];
   forumLoading: boolean;
 }) {
   const { report } = useAnalysisControls();
@@ -203,7 +204,7 @@ export function Analysis({ issues, activity, items, available, xLoading, redditL
   const sources = [...available];
   if (telegramSummaries.some(summary => summary.date === end)) sources.push("telegram");
   const loading = xLoading || redditLoading || forumLoading;
-  const period = { end, days, issues, items, loading, available: sources, partialTelegram } as const;
+  const period = { end, days, issues, items, loading, available: sources, partialTelegram, redditSearchedDays } as const;
   return (
     <AnalysisSharing start={dates[0]} end={end} loading={loading}>
     <div className={report ? "analysis analysis-report" : "analysis analysis-overview"}>
