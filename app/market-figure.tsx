@@ -3,11 +3,13 @@ import { previousMarketDay } from "../lib/market-change";
 
 type Figure = ReturnType<typeof editionFigures>[number];
 
-export function MarketFigure({ day, figure, newTab }: { day: string; figure: Figure; newTab?: boolean }) {
+export function MarketFigure({ day, figure, newTab, comparisonDay = previousMarketDay(day) }: {
+  day: string; figure: Figure; newTab?: boolean; comparisonDay?: string;
+}) {
   const { label, value, source, description, change } = figure;
-  const comparison = !change ? "Daily change unavailable"
-    : change.direction === "flat" ? "Unchanged from the previous day"
-    : `${change.direction === "up" ? "Up" : "Down"} ${change.amount} from ${previousMarketDay(day)}`;
+  const comparison = !change ? "Change unavailable"
+    : change.direction === "flat" ? "Unchanged from " + comparisonDay
+    : `${change.direction === "up" ? "Up" : "Down"} ${change.amount} from ${comparisonDay}`;
   const title = `${description} · ${day} · ${comparison}`;
   return (
     <a href={source} target={newTab ? "_blank" : undefined} rel="noopener noreferrer"

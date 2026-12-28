@@ -89,7 +89,7 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
 @media print {
   @page newspaper { size: A4 portrait; margin: 9mm; }
   /* Keep the complete newspaper on one sheet regardless of screen size or text zoom. */
-  body:has(> .edition-print, .edition-pair) { min-height: 0; page: newspaper; }
+  body:has(> .edition-print, .edition-pair, .weekly-paper) { min-height: 0; page: newspaper; }
   body:has(> .edition-print) > :not(.edition-print) { display: none !important; }
   .edition-print {
     display: block;

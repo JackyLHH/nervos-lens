@@ -14,9 +14,9 @@ export function editionMarket(day: string) {
   return markets[day] ?? null;
 }
 
-export function editionFigures(day: string) {
+export function editionFigures(day: string, comparisonDay = previousMarketDay(day)) {
   const row = editionMarket(day);
-  const previous = markets[previousMarketDay(day)];
+  const previous = markets[comparisonDay];
   return [
     { label: "CLOSE PRICE", value: row?.closeUsd ? "$" + row.closeUsd.toFixed(5) : "—",
       change: dailyChange(row?.closeUsd, previous?.closeUsd),
@@ -45,4 +45,4 @@ export function editionFiles(issue: PublishedDiscussionSummary, home: boolean) {
   };
 }
 
-export type EditionFiles = ReturnType<typeof editionFiles>;
+export type EditionFiles = ReturnType<typeof editionFiles> & { label?: string };

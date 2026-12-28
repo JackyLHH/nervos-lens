@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { PDFDocument, PageSizes } from 'pdf-lib';
-import { preserveBriefings } from './preserve-briefings.mjs';
+import { preserveBriefings, preserveWeekly } from './preserve-briefings.mjs';
 
 const origin = 'https://nervoslens.top';
 const older = '2026-12-31';
@@ -204,4 +204,81 @@ test('rejects links and unexpected file names before writing or fetching', async
   await writeFile(file(repo, older, 'html'), 'bad');
   await assert.rejects(preserveBriefings(repo, noFetch), /filename/);
   assert.deepEqual(await readdir(other), []);
+});
+
+function weeklySource(dates, options = {}) {
+  const calls = [];
+  const weekly = new Map(dates.map(end => {
+    const fromEnd = offset => new Date(Date.parse(end) + offset * 86_400_000).toISOString().slice(0, 10);
+    const start = fromEnd(-6);
+    const base = origin + '/weekly/Nervos-Weekly-' + end;
+    const days = Array.from({ length: 7 }, (_, i) => ({ date: fromEnd(i - 6), archive: fromEnd(i - 5),
+      x: 1, topics: 2, replies: 3, messages: 4, sample: 10, mood: null }));
+    const label = 'Nervos Weekly · ' + new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', dateStyle: 'medium' })
+      .formatRange(new Date(start), new Date(end)).replace(/\s*–\s*/, '–');
+    const json = JSON.stringify({ publication: 'Nervos Lens', edition: 'Nervos Weekly', start, end,
+      generatedAt: next(end) + 'T03:00:00Z', lead: { headline: 'A story' }, highlights: [], telegram: ['News'],
+      coverage: 'Partial', downloads: { pdf: base + '.pdf', jpg: base + '.jpg', markdown: base + '.md' },
+      metrics: { days, participants: 4, sentiment: { start, end, sample: 10, mood: null, sources: ['x'], topics: [] } },
+      ...options.json });
+    const md = '# ' + label + '\n\nReporting window (UTC) · ' + start + ' to ' + end + ' inclusive\n'
+      + '\n## A story\n\n## Community Sentiment\n\n## Ecosystem Digest\n';
+    return [end, { json, label, md }];
+  }));
+  const editionSha256 = Object.fromEntries([...weekly].map(([end, { json }]) =>
+    [end, options.hash ?? createHash('sha256').update(json).digest('hex')]));
+  async function fetcher(url) {
+    assert.ok(url.startsWith(origin + '/weekly/'));
+    calls.push(url);
+    if (url.endsWith('/briefings.json')) return Response.json({ version: 1, dates, editionSha256 });
+    const [, end, ext] = url.match(/Nervos-Weekly-(\d{4}-\d\d-\d\d)\.(json|md|pdf)$/);
+    const { json, label, md } = weekly.get(end);
+    if (ext === 'md') return new Response(options.markdown ?? md, { headers: { 'Content-Type': 'text/plain' } });
+    if (ext === 'json') return new Response(json, { headers: { 'Content-Type': 'application/json' } });
+    const pdf = await PDFDocument.create();
+    pdf.setTitle(options.title ?? label);
+    pdf.addPage(PageSizes.A4);
+    return new Response(await pdf.save(), { headers: { 'Content-Type': 'application/pdf' } });
+  }
+  return { fetcher, calls };
+}
+
+test('Weekly preserves the Sunday bundle, catches gaps and revisions, and coexists with Daily', async t => {
+  const repo = await checkout(t);
+  const first = '2026-12-27', later = '2027-01-03';
+  const dir = join(repo, 'weekly', path(first));
+  await preserveBriefings(repo, source([older]).fetcher);
+  const daily = await readFile(file(repo, older, 'json'));
+  const initial = weeklySource([later, first]);
+  assert.deepEqual((await preserveWeekly(repo, initial.fetcher, first)).changed, [first]);
+  assert.equal(initial.calls.length, 4);
+  const json = await readFile(join(dir, 'Nervos-Weekly-' + first + '.json'));
+  const analysis = JSON.parse(await readFile(join(dir, 'analysis.json')));
+  assert.equal(analysis.editionSha256, createHash('sha256').update(json).digest('hex'));
+  assert.equal(analysis.participants, 4);
+  const repeat = weeklySource([first]);
+  assert.deepEqual((await preserveWeekly(repo, repeat.fetcher, first)).changed, []);
+  assert.equal(repeat.calls.length, 1);
+  await rm(join(dir, 'analysis.json'));
+  assert.deepEqual((await preserveWeekly(repo, weeklySource([later, first]).fetcher, later)).changed, [later, first]);
+  const correction = weeklySource([first], { json: { coverage: 'Updated' } });
+  assert.deepEqual((await preserveWeekly(repo, correction.fetcher, later)).changed, [first]);
+  assert.equal(JSON.parse(await readFile(join(dir, 'analysis.json'))).coverage, 'Updated');
+  assert.match(await readFile(join(repo, 'weekly/README.md'), 'utf8'), /2027\/01\/2027-01-03/);
+  await preserveBriefings(repo, () => assert.fail(), true);
+  assert.match(await readFile(join(repo, 'README.md'), 'utf8'), /\[Browse Nervos Weekly\]\(weekly\/\)/);
+  assert.deepEqual(await readFile(file(repo, older, 'json')), daily);
+});
+
+test('Weekly rejects mismatched dates, checksums, private data, and unsafe output folders', async t => {
+  const repo = await checkout(t);
+  const date = '2026-12-27';
+  for (const options of [{ hash: '0'.repeat(64) }, { title: 'Another week' }, { json: { start: date } },
+    { json: { rawMessages: [] } }, { json: { telegram: ['chat_id: 123'] } }, { markdown: '# Wrong issue' }]) {
+    await assert.rejects(preserveWeekly(repo, weeklySource([date], options).fetcher, date));
+  }
+  await assert.rejects(preserveWeekly(repo, weeklySource(['2026-12-26']).fetcher, date));
+  assert.deepEqual(await readdir(repo), []);
+  await symlink(await checkout(t), join(repo, 'weekly'));
+  await assert.rejects(preserveWeekly(repo, () => assert.fail(), date), /Unsafe/);
 });

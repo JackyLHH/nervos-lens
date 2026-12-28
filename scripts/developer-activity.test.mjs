@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isEditionActivity, parseDeveloperActivity } from "../lib/developer-activity.ts";
+import { isEditionActivity, parseDeveloperActivity, weeklyDeveloperActivity } from "../lib/developer-activity.ts";
 import { appendIssue } from "./validate-discussion-summary.mjs";
 
 function state() {
@@ -32,6 +32,21 @@ test("retains the 24-hour Pulse order and distinguishes independent owners from 
   assert.equal(result.news[0].organisation, null);
   assert.equal(result.news[0].description, "New on Fiber.");
   assert.doesNotMatch(JSON.stringify(result), /avatar/);
+});
+
+test("weekly edition shows two frozen rankings and eight projects without daily descriptions", () => {
+  const data = state();
+  const weekly = weeklyDeveloperActivity({
+    asOf: data.now, source: "https://pulse.lusocryptolabs.com/digest?p=week&lang=en",
+    rankings: { ...data.leaders.day, reviewers: [["reviewer", 10]], merged: [["other", 2]] },
+    news: Array.from({ length: 10 }, (_, i) => ({ name: "team/item-" + i, desc: "Only for Daily." })),
+    groups: Object.fromEntries(data.repos.map(row => [row.name, row.group])),
+  });
+  assert.equal(weekly.asOf, data.now);
+  assert.deepEqual(weekly.week, parseDeveloperActivity(data).day);
+  assert.equal(weekly.news.length, 8);
+  assert.equal(weekly.news[7].repo, "team/item-7");
+  assert(weekly.news.every(row => row.description === ""));
 });
 
 test("returns only the daily top five and four newest distinct projects in the daily panel", () => {

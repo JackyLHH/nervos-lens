@@ -22,6 +22,8 @@ import { PlatformIcon, SourceStats, TelegramSourceStats, XSourceStats, type Coll
 import { LensMark, ReadingTools } from "./press-tools";
 import { TelegramSummary } from "./telegram-summary";
 import { TodayOverview } from "./today";
+import { EditionSwitch, selectedWeeklyIssue, WeeklyArchive, WeeklyOverview, WeeklyUnavailable } from "./weekly";
+import { weeklyFilesFor } from "../lib/weekly";
 import { TopicList } from "./topic-list";
 import { XFeed } from "./x-feed";
 import "./discussions-preview.css";
@@ -65,7 +67,7 @@ const feedTitles = {
 } as const;
 
 const navigation = [
-  ["today", "Nervos Today"],
+  ["today", "Briefings"],
   ["feed", "Discussions"],
   ["analysis", "Analysis"],
   ["digest", "Archive"],
@@ -139,13 +141,19 @@ export default function Dashboard({ publishedIssues, activity }: {
   const view: View = requestedView === "event" ? "event" : navigation.find(([id]) => id === requestedView)?.[0] ?? "today";
   const requestedDay = params.get("day");
   const isDigest = view === "digest";
+  const weeklySelected = params.get("edition") === "weekly" && (view === "today" || (isDigest && requestedDay === null));
+  const readingWeekly = view === "today" && weeklySelected;
+  const pinnedWeek = readingWeekly && params.has("week");
+  const weeklyIssue = readingWeekly ? selectedWeeklyIssue(params.getAll("week")) : undefined;
+  const weeklyFiles = weeklyIssue ? weeklyFilesFor(weeklyIssue) : null;
   const isArchivedEvent = view === "event" && requestedDay !== null;
   const isAnalysis = view === "analysis";
   const needsLiveSources = view === "feed" || isAnalysis || (view === "event" && !isArchivedEvent);
   const requestedSource = params.get("source");
   const sourceId = isSource(requestedSource) ? requestedSource : "all";
   const report = isAnalysis ? readReport(params.get("report")) : null;
-  const pageLabel = report ? reports[report]
+  const briefingLabel = readingWeekly ? (pinnedWeek && weeklyFiles?.label) || "Nervos Weekly" : "Nervos Today";
+  const pageLabel = view === "today" ? briefingLabel : report ? reports[report]
     : view === "feed" && sourceId !== "all" ? feedTitles[sourceId]
       : navigation.find(([id]) => view === id)?.[1] ?? "Story";
   const isAllFeed = view === "feed" && sourceId === "all";
@@ -277,8 +285,9 @@ export default function Dashboard({ publishedIssues, activity }: {
     };
   }, [isAnalysis, talkActivity, redditResult, xSnapshot, xFailed]);
   const readingHome = view === "today";
-  const readingIssue = readingHome ? publishedSummary : isDigest && requestedDay
+  const readingIssue = readingHome && !readingWeekly ? publishedSummary : isDigest && requestedDay
     ? siteIssues.find(issue => issue.windowEnd.slice(0, 10) === requestedDay) : null;
+  const readingFiles = weeklyFiles ?? (readingIssue ? editionFiles(readingIssue, readingHome) : null);
   const overviewTopics = useMemo(
     () => [...(snapshot?.items ?? []), ...(xSnapshot?.items ?? [])],
     [snapshot, xSnapshot],
@@ -352,6 +361,12 @@ export default function Dashboard({ publishedIssues, activity }: {
       setTalkMode("active");
     }
     go("feed", { source });
+  }
+
+  function navigationHref(id: View) {
+    if (id === "today") return weeklySelected ? "/?edition=weekly" : "/";
+    if (id === "digest" && weeklySelected) return "/?view=digest&edition=weekly";
+    return "/?view=" + id;
   }
 
   function renderFeedToolbar(displayOptions?: ReactNode) {
@@ -501,26 +516,33 @@ export default function Dashboard({ publishedIssues, activity }: {
           <nav className="side-rail" aria-label="Main navigation">
             <div className="section-navigation">
               {navigation.map(([id, label]) => (
-                <Link key={id} href={id === "today" ? "/" : "/?view=" + id} prefetch={false}
+                <Link key={id} href={navigationHref(id)} prefetch={false}
                   className="section-button" aria-label={label}
                   aria-current={view === id || (view === "event" && id === (isArchivedEvent ? "digest" : "today")) ? "page" : undefined}
                   onNavigate={event => {
+                    if (weeklySelected && (id === "today" || id === "digest")) return;
                     event.preventDefault();
                     if (id === "feed") openFeed();
                     else go(id);
                   }}>
-                  {id === "today" ? <><span>Nervos </span>Today</> : label}
+                  {label}
                 </Link>
               ))}
             </div>
           </nav>
-          <ReadingTools files={readingIssue ? editionFiles(readingIssue, readingHome) : null} />
+          <ReadingTools files={readingFiles} />
         </div>
       </header>
 
       <div className="workspace">
         <main id="main" tabIndex={-1} className="main-content newsprint" data-view={view} key={view}>
-          {(view === "today" || (view === "event" && !isArchivedEvent && !event)) && (
+          {((view === "today" && !pinnedWeek) || (isDigest && requestedDay === null)) && (
+            <EditionSwitch active={weeklySelected} archive={isDigest} />
+          )}
+          {readingWeekly && (weeklyIssue
+            ? <WeeklyOverview issue={weeklyIssue} key={weeklyIssue.end} issues={issues} archived={pinnedWeek} />
+            : <WeeklyUnavailable />)}
+          {((readingHome && !readingWeekly) || (view === "event" && !isArchivedEvent && !event)) && (
             <TodayOverview issues={issues} activity={activity} />
           )}
 
@@ -593,7 +615,7 @@ export default function Dashboard({ publishedIssues, activity }: {
           )}
 
           {(isDigest || (isArchivedEvent && !event)) && (
-            <DailyDigest issues={issues} day={requestedDay} />
+            weeklySelected ? <WeeklyArchive /> : <DailyDigest issues={issues} day={requestedDay} />
           )}
 
         </main>

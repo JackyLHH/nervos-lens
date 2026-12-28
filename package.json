@@ -7,6 +7,7 @@
   },
   "scripts": {
     "editions": "node scripts/render-editions.mjs",
+    "weekly:preview": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/render-weekly.mjs",
     "predev": "npm run editions",
     "prebuild": "npm run editions",
     "dev": "next dev",

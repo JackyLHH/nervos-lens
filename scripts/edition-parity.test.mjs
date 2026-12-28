@@ -5,6 +5,7 @@ import { build } from "esbuild";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { editionKey } from "./edition-assets.mjs";
+import { aggregateSentiment } from "./community-sentiment.mjs";
 
 // Exercise the production renderer and reader with two consecutive issues.
 const { outputFiles } = await build({
@@ -35,6 +36,24 @@ function issue(daysAgo, name) {
     },
   };
 }
+
+test("Daily shows one day's sentiment and retains the week for Weekly", () => {
+  const row = issue(0, "daily");
+  const day = row.windowStart.slice(0, 10);
+  const prior = issue(1, "prior").windowStart.slice(0, 10);
+  const sentiment = aggregateSentiment({ end: day, items: [day, prior].map(date => ({
+    day: date, source: "nervos-talk", id: date, topics: [date === day ? "Fiber" : "Weekly only"],
+    sentiment: null, sentimentTarget: "ecosystem",
+  })) });
+  const daily = { ...row, sentiment };
+  const [entry] = editions(end, { issues: [daily] }).entries;
+  assert.ok(entry.json.sentiment.week.topics.some(topic => topic.name === "Weekly only"));
+  for (const output of [entry.markup(), dailyBriefingMarkdown(daily)]) {
+    assert.equal(output.match(/Community Mood/g)?.length, 1);
+    assert.match(output, /Fiber/);
+    assert.doesNotMatch(output, /Weekly only|Past 7 days|mood-window/);
+  }
+});
 
 test("Archive renders the reader and both menus use the selected issue's downloads", () => {
   const older = issue(1, "earlier");

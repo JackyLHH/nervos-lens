@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CommunitySentiment, SentimentWindow } from "../lib/community-sentiment";
+import type { SentimentWindow } from "../lib/community-sentiment";
 import type { DiscussionContext } from "../lib/discussion-notes";
 import { TopicDialog, type TopicSelection } from "./discussion-notes";
 
@@ -53,22 +53,15 @@ function Period({ period, label, showHelp, context, openTopic }: {
   );
 }
 
-export function SentimentColumn({ data, showHelp, context }: {
-  data: CommunitySentiment; showHelp: boolean; context?: DiscussionContext;
+export function SentimentColumn({ period, label, showHelp, context }: {
+  period: SentimentWindow; label: "Today" | "This week"; showHelp: boolean; context?: DiscussionContext;
 }) {
   const [selection, setSelection] = useState<TopicSelection | null>(null);
   return (
     <>
       <aside className="sentiment-column" aria-label="Community Sentiment">
         <h2>Community Sentiment</h2>
-        <div className="sentiment-switch" role="group" aria-label="Reporting period">
-          <label><input type="radio" name="mood-window" value="day" defaultChecked />Today</label>
-          <label><input type="radio" name="mood-window" value="week" />Past 7 days</label>
-        </div>
-        <div className="sentiment-periods">
-          <Period label="Today" period={data.today} showHelp={showHelp} context={context} openTopic={setSelection} />
-          <Period label="Past 7 days" period={data.week} showHelp={showHelp} context={context} openTopic={setSelection} />
-        </div>
+        <Period label={label} period={period} showHelp={showHelp} context={context} openTopic={setSelection} />
       </aside>
       {selection && <TopicDialog topic={selection} onClose={() => setSelection(null)} />}
     </>
