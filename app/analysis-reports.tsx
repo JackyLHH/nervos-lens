@@ -22,12 +22,13 @@ function MomentumRanking({ ranking, list, peak }: {
   peak: number;
 }) {
   const project = list === "repos";
+  const label = project ? "Most active projects" : "Most active people";
   return <div className="momentum-board">
     <div className="momentum-labels">
-      <h3>{project ? "Projects" : "People"}</h3>
+      <h3>{label}</h3>
       <span>Updates</span>
     </div>
-    {ranking.length ? <ol className="momentum-ranking" data-list={list} aria-label={project ? "Most active projects" : "Most active people"}>
+    {ranking.length ? <ol className="momentum-ranking" data-list={list} aria-label={label}>
       {ranking.map(({ name, updates }, i) => {
         const [owner, repo] = name.split("/");
         const href = pulse + (project ? "?repo=" : "?person=") + encodeURIComponent(name) + "&lang=en";

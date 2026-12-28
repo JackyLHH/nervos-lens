@@ -63,6 +63,10 @@
     .momentum-ranking { grid-row: 2 / -1; }
   }
 }
+@container report-chart (23rem <= width < 31rem) {
+  .momentum-labels { align-items: flex-end; flex-wrap: nowrap; }
+  .momentum-labels h3 { max-width: 13ch; }
+}
 .momentum-ranking a {
   display: grid;
   grid-template-columns: 1.25rem minmax(0, 1fr) auto;
