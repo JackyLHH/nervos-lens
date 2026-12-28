@@ -108,8 +108,13 @@ export async function checkArtwork(file) {
   return { gitBlobSha, bytes: png.length };
 }
 
-export async function checkPublication(files, changed) {
+export async function checkPublication(files, changed, editions) {
   const expected = ["data/discussion-summary.json", ...files.add, ...files.remove];
+  if (editions && changed.includes("data/project-registry.json")) {
+    const { checkRegistryPublication, registryPath } = await import("./project-registry.mjs");
+    await checkRegistryPublication(editions.base, editions.candidate);
+    expected.push(registryPath);
+  }
   if (!isDeepStrictEqual([...changed].sort(), expected.sort())) {
     throw new Error("Expected exactly these daily publication files: " + expected.join(", "));
   }
@@ -137,12 +142,13 @@ async function main([command, first, second]) {
   if (command !== "--plan" && command !== "--check") {
     throw new Error("Use --prompt <issue>, --verify <png> or --plan|--check <base archive> <candidate archive>.");
   }
-  const files = publicationFiles(await json(first), await json(second));
+  const base = await json(first), candidate = await json(second);
+  const files = publicationFiles(base, candidate);
   if (command === "--check") {
     process.stdin.setEncoding("utf8");
     let paths = "";
     for await (const chunk of process.stdin) paths += chunk;
-    await checkPublication(files, paths.split("\0").filter(Boolean));
+    await checkPublication(files, paths.split("\0").filter(Boolean), { base, candidate });
   }
   console.log(JSON.stringify(files));
 }

@@ -30,7 +30,7 @@ Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Top
 
 | Full report | What to look for |
 | --- | --- |
-| [Project Spotlight](https://nervoslens.top/?view=analysis&report=projects) | Search names and aliases, compare mentions and open supporting coverage. |
+| [Project Spotlight](https://nervoslens.top/?view=analysis&report=projects) | Search the [permanent project directory](data/project-registry.json) for matches in the latest 60 UTC days. The [daily review](docs/operations.md#project-discovery) adds verified projects and aliases, then earlier mentions in the window count too. |
 | [Forum Follow-ups](https://nervoslens.top/?view=analysis&report=forum) | The overview groups replies by topic. Search individual replies by date, author, thread or available excerpt in the report. |
 | [What to Watch](https://nervoslens.top/?view=analysis&report=watch) | Filter developments by status and open a timeline with sources. |
 | [Daily Figures](https://nervoslens.top/?view=analysis&report=daily) | Compare activity, coverage, prices and mood in sortable tables. Expand date ranges to inspect gaps. Recorded zeroes stay visible. |

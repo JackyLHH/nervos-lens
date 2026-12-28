@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import registry from '../data/project-registry.json' with { type: 'json' };
 import { preserveAnalysis } from './preserve-analysis.mjs';
 
 const day = '2026-12-18', now = Date.parse('2026-12-19T00:45:00Z');
@@ -54,8 +55,46 @@ async function fixture(t) {
     return Response.json({ ...api[path], status: 'active', lastCollectedAt: edition.windowEnd });
   };
   const run = (issues = [], fetch = fetcher) => preserveAnalysis(repo, fetch, { now, issues });
-  return { repo, put, read, run, output, calls };
+  return { repo, put, read, run, output, calls, fetcher };
 }
+
+test('published mode recognizes later additions and leaves archived days unchanged', async t => {
+  const { repo, put, read, output, fetcher } = await fixture(t);
+  const added = { day, name: 'ArchiveFixture', aliases: ['ArchiveBeta'], sources: [url] };
+  const published = { ...registry, entries: [...registry.entries, added] };
+  const requests = [];
+  const fetchPublished = async (uri, options) => {
+    if (!uri.startsWith('https://raw.githubusercontent.com/')) return fetcher(uri, options);
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.cache, 'no-store');
+    requests.push(uri);
+    return Response.json(published);
+  };
+  await put({ ...edition, telegram: { ...edition.telegram, paragraphs: ['ArchiveBeta', 'ArchiveFixture'] } });
+  const run = () => preserveAnalysis(repo, fetchPublished, { now, issues: [], published: true });
+  assert.deepEqual((await run()).changed, [day]);
+  assert.deepEqual((await read()).projectMentions, { PagePay: 2, ArchiveFixture: 1 });
+  const before = await readFile(output);
+  published.entries.push({ day, name: 'AnotherFixture', aliases: [], sources: [url] });
+  assert.deepEqual((await run()).changed, []);
+  assert.deepEqual(await readFile(output), before);
+  assert.deepEqual(requests, ['https://raw.githubusercontent.com/JackyLHH/nervos-lens/main/data/project-registry.json']);
+});
+
+test('a failed, truncated or conflicting published registry never freezes incomplete counts', async t => {
+  const { repo, put, run, output } = await fixture(t);
+  await run();
+  const before = await readFile(output);
+  await put({ ...edition, market: null });
+  for (const response of [
+    new Response(null, { status: 503 }),
+    Response.json({ ...registry, seed: registry.seed.slice(1) }),
+    Response.json({ ...registry, entries: [...registry.entries, { day, name: 'ArchiveFixture', aliases: ['PagePay'], sources: [url] }] }),
+  ]) {
+    await assert.rejects(preserveAnalysis(repo, async () => response, { now, issues: [], published: true }), /project registry/);
+    assert.deepEqual(await readFile(output), before);
+  }
+});
 
 test('UTC aggregates use public edition and frozen counts without persisting evidence', async t => {
   const { read, run, calls } = await fixture(t);

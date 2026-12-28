@@ -1,50 +1,44 @@
+import registry from "../data/project-registry.json" with { type: "json" };
 import type { SourceId, Topic } from "./briefing";
 import type { AnalysisWindow } from "./analysis";
 import type { PublishedDiscussionSummary } from "./discussion-summary";
 import type { TelegramDailySummary } from "./today-content";
 import type { TopicDay } from "./discussion-notes";
 
-// One name per project, followed by known handles, spellings and translations.
-// Omit ambiguous terms such as "Fiber", "CKB", "Spark" and "Held".
-const projects = [
-  ["Bitcoin Light", "BitcoinLightApp"], ["CapKey"], ["Cartly"], ["CellCat", "暖暖猫舍"],
-  ["CellGuard"], ["CellScript"], ["CellSweep"], ["Cellula"], ["CKAutomata", "CK Automata"],
-  ["CKBadger"], ["CKBolt", "CKBoltNetwork"], ["CKB ClearSign"], ["CKB Cycle Tools"],
-  ["CKB Funding Tracker", "CKB 资助追踪器"], ["CKB IDL"], ["CKB KeyWay"], ["CKB Mines"],
-  ["CKB Pulse"], ["Ckbup"], ["CrowdCell"], ["Crowdcue"], ["EasyO"], ["ed25519-ccc"],
-  ["Fiber Claim Cell"], ["FiberCircle"], ["FiberContinuity"], ["FiberNuts"], ["Fiber Studio Mobile", "Fiber Studio"],
-  ["FiberStream Pay"], ["FiberTap"], ["FiberVPN"], ["Fibup"], ["Force Bridge"], ["Godwoken"],
-  ["Holdem Bulls"], ["iCKB"], ["KeyMe"], ["MeterNet"], ["MoniMkt"], ["Nervape", "Nervapes"],
-  ["Nervos Brain"], ["Nervos Lens"], ["Neuron Wallet"], ["Noir CKB"], ["Omiga"], ["Oppalix"],
-  ["Oracell"], ["PagePay"], ["PayDuo"], ["PayMOD"], ["Pocket Node", "PocketNodeCKB"],
-  ["Proba"], ["Quantum Purse"], ["QuotaCell", "Quota Cell"], ["RetryToll"], ["ReuseLoop"],
-  ["Rosen Bridge"], ["Scryve", "ScryveHQ"], ["Seedsong", "种子唱片"], ["ServiceSeal"],
-  ["ShareCut"], ["Sigsheet"], ["Swiftlet"], ["TalkDID"], ["TaskFiber"], ["TicoWorld"],
-  ["Tranfr"], ["Trycove"], ["Twine"], ["UTXO Global"], ["UTXOPlay"], ["Vowd"], ["zk-Lock"],
-];
-export const projectNames: readonly string[] = projects.map(([name]) => name);
+// Keep project identity independent of the feed window. A later entry can
+// add aliases to an existing canonical name without renaming its old mentions.
+export const normalizeProjectText = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[\s‐‑–—-]+/gu, " ").trim();
 
-const normalize = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[\s‐‑–—-]+/gu, " ").trim();
-const aliases = new Map<string, string>();
-for (const project of projects) {
-  for (const alias of project) {
-    const text = normalize(alias);
-    aliases.set(text, project[0]);
-    aliases.set(text.replaceAll(" ", ""), project[0]);
+function projectIndex(data: typeof registry) {
+  const projects = [...data.seed, ...data.entries.map(({ name, aliases }) => [name, ...aliases])];
+  const aliases = new Map<string, string>();
+  for (const project of projects) {
+    for (const alias of project) {
+      const text = normalizeProjectText(alias);
+      aliases.set(text, project[0]);
+      aliases.set(text.replaceAll(" ", ""), project[0]);
+    }
   }
+
+  // A name can adjoin Chinese text. A substring of another identifier is not
+  // a mention. Match longer names first and ignore URLs printed in a summary.
+  const boundary = String.raw`[^\p{L}\p{M}\p{N}_]|\p{Script=Han}`;
+  const terms = [...aliases.keys()].sort((a, b) => b.length - a.length)
+    .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const mentions = new RegExp("(?:^|" + boundary + ")(" + terms + ")(?=$|" + boundary + ")", "gu");
+
+  function identify(value: string) {
+    const text = normalizeProjectText(value.replace(/(?:https?:\/\/|www\.)\S+/giu, " "));
+    return new Set(Array.from(text.matchAll(mentions), m => aliases.get(m[1])!));
+  }
+  return { aliases, identify, names: [...new Set(projects.map(([name]) => name))] };
 }
 
-// A name can adjoin Chinese text. A substring of another identifier is not
-// a mention. Match longer names first and ignore URLs printed in a summary.
-const boundary = String.raw`[^\p{L}\p{M}\p{N}_]|\p{Script=Han}`;
-const terms = [...aliases.keys()].sort((a, b) => b.length - a.length)
-  .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-const mentions = new RegExp("(?:^|" + boundary + ")(" + terms + ")(?=$|" + boundary + ")", "gu");
-
-export function namedProjects(value: string) {
-  const text = normalize(value.replace(/(?:https?:\/\/|www\.)\S+/giu, " "));
-  return new Set(Array.from(text.matchAll(mentions), m => aliases.get(m[1])!));
-}
+const index = projectIndex(registry);
+const aliases = index.aliases;
+export const namedProjects = index.identify;
+export const projectNames: readonly string[] = index.names;
+export const createProjectMatcher = (data: typeof registry) => projectIndex(data).identify;
 
 function postKey(value: string, expected?: SourceId): string | null {
   let url: URL;
@@ -72,7 +66,7 @@ const dayMs = 86_400_000;
 
 export function projectSpotlight(
   items: readonly Topic[], telegram: readonly Pick<TelegramDailySummary, "date" | "paragraphs">[],
-  end: string, days: AnalysisWindow, issues: readonly Report[] = [],
+  end: string, days: AnalysisWindow, issues: readonly Report[] = [], identify = namedProjects,
 ) {
   const stop = Date.parse(end) + dayMs;
   const start = stop - days * dayMs;
@@ -82,7 +76,7 @@ export function projectSpotlight(
   const seen = new Set<string>();
   function record(name: string, date: string, detail: string, source: SourceId, url?: string) {
     const byText = projects.get(name) ?? new Map<string, Match>();
-    const key = date + "/" + normalize(detail);
+    const key = date + "/" + normalizeProjectText(detail);
     const item: Match = byText.get(key) ?? { date, detail, urls: [], sources: new Set<SourceId>() };
     item.sources.add(source);
     if (url) item.urls.push(url);
@@ -95,7 +89,7 @@ export function projectSpotlight(
     if (!detail || !(earliest <= time && time < stop)) return;
     const key = postKey(url, source);
     if (!key || seen.has(key)) return;
-    const names = namedProjects(detail);
+    const names = identify(detail);
     if (!names.size) return;
     seen.add(key);
     for (const name of names) record(name, publishedUTC(time), detail, source, url);
@@ -112,7 +106,7 @@ export function projectSpotlight(
     if (!(earliest <= time && time < stop)) continue;
     const text = new Map<string, string[]>();
     for (const paragraph of paragraphs) {
-      for (const name of namedProjects(paragraph)) {
+      for (const name of identify(paragraph)) {
         text.set(name, [...(text.get(name) ?? []), paragraph]);
       }
     }
@@ -131,7 +125,7 @@ export function projectSpotlight(
     if (date < firstDay || date > end) continue;
     for (const article of issue.highlights) {
       if (!article.urls.some(url => postKey(url))) continue;
-      for (const name of namedProjects(article.detail)) {
+      for (const name of identify(article.detail)) {
         inBriefings.add(name);
         if (!projects.has(name)) projects.set(name, new Map());
       }
@@ -205,7 +199,7 @@ export function projectCoverage(
 // Search can match part of a name or handle. Counting mentions above still
 // uses exact, bounded terms so an abbreviated search never changes totals.
 export function filterProjects(rows: ReturnType<typeof projectSpotlight>["rows"], query: string, platform: string, sort: string) {
-  const part = normalize(query).replace(/^@/, "").replaceAll(" ", "");
+  const part = normalizeProjectText(query).replace(/^@/, "").replaceAll(" ", "");
   const matches = new Set<string>();
   if (part) {
     for (const [alias, canonical] of aliases) {

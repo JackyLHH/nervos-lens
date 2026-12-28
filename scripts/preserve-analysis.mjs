@@ -2,8 +2,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import archive from '../data/discussion-summary.json' with { type: 'json' };
+import bundledRegistry from '../data/project-registry.json' with { type: 'json' };
 import { activityDays, forumFollowUps } from '../lib/analysis-activity.ts';
 import { analysisStart, analysisWindowDays, editionBreakdown, reportingDates } from '../lib/analysis.ts';
 import { isCommunitySentiment } from '../lib/community-sentiment.ts';
@@ -11,12 +12,29 @@ import { isDiscussionNotes, questionHistory } from '../lib/discussion-notes.ts';
 import { discussionSummaryCategories } from '../lib/discussion-summary-categories.ts';
 import { isDailyActivity } from '../lib/discussion-summary-sources.ts';
 import { discussionDayMs, discussionRetentionDays } from '../lib/discussion-window.ts';
-import { projectSpotlight } from '../lib/project-spotlight.ts';
+import { createProjectMatcher, projectSpotlight } from '../lib/project-spotlight.ts';
 import { siteOrigin } from '../lib/site-origins.ts';
+import { validateRegistry } from './project-registry.mjs';
 
 const paths = { x: '/api/grok-x/published', reddit: '/api/reddit', 'nervos-talk': '/api/nervos-talk?scope=activity' };
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const count = n => Number.isSafeInteger(n) && n >= 0;
+
+// The weekly agent is bundled once. Refresh its data without fetching executable code.
+async function publishedMatcher(fetcher) {
+  try {
+    const response = await fetcher('https://raw.githubusercontent.com/JackyLHH/nervos-lens/main/data/project-registry.json',
+      { method: 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30_000) });
+    if (!response.ok) throw new Error();
+    const registry = await response.json();
+    if (!isDeepStrictEqual(registry.seed, bundledRegistry.seed)
+      || !isDeepStrictEqual(registry.entries.slice(0, bundledRegistry.entries.length), bundledRegistry.entries)) throw new Error();
+    validateRegistry(registry);
+    return createProjectMatcher(registry);
+  } catch {
+    throw new Error('Cannot verify the published project registry. Retry preserve-analysis.');
+  }
+}
 
 async function feed(source, fetcher) {
   const url = siteOrigin + paths[source];
@@ -133,7 +151,7 @@ function dailyFile(entry, activity, observed, stories, projects, followUps, feed
   };
 }
 
-export async function preserveAnalysis(repo, fetcher = fetch, { now = Date.now(), issues = archive.issues } = {}) {
+export async function preserveAnalysis(repo, fetcher = fetch, { now = Date.now(), issues = archive.issues, published = false } = {}) {
   const root = resolve(repo);
   if (!(await lstat(root)).isDirectory()) throw new Error('Unsafe archive directory.');
   const end = new Date(now - discussionDayMs).toISOString().slice(0, 10);
@@ -162,6 +180,7 @@ export async function preserveAnalysis(repo, fetcher = fetch, { now = Date.now()
     pending.push({ ...entry, path });
   }
   if (!pending.length) return { changed: [] };
+  const identify = published ? await publishedMatcher(fetcher) : undefined;
   const feeds = Object.fromEntries(await Promise.all(Object.keys(paths).map(async s => [s, await feed(s, fetcher)])));
   const items = Object.values(feeds).flatMap(data => data.items);
   const telegram = pending.map(e => e.summary).filter(Boolean);
@@ -170,7 +189,7 @@ export async function preserveAnalysis(repo, fetcher = fetch, { now = Date.now()
   const activity = activityDays(items, telegram, ...args, feeds.reddit.status === 'active' && !feeds.reddit.coverageLimited);
   const observed = activityDays(items, [], end, analysisWindowDays);
   const replies = forumFollowUps(items, ...args);
-  const { rows } = projectSpotlight(items, telegram, ...args);
+  const { rows } = projectSpotlight(items, telegram, ...args, identify);
   const breakdown = editionBreakdown(editions, dates);
   const outputs = pending.map(entry => {
     const i = dates.indexOf(entry.day);
@@ -198,5 +217,5 @@ if (import.meta.main) {
     issues = (await response.json()).issues;
     if (!Array.isArray(issues) || !issues.length) throw new Error('No public reporting dates.');
   }
-  console.log(JSON.stringify(await preserveAnalysis(repo, fetch, { issues })));
+  console.log(JSON.stringify(await preserveAnalysis(repo, fetch, { issues, published })));
 }

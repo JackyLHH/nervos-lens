@@ -44,7 +44,7 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
     <section className="analysis-panel project-spotlight" aria-label="Project Spotlight">
       {!expanded && <div className="analysis-heading">
         <h2>Project Spotlight<AnalysisHelp label="About Project Spotlight" href="/?view=methodology#analysis">
-          Each post, reply or daily Telegram summary counts once per project. Open a project to see its sources.
+          We check for new projects daily and count earlier mentions in the same {days}-day window. Each post, reply or daily Telegram summary counts once per project. Open a project to see its sources.
         </AnalysisHelp></h2>
         <span>{days}-day mentions</span>
       </div>}
