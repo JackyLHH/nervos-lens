@@ -1,0 +1,278 @@
+{
+  "seed": [
+    [
+      "Bitcoin Light",
+      "BitcoinLightApp"
+    ],
+    [
+      "CapKey"
+    ],
+    [
+      "Cartly"
+    ],
+    [
+      "CellCat",
+      "暖暖猫舍"
+    ],
+    [
+      "CellGuard"
+    ],
+    [
+      "CellScript"
+    ],
+    [
+      "CellSweep"
+    ],
+    [
+      "Cellula"
+    ],
+    [
+      "CKAutomata",
+      "CK Automata"
+    ],
+    [
+      "CKBadger"
+    ],
+    [
+      "CKBolt",
+      "CKBoltNetwork"
+    ],
+    [
+      "CKB ClearSign"
+    ],
+    [
+      "CKB Cycle Tools"
+    ],
+    [
+      "CKB Funding Tracker",
+      "CKB 资助追踪器"
+    ],
+    [
+      "CKB IDL"
+    ],
+    [
+      "CKB KeyWay"
+    ],
+    [
+      "CKB Mines"
+    ],
+    [
+      "CKB Pulse"
+    ],
+    [
+      "Ckbup"
+    ],
+    [
+      "CrowdCell"
+    ],
+    [
+      "Crowdcue"
+    ],
+    [
+      "EasyO"
+    ],
+    [
+      "ed25519-ccc"
+    ],
+    [
+      "Fiber Claim Cell"
+    ],
+    [
+      "FiberCircle"
+    ],
+    [
+      "FiberContinuity"
+    ],
+    [
+      "FiberNuts"
+    ],
+    [
+      "Fiber Studio Mobile",
+      "Fiber Studio"
+    ],
+    [
+      "FiberStream Pay"
+    ],
+    [
+      "FiberTap"
+    ],
+    [
+      "FiberVPN"
+    ],
+    [
+      "Fibup"
+    ],
+    [
+      "Force Bridge"
+    ],
+    [
+      "Godwoken"
+    ],
+    [
+      "Holdem Bulls"
+    ],
+    [
+      "iCKB"
+    ],
+    [
+      "KeyMe"
+    ],
+    [
+      "MeterNet"
+    ],
+    [
+      "MoniMkt"
+    ],
+    [
+      "Nervape",
+      "Nervapes"
+    ],
+    [
+      "Nervos Brain"
+    ],
+    [
+      "Nervos Lens"
+    ],
+    [
+      "Neuron Wallet"
+    ],
+    [
+      "Noir CKB"
+    ],
+    [
+      "Omiga"
+    ],
+    [
+      "Oppalix"
+    ],
+    [
+      "Oracell"
+    ],
+    [
+      "PagePay"
+    ],
+    [
+      "PayDuo"
+    ],
+    [
+      "PayMOD"
+    ],
+    [
+      "Pocket Node",
+      "PocketNodeCKB"
+    ],
+    [
+      "Proba"
+    ],
+    [
+      "Quantum Purse"
+    ],
+    [
+      "QuotaCell",
+      "Quota Cell"
+    ],
+    [
+      "RetryToll"
+    ],
+    [
+      "ReuseLoop"
+    ],
+    [
+      "Rosen Bridge"
+    ],
+    [
+      "Scryve",
+      "ScryveHQ"
+    ],
+    [
+      "Seedsong",
+      "种子唱片"
+    ],
+    [
+      "ServiceSeal"
+    ],
+    [
+      "ShareCut"
+    ],
+    [
+      "Sigsheet"
+    ],
+    [
+      "Swiftlet"
+    ],
+    [
+      "TalkDID"
+    ],
+    [
+      "TaskFiber"
+    ],
+    [
+      "TicoWorld"
+    ],
+    [
+      "Tranfr"
+    ],
+    [
+      "Trycove"
+    ],
+    [
+      "Twine"
+    ],
+    [
+      "UTXO Global"
+    ],
+    [
+      "UTXOPlay"
+    ],
+    [
+      "Vowd"
+    ],
+    [
+      "zk-Lock"
+    ]
+  ],
+  "entries": [
+    {
+      "day": "2026-12-27",
+      "name": "Cais 7",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11595"
+      ]
+    },
+    {
+      "day": "2026-12-27",
+      "name": "Sorus",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11587",
+        "https://github.com/LusoCryptoLabs/sorus"
+      ]
+    },
+    {
+      "day": "2026-12-27",
+      "name": "CKB Quantum Exposure Index",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11453"
+      ]
+    },
+    {
+      "day": "2026-12-27",
+      "name": "Data.cell",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11526"
+      ]
+    },
+    {
+      "day": "2026-12-27",
+      "name": "fiber_dart",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11556",
+        "https://github.com/Abdulrasheed1729/fiber_dart"
+      ]
+    }
+  ]
+}
