@@ -5,9 +5,17 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-26T01:00:49.432Z";
+export const telegramSummaryUpdatedAt = "2026-12-28T01:22:05.009Z";
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    "date": "2026-12-26",
+    "messageCount": 47,
+    "participantCount": 27,
+    "paragraphs": [
+      "Discussion touched on how to balance long-term technical development with efforts to grow CKB adoption. One question was how many of the project’s original founders are still active."
+    ]
+  },
   {
     "date": "2026-12-25",
     "messageCount": 67,
