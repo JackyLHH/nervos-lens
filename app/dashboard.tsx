@@ -460,15 +460,15 @@ export default function Dashboard({ publishedIssues, activity }: {
             pending: (isTalk && talkActivity?.visitKey !== visitKey) || (isX && xLoading) || (isReddit && redditLoading) ? "Loading" : "Pending",
           }[state];
           return (
-            <button key={source} type="button" className="source-card"
-              aria-pressed={sourceId === source} onClick={() => openFeed(source)}>
-              <span className="source-card-top">
+            <div key={source} className="source-card">
+              <button type="button" className="source-card-top"
+                aria-pressed={sourceId === source} onClick={() => openFeed(source)}>
                 <span className="source-name">
                   <PlatformIcon source={source} />
                   <span className={isX ? "sr-only" : undefined}>{sourceLabels[source]}</span>
                 </span>
                 {status && <span className={`source-status ${state}`}><span aria-hidden="true" />{status}</span>}
-              </span>
+              </button>
               {isReddit && (
                 <SourceStats unit="threads" counts={redditCounts} lastCollectedAt={redditSnapshot?.lastCollectedAt ?? null}
                   nextCollectedAt={redditSnapshot?.nextCollectedAt ?? undefined}
@@ -488,7 +488,7 @@ export default function Dashboard({ publishedIssues, activity }: {
                   countsArePartial={xSnapshot?.countsArePartial}
                   lastCollectedAt={xSnapshot?.lastCollectedAt ?? null} />
               )}
-            </button>
+            </div>
           );
         })}
       </div>

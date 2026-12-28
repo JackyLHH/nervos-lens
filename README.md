@@ -35,7 +35,7 @@ Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Top
 | [What to Watch](https://nervoslens.top/?view=analysis&report=watch) | Filter developments by status and open a timeline with sources. |
 | [Daily Figures](https://nervoslens.top/?view=analysis&report=daily) | Compare activity, coverage, prices and mood in sortable tables. Expand date ranges to inspect gaps. Recorded zeroes stay visible. |
 
-Copy a report URL to share its search, filters and sort order. See [Methodology](https://nervoslens.top/?view=methodology#analysis) for definitions, data gaps and limits.
+Use **Full reports** to switch between reports or return to the **Analysis overview**. Hover over a question mark, focus it with the keyboard or tap it for details. On narrow screens, use **Filters** or **Sort** beside search. Copy a report URL to share its search, filters and sort order. See [Methodology](https://nervoslens.top/?view=methodology#analysis) for definitions, data gaps and limits.
 
 ## Read the latest briefing as JSON
 

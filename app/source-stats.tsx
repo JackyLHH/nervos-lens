@@ -4,6 +4,7 @@ import { telegramSummaryUpdatedAt, telegramWindowParticipants } from "../data/te
 import { telegramSummaries } from "../lib/today-content";
 import type { SourceId } from "../lib/briefing";
 import { telegramCardStats } from "../lib/telegram-feed";
+import { AnalysisHelp } from "./analysis-help";
 import { useLocalTimeFormatter } from "./local-time";
 import "./source-stats.css";
 
@@ -81,7 +82,10 @@ export function PlatformIcon({ source }: { source: SourceId }) {
 }
 
 function CollectionTime({ date, timeFormat }: { date: Date | null; timeFormat: Intl.DateTimeFormat }) {
-  return date ? <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time> : <Unavailable />;
+  if (!date) return <Unavailable />;
+  // Server and browser locale data can join the same date and time with “,” or “at”.
+  const { month, day, hour, minute } = Object.fromEntries(timeFormat.formatToParts(date).map(p => [p.type, p.value]));
+  return <time dateTime={date.toISOString()}>{month} {day}, {hour}:{minute}</time>;
 }
 
 function TimeLabel({ label }: { label: string }) {
@@ -135,16 +139,17 @@ export function SourceStats({
                 <span className="sr-only">{telegram ? "Distinct users" : "Replies"} </span>
                 <Count value={telegram ? telegram[key].users : talkReplies?.[key]}
                   partial={telegram ? telegram[key].partialDays !== null : countsArePartial} />
+                {telegram && telegram[key].partialDays !== null && (
+                  <AnalysisHelp label={`About ${label} distinct users`}>
+                    <strong>{label} users · {telegram[key].partialDays}d verified</strong><br />
+                    The + marks a minimum. Other days may include additional users.
+                  </AnalysisHelp>
+                )}
               </span>
             )}
           </span>
         ))}
       </span>
-      {telegram && windows.map(({ key, label }) => telegram[key].partialDays !== null && (
-        <span key={key} className="source-stats-counted">
-          {label} users · {telegram[key].partialDays}d verified
-        </span>
-      ))}
       {counts && counted && (
         <span className="source-stats-counted">
           Counted as of <CollectionTime date={counted} timeFormat={timeFormat} />

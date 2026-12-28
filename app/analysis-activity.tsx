@@ -295,8 +295,9 @@ export function ForumFollowUps({ end, days, items, available, loading, issues, e
             <div><dt>Replies</dt><dd>{total(replies.length)}</dd></div>
             <div><dt>Author replies</dt><dd>{total(authorReplies)}</dd></div>
           </dl>
-          {!loaded && <p className="activity-note">Partial coverage</p>}
-          {expanded && <ReportTools placeholder="Search replies, topics or authors" noun="replies"
+          {!loaded && !expanded && <p className="activity-note">Partial coverage</p>}
+          {expanded && <ReportTools placeholder="Search replies" searchLabel="Search replies, topics or authors" noun="replies"
+            note={!loaded && <span className="analysis-flag">Partial coverage</span>}
             count={filtered.length} total={replies.length} active={!!replyDate || oldest || filter !== "all"}
             onReset={() => set({ forumFilter: "", replyDate: "", q: "", sort: "" })}>
             {selector}
@@ -319,13 +320,17 @@ export function ForumFollowUps({ end, days, items, available, loading, issues, e
                       ? formatBriefingDate(date) + " · " + replyClock.format(Date.parse(reply.publishedAt)) + " UTC"
                       : stamp(date)}</time>
                     {reply.author && <b>@{reply.author}</b>}
-                    {reply.isTopicAuthor && <b>Topic author</b>}
-                    {expanded && kind !== "Reply" && <b>{kind}</b>}
-                    {expanded && picked && <b>In briefings</b>}
+                    {reply.isTopicAuthor && <b className="forum-author">Topic author</b>}
                   </span>
                   <div>
                     <strong>{title} <span aria-hidden="true">↗</span></strong>
-                    {expanded && <p>{reply.summary || <TalkReplyText reply={reply} />}</p>}
+                    {expanded && <>
+                      <p>{reply.summary || <TalkReplyText reply={reply} />}</p>
+                      {(kind !== "Reply" || picked) && <span className="reply-context">
+                        {kind !== "Reply" && <span>{kind}</span>}
+                        {picked && <span>In briefings</span>}
+                      </span>}
+                    </>}
                     <span className="sr-only">Read reply #{reply.postNumber} on Nervos Talk (opens in a new tab)</span>
                   </div>
                 </a>

@@ -1,5 +1,5 @@
 import { useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { analysisHref, readReport, reports, type Report } from "../lib/analysis-navigation";
 import "./analysis-navigation.css";
 
@@ -27,7 +27,7 @@ function navigate(event: MouseEvent<HTMLAnchorElement>) {
 function openReport(href: string, origin?: string) {
   const from = readReport(new URLSearchParams(location.search).get("report"));
   const to = readReport(new URL(href, location.origin).searchParams.get("report"));
-  // Keep browser Back working between reports, while “← Analysis” goes
+  // Keep browser Back working between reports, while “Analysis overview” goes
   // straight back to the original chart, scroll position and filters.
   const depth = Number(history.state?.fromAnalysis ?? 0);
   if (!to && depth > 0) {
@@ -78,10 +78,11 @@ export function ReportNav({ report }: { report: Report | null }) {
     return () => document.removeEventListener("pointerdown", outside);
   }, []);
   useLayoutEffect(() => {
+    if (menu.current) menu.current.open = false;
     const saved = history.state?.reader;
     const frame = requestAnimationFrame(() => {
       const page = nav.current?.closest(".analysis");
-      const originKey = !report && saved?.origin?.startsWith("nav-") ? "reports" : saved?.origin;
+      const originKey = saved?.origin?.startsWith("nav-") || saved?.origin === "overview" ? "reports" : saved?.origin;
       const origin = originKey && page?.querySelector<HTMLElement>('[data-origin="' + CSS.escape(originKey) + '"]');
       const heading = page?.querySelector("h1");
       if (origin || report) (origin || heading)?.focus({ preventScroll: true });
@@ -95,7 +96,7 @@ export function ReportNav({ report }: { report: Report | null }) {
   const links = (Object.keys(reports) as Report[]).map(id => report === id
     ? <span key={id} aria-current="page"><ReportTitle id={id} /></span>
     : <a key={id} href={analysisHref(params, id)} data-origin={"nav-" + id} onClick={navigate}><ReportTitle id={id} /></a>);
-  if (!report) return <nav className="report-picker" ref={nav} aria-label="Analysis reports">
+  return <nav className="report-picker" ref={nav} aria-label="Analysis reports">
     <details ref={menu} onKeyDown={event => {
       if (event.key === "Escape") {
         event.currentTarget.open = false;
@@ -113,27 +114,25 @@ export function ReportNav({ report }: { report: Report | null }) {
         </svg>
         Full reports <span aria-hidden="true" />
       </summary>
-      <div>{links}</div>
+      <div>
+        {links}
+        {report && <a data-origin="overview" href={analysisHref(params, null)} onClick={navigate}>
+          <span aria-hidden="true">←</span> Analysis overview
+        </a>}
+      </div>
     </details>
-  </nav>;
-  return <nav className="report-nav" ref={nav} aria-label="Analysis reports">
-    <a data-origin="overview" href={analysisHref(params, null)} onClick={navigate}>← Analysis</a>
-    {links}
-    {report && <select className="report-switch" data-origin="switch" aria-label="Switch report" value=""
-      onChange={e => openReport(analysisHref(params, readReport(e.currentTarget.value)), "switch")}>
-      <option value="" disabled>Switch report</option>
-      {Object.entries(reports).filter(([id]) => id !== report).map(([id, name]) => <option value={id} key={id}>{name}</option>)}
-    </select>}
   </nav>;
 }
 
-export function ReportTools({ placeholder, count, total, noun, active, onReset, children }: {
-  placeholder: string; count: number; total: number; noun: string;
-  active: boolean; onReset: () => void; children: ReactNode;
+export function ReportTools({ placeholder, searchLabel, count, total, noun, active, onReset, children, note, toggleLabel = "Filters" }: {
+  placeholder: string; searchLabel?: string; count: number; total: number; noun: string;
+  active: boolean; onReset: () => void; children: ReactNode; note?: ReactNode; toggleLabel?: string;
 }) {
   const { get, set } = useAnalysisControls();
   const query = get("q");
   const input = useRef<HTMLInputElement>(null);
+  const filtersId = useId();
+  const [showFilters, toggleFilters] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     if (!input.current || typeof IntersectionObserver === "undefined") return;
@@ -151,13 +150,23 @@ export function ReportTools({ placeholder, count, total, noun, active, onReset, 
         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
         </svg>
-        <input type="search" ref={input} defaultValue={query} aria-label={placeholder} placeholder={placeholder}
+        <input type="search" ref={input} defaultValue={query} aria-label={searchLabel ?? placeholder} placeholder={placeholder}
           onChange={e => set({ q: e.currentTarget.value })} />
       </label>
-      {children}
+      <button className="report-filter-toggle" type="button" aria-controls={filtersId} aria-expanded={showFilters}
+        onClick={() => toggleFilters(!showFilters)}>
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M1 6h4m4 0h10M1 14h10m4 0h4"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/>
+        </svg>
+        {toggleLabel}
+      </button>
+      <div id={filtersId} className="report-options" data-shown={showFilters}>{children}</div>
     </div>
-    <div className="report-count" data-stuck={scrolled}>
-      <span role="status">{count.toLocaleString("en-US")} of {total.toLocaleString("en-US")} {unit}</span>
+    <div className="report-count" data-stuck={scrolled} data-active={!!(active || query)}>
+      <span role="status">
+        {count.toLocaleString("en-US")}{count !== total && " of " + total.toLocaleString("en-US")} <span className="count-detail">{unit}</span>
+      </span>
+      {!scrolled && note}
       {scrolled ? <button type="button" onClick={() => {
         document.querySelector<HTMLElement>(".analysis-header h1")?.focus({ preventScroll: true });
         window.scrollTo({ top: 0, behavior: "instant" });
@@ -165,7 +174,7 @@ export function ReportTools({ placeholder, count, total, noun, active, onReset, 
         if (input.current) input.current.value = "";
         onReset();
         input.current?.focus();
-      }}>Reset filters</button>}
+      }}>Reset<span className="count-detail"> filters</span></button>}
     </div>
   </div>;
 }

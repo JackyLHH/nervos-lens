@@ -30,16 +30,8 @@
 .spot-table li + li { border-top: 1px dotted var(--border); }
 .spot-name { font: 610 calc(1.24rem * var(--body-zoom))/1.17 var(--serif); overflow-wrap: anywhere; }
 .spot-name > span::after { content: "\00a0›" / ""; color: var(--accent-dark); }
-.spot-name small, .spot-note { color: var(--subtle); font: 500 .84rem/1.45 var(--font); }
+.spot-name small { color: var(--subtle); font: 500 .84rem/1.45 var(--font); }
 .spot-name small { display: block; margin-top: .12rem; }
-.spot-bars {
-  display: flex;
-  align-items: end;
-  gap: min(.22%, 1px);
-  height: 1.8rem;
-  border-bottom: var(--rule);
-}
-.spot-bars i { flex: 1; background: var(--positive); }
 .spot-row strong { font: 650 1.6rem/1 var(--serif); }
 .spot-previous { font: 530 1rem/1.2 var(--mono); color: var(--subtle); }
 .spot-footer {
@@ -55,7 +47,7 @@ button.spot-row:is(:hover,:focus-visible) .spot-name > span {
   text-decoration: underline;
   text-underline-offset: .15em;
 }
-.spot-note { margin-top: .35rem; }
+
 @container spotlight (max-width: 25rem) {
   .spot-row { grid-template-columns: minmax(0, 1fr) 26% 3.3rem; gap: .45rem; }
   .spot-table[data-prior="true"] .spot-row { grid-template-columns: minmax(0, 1fr) 18% 3rem 3rem; }
@@ -63,17 +55,86 @@ button.spot-row:is(:hover,:focus-visible) .spot-name > span {
   .spot-name { font-size: calc(1.11rem * var(--body-zoom)); }
 }
 
-.analysis-report .spot-table .spot-row { grid-template-columns: minmax(0, 1fr) 30% 6rem; }
-.analysis-report .spot-table[data-prior="true"] .spot-row { grid-template-columns: minmax(0, 1fr) 25% 6rem 6rem; }
 .spot-table button.spot-row:hover { background: #b7a7851f; }
-@container spotlight (max-width: 36rem) {
-  .spot-table .spot-row, .analysis-report .spot-table .spot-row { grid-template-columns: minmax(0, 1fr) 4rem; }
-  .spot-table[data-prior="true"] .spot-row, .analysis-report .spot-table[data-prior="true"] .spot-row {
-    grid-template-columns: minmax(0, 1fr) 3.5rem 3.5rem;
-  }
-  .spot-row > :nth-child(2) { display: none; }
+.analysis-report .spot-table { --columns: minmax(0, 1fr) 25% 36% 5rem; }
+.analysis-report .spot-table[data-prior=true] { --columns: minmax(0, 1fr) 22% 30% 5rem 4rem; }
+.analysis-report .spot-table .spot-row {
+  grid-template-columns: var(--columns);
+  text-align: left;
+  column-gap: clamp(.65rem, 1.5cqi, 1.6rem);
+  padding: .88rem .42rem;
 }
-
+.analysis-report .spot-table .spot-labels {
+  position: sticky;
+  top: 2.75rem;
+  z-index: 1;
+  padding-block: .65rem;
+  border-color: var(--ink);
+  background: var(--grain),var(--surface);
+}
+.analysis-report .spot-row .spot-platforms { text-align: left; }
+.analysis-report button.spot-row .spot-platforms { color: var(--subtle); font: 500 .87rem/1.45 var(--font); }
+.analysis-report .spot-axis { display: flex; justify-content: space-between; align-items: center; }
+.spot-axis b { font: inherit; }
+.spot-axis span { font: 490 .8rem/1.25 var(--font); text-transform: none; letter-spacing: 0; }
+.analysis-report .spot-row > :nth-child(n+4) { text-align: right; }
+.analysis-report .spot-row strong { font-variant-numeric: lining-nums tabular-nums; font-size: 1.4rem; }
+.analysis-report button.spot-row { scroll-margin-top: 5.7rem; }
+.spot-bars {
+  display: flex;
+  height: 2rem;
+  border-bottom: 1px solid var(--border);
+  background: repeating-linear-gradient(to right, #96866514 0 10%, transparent 10% 20%);
+}
+.spot-bars i {
+  position: relative;
+  flex: 1;
+  background: linear-gradient(to top, var(--positive) var(--daily), transparent var(--daily)) content-box;
+  padding-right: min(1px,.24%);
+}
+@media (hover: hover) {
+  .spot-bars i:hover { background-color: #95703d38; }
+  .spot-bars i:hover::after {
+    content: attr(data-hint);
+    position: absolute;
+    top: calc(100% + .12rem);
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    padding: .28rem .5rem;
+    color: var(--surface);
+    background: var(--ink);
+    font: 530 .77rem/1.3 var(--font);
+    z-index: 1;
+  }
+}
+@container spotlight (max-width: 53rem) {
+  .analysis-report .spot-table .spot-row {
+    grid-template-columns: minmax(0,1fr) 34% 3.5rem;
+    row-gap: .16rem;
+    padding-inline: 0;
+  }
+  .analysis-report .spot-table[data-prior=true] .spot-row { grid-template-columns: minmax(0,1fr) 30% 3rem 3rem; }
+  .analysis-report .spot-table button .spot-platforms { grid-column: 1; grid-row: 2; font-size: .78rem; }
+  .analysis-report .spot-row > :first-child { grid-area: 1 / 1; }
+  .analysis-report button.spot-row > :nth-child(n+3) { grid-row: 1 / 3; }
+  .analysis-report .spot-row .spot-axis { justify-content: center; }
+  .analysis-report .spot-labels .spot-platforms, .spot-axis span { display: none; }
+}
+@container spotlight (max-width: 29rem) {
+  .analysis-report .spot-table .spot-row { grid-template-columns: minmax(0,1fr) 29% 2.95rem; column-gap: .36rem; }
+  .analysis-report .spot-table .spot-labels { font-size: .65rem; }
+  .analysis-report .spot-name { font-size: calc(1.12rem * var(--body-zoom)); position: relative; width: fit-content; padding-right: .55em; }
+  .analysis-report .spot-bars { height: 1.6rem; }
+  .analysis-report .spot-bars i { padding-right: 0; }
+  .analysis-report .spot-row strong { font-size: 1.23rem; }
+  .analysis-report .spot-name > span::after { position: absolute; margin-left: .08rem; content: "›" / ""; }
+}
+@container spotlight (max-width: 20rem) {
+  .spot-axis b { display: none; }
+  .spot-axis::after { content: "Trend"; }
+  .analysis-report .spot-name { font-size: calc(1.04rem * var(--body-zoom)); }
+}
 .spot-share { height: .48rem; background: #b7a78542; }
 .spot-share i { display: block; height: 100%; background: #246753; }
 .analysis:not(.analysis-report) .spot-table .spot-row { grid-template-columns: minmax(0,1fr) 29% 3.25rem; }

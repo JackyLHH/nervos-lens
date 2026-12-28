@@ -9,6 +9,7 @@ import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { discussionSummaryCategories as categories } from "../lib/discussion-summary-categories";
 import { editionMarket } from "../lib/edition";
 import { telegramSummaries } from "../lib/today-content";
+import { AnalysisHelp } from "./analysis-help";
 import { useAnalysisControls } from "./analysis-navigation";
 import "./daily-figures.css";
 
@@ -96,6 +97,30 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
   ]));
   const pending = group === "discussion" && loading;
   const incompleteSources = !loading && available.filter(s => s !== "telegram").length < 3;
+  const markDays = (group === "mood" || group === "telegram") && rows.some(row => row.note);
+  const partial = markDays || (group === "discussion" && (incompleteSources || !activity[0].snapshot));
+  const context = {
+    discussion: {
+      label: partial ? "Partial coverage" : "Nervos Talk",
+      detail: [
+        "Talk topics and replies are counted separately, each on its own posting date.",
+        incompleteSources && "Some sources have partial coverage.",
+        !activity[0].snapshot && "The oldest day may be incomplete.",
+      ].filter(Boolean).join(" "),
+    },
+    telegram: {
+      label: "Distinct users",
+      detail: "Each user counts once per UTC day across all groups. Three groups have been tracked since " + formatBriefingDate(analysisStart) + ".",
+    },
+    coverage: {
+      label: "Story counts",
+      detail: "Each column counts briefing stories in that category, including the lead story.",
+    },
+    mood: {
+      label: "Net mood",
+      detail: "The positive share minus the negative share, in percentage points (pp). Figures are comparable from " + formatBriefingDate(analysisStart) + ".",
+    },
+  }[group];
   // Group only adjacent missing calendar dates in the current sort order.
   // A measured zero or partial reading always gets a row of its own.
   const runs: { missing: boolean; days: typeof rows }[] = [];
@@ -111,37 +136,40 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
   function renderRow({ date, issue, values, note }: typeof rows[number]) {
     return <tr key={date}>
       <th scope="row">{issue ? <a href={archive.href(issue)} target="_blank" rel="noopener noreferrer">
-        {formatBriefingDate(date)} ↗<span className="sr-only"> Open briefing in a new tab</span>
+        {formatBriefingDate(date)} <span aria-hidden="true">↗</span><span className="sr-only"> Open briefing in a new tab</span>
       </a> : formatBriefingDate(date)}
-      {note && <small>{note}</small>}</th>
+      {note && (markDays
+        ? <span className="figures-mark" title={note}><span className="sr-only">{note}</span></span>
+        : <small>{note}</small>)}</th>
       {fields.slice(1).map(key => {
         const value = values[key];
         return <td key={key} data-label={labels[key]} data-metric={key} data-empty={value === null}>
-          {valueLabel(key, value)}
-          {value !== null && key !== "price" && key !== "balance" && <span className="figure-line" aria-hidden="true">
-            <i style={{ width: (100 * value / (scales.get(key) ?? 1)) + "%" }} />
-          </span>}
+          <span className="figure-cell">
+            {value !== null && key !== "price" && key !== "balance" && <span className="figure-line" aria-hidden="true">
+              <i style={{ width: (100 * value / (scales.get(key) ?? 1)) + "%" }} />
+            </span>}
+            <span>{valueLabel(key, value)}</span>
+          </span>
         </td>;
       })}
     </tr>;
   }
-  return <section className="analysis-panel figures" aria-label="Compare days">
-    <div className="figures-groups" role="group" aria-label="Figures by subject">
-      {Object.entries(groups).map(([id, { name }]) => <button key={id} type="button"
-        aria-pressed={group === id} onClick={() => set({ metric: id === "discussion" ? "" : id, sort: "", dir: "" })}>
-        {name}
-      </button>)}
+  return <section className="analysis-panel figures" data-group={group} aria-label="Compare days">
+    <div className="figures-tools">
+      <div className="figures-groups" role="group" aria-label="Figures by subject">
+        {Object.entries(groups).map(([id, { name }]) => <button key={id} type="button"
+          aria-pressed={group === id} onClick={() => set({ metric: id === "discussion" ? "" : id, sort: "", dir: "" })}>
+          {name}
+        </button>)}
+      </div>
+      {pending ? <span role="status">Loading discussions…</span> : <span className={partial ? "analysis-flag" : undefined}>
+        {markDays ? "Partial coverage" : context.label}
+        <AnalysisHelp label={"About " + context.label}>
+          {markDays && "A dot beside a date marks incomplete coverage for that day. "}{context.detail}
+        </AnalysisHelp>
+      </span>}
     </div>
-    {group !== "discussion" && <p className="report-intro">
-      {group === "telegram" ? "Users count once per day across groups. Three groups since " + formatBriefingDate(analysisStart) + "."
-        : group === "coverage" ? "Stories per category, including the lead."
-        : "Net mood = positive − negative (percentage points). Comparable since " + formatBriefingDate(analysisStart) + "."}
-    </p>}
-    {pending && <p className="activity-note" role="status">Loading discussions…</p>}
     {(!pending || runs.some(run => !run.missing)) && <>
-      {group === "discussion" && (incompleteSources || !activity[0].snapshot) && <p className="activity-note">
-        {incompleteSources && "Some sources have partial coverage. "}{!activity[0].snapshot && "The oldest day may be incomplete."}
-      </p>}
       <div className="figures-sort">
         <label>Sort by <select value={sort} onChange={e => sortBy(e.target.value, false)}>
           {fields.map(key => <option value={key} key={key}>{labels[key]}</option>)}

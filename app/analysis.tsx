@@ -173,10 +173,10 @@ function DailyOverview({ issues, history, dates, children }: {
 }
 
 const reportHints = {
-  projects: "Each post, reply or daily Telegram summary counts once per project. The source filter changes which projects appear. Totals include all sources.",
-  forum: "Replies posted after a topic’s opening day in UTC. Author replies come from the person who opened the topic.",
+  projects: "Search by name or alias. Each post, reply or daily Telegram summary counts once per project. Totals cover all sources, even when you filter the list. Gaps in collection can lower the counts.",
+  forum: "Search replies, topics or authors. Replies count from the next UTC day after a topic opens. Author replies come from the person who started the topic. Totals above the search cover the full period.",
   watch: "Dates show the latest update. Open an item for its timeline and sources. Search covers past updates.",
-  daily: "Select a heading to sort or a linked date to read its briefing. Bars compare counts within each column. A dash means no data.",
+  daily: "Sort by a column or open a date to read its briefing. Bars share a scale within each column. A dash means no data.",
 };
 
 export function Analysis({ issues, activity, items, available, xLoading, redditLoading, forumLoading }: {
@@ -193,6 +193,8 @@ export function Analysis({ issues, activity, items, available, xLoading, redditL
   const end = issues[0]?.windowStart.slice(0, 10);
   if (!end) return <section className="analysis"><h1>Analysis</h1><p>No daily data is available yet.</p></section>;
   const dates = reportingDates(end, days);
+  const startLabel = formatDay(dates[0]);
+  const sameYear = dates[0].slice(0, 4) === end.slice(0, 4);
   const history = analysisDays(issues);
   const partialTelegram = issues.filter(issue =>
     issue.sentiment?.gaps.some(gap => gap.startsWith("telegram:"))).map(issue => issue.windowStart.slice(0, 10));
@@ -210,11 +212,10 @@ export function Analysis({ issues, activity, items, available, xLoading, redditL
         </h1>
         <div className="analysis-window">
           <span>{days} days · UTC</span>
-          <time dateTime={end}>{formatDay(dates[0])} – {formatDay(end)}</time>
+          <time dateTime={end}>{report && sameYear ? startLabel.split(",")[0] : startLabel} – {formatDay(end)}</time>
         </div>
-        {!report && <ReportNav report={null} />}
+        <ReportNav report={report} />
       </header>
-      {report && <ReportNav report={report} />}
       {report === "projects" ? <ProjectSpotlight {...period} expanded />
         : report === "forum" ? <ForumFollowUps {...period} loading={forumLoading} expanded />
         : report === "watch" ? <QuestionTracker issues={issues} expanded />

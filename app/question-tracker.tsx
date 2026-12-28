@@ -50,7 +50,7 @@ export function QuestionTracker({ issues, expanded = false }: {
           </button>;
         })}
       </div>
-      {expanded && <ReportTools placeholder="Search items or updates" noun="items" count={rows.length} total={history.length}
+      {expanded && <ReportTools placeholder="Search updates" toggleLabel="Sort" searchLabel="Search items or updates" noun="items" count={rows.length} total={history.length}
         active={oldest || filter !== "all"} onReset={() => set({ watchFilter: "", q: "", sort: "" })}>
         <select aria-label="Sort by last update" value={oldest ? "oldest" : ""}
           onChange={event => set({ sort: event.target.value })}>
@@ -65,8 +65,11 @@ export function QuestionTracker({ issues, expanded = false }: {
               <button type="button" className="question-open" aria-haspopup="dialog"
                 onClick={event => { event.currentTarget.focus({ preventScroll: true }); select(thread.id); }}>
                 <span className="tracker-entry">
-                  <small>{watchLabels[status]} · <time dateTime={thread.updates[0].date}>{formatBriefingDate(thread.updates[0].date)}</time></small>
-                  <span>{thread.question}
+                  {expanded ? <>
+                    <span className="tracker-status" data-status={status}>{watchLabels[status]}</span>
+                    <time dateTime={thread.updates[0].date}>{formatBriefingDate(thread.updates[0].date)}</time>
+                  </> : <small>{watchLabels[status]} · <time dateTime={thread.updates[0].date}>{formatBriefingDate(thread.updates[0].date)}</time></small>}
+                  <span className="tracker-title">{thread.question}
                     {query && !thread.question.toLowerCase().includes(query) && <em>Match in update history</em>}
                   </span>
                   {!expanded && visible.length < 3 && thread.updates[0].stories[0] && (
