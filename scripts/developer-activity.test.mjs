@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDeveloperActivity } from "../lib/developer-activity.ts";
+import { isEditionActivity, parseDeveloperActivity } from "../lib/developer-activity.ts";
+import { appendIssue } from "./validate-discussion-summary.mjs";
 
 function state() {
   const now = "2026-12-18T02:00:00.000Z";
@@ -80,4 +81,64 @@ test("skips malformed names, allows quiet periods and rejects broken snapshots",
   assert.deepEqual(result.news, []);
   assert.throws(() => parseDeveloperActivity({ ...data, now: "invalid" }));
   assert.throws(() => parseDeveloperActivity({ ...data, leaders: {} }));
+});
+
+const dayMs = 86_400_000;
+const today = Math.floor(Date.now() / dayMs) * dayMs;
+const iso = offset => new Date(today + offset).toISOString();
+const draft = {
+  windowStart: iso(-dayMs), windowEnd: iso(0), generatedAt: iso(0),
+  sources: ["x", "nervos-talk"], highlights: [], featuredDiscussions: [],
+};
+const board = parseDeveloperActivity({ ...state(), now: iso(0) });
+
+test("only a bounded daily Pulse projection from the publication day is eligible", () => {
+  assert.equal(isEditionActivity(board, today), true);
+  for (const change of [
+    { asOf: iso(-1) }, { asOf: iso(dayMs) }, { asOf: "not a date" }, { month: {} }, { rawEvents: [] },
+    { day: { ...board.day, extra: [] } }, { day: { ...board.day, people: ["user", "User"] } },
+    { day: { ...board.day, people: ["not a login"] } }, { day: { ...board.day, people: ["a","b","c","d","e","f"] } },
+    { day: { ...board.day, projects: [{ repo: "../file", organisation: null }] } },
+    { news: [{ ...board.news[0], avatar: "private" }] }, { news: [{ ...board.news[0], description: "a".repeat(141) }] },
+    { news: [board.news[0], board.news[0]] }, { news: [{ ...board.news[0], organisation: "bad\nlabel" }] },
+  ]) assert.equal(isEditionActivity({ ...board, ...change }, today), false);
+});
+
+test("append retries a stale or failed source, freezes just the daily board, and reuses it on correction", async () => {
+  let calls = 0;
+  const options = { wait: async () => {}, fetchActivity: async () => {
+    if (++calls === 1) throw new Error("temporarily unavailable");
+    if (calls === 2) return { ...board, asOf: iso(-1) };
+    return { ...board, month: { updates: 100 } };
+  } };
+  const archive = await appendIssue({ issues: [] }, draft, undefined, options);
+  assert.deepEqual(archive.issues[0].developerActivity, board);
+  const updated = await appendIssue(archive, { ...draft, overview: "A correction." }, undefined, options);
+  assert.deepEqual(updated.issues[0].developerActivity, board);
+  assert.equal(calls, 3);
+  for (const developerActivity of [null, { ...board, news: [] }]) {
+    await assert.rejects(appendIssue(archive, { ...draft, developerActivity }, undefined, options), /remove or replace/);
+  }
+});
+
+test("an outage is explicit and recoverable, and a missed date never borrows a current board", async () => {
+  const warnings = [];
+  let calls = 0;
+  const options = { wait: async () => {}, warn: message => warnings.push(message), fetchActivity: async () => {
+    calls++;
+    throw new Error("down");
+  } };
+  const gap = await appendIssue({ issues: [] }, draft, undefined, options);
+  assert.equal(gap.issues[0].developerActivity, null);
+  assert.equal(calls, 3);
+  const restored = await appendIssue(gap, gap.issues[0], undefined, { fetchActivity: async () => board });
+  assert.deepEqual(restored.issues[0].developerActivity, board);
+  const late = { ...draft, windowStart: iso(-2 * dayMs), windowEnd: iso(-dayMs) };
+  const backfill = await appendIssue({ issues: [] }, late, undefined, options);
+  assert.equal(backfill.issues[0].developerActivity, null);
+  assert.equal(calls, 3);
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /Developer Activity unavailable/);
+  await assert.rejects(appendIssue({ issues: [] }, { ...late, developerActivity: board }, undefined, options),
+    /Invalid Developer Activity/);
 });

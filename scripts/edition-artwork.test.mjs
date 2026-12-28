@@ -24,7 +24,8 @@ const reportingDay = midnight(1).slice(0, 10);
 const sentiment = aggregateSentiment({ end: reportingDay, items: [
   { source: "nervos-talk", id: "123", day: reportingDay, topics: ["Fiber"], sentiment: null, sentimentTarget: "ecosystem" },
 ] });
-const issue = { ...legacyIssue, sentiment };
+const developerActivity = { asOf: midnight(0), day: { projects: [], people: ["alice"] }, news: [] };
+const issue = { ...legacyIssue, sentiment, developerActivity };
 const empty = { issues: [] };
 
 function validate(action, base, candidate, posts = [{ id: "nervos-talk:123", url }], error) {
@@ -67,6 +68,19 @@ test("append a dated cover, preserve legacy issues and drop only expired issues"
   assert.equal(editionArtworkPath(issue.windowStart), "/press/lead-" + midnight(1).slice(0, 10) + ".png");
   assert.equal(validate("--compare-base", base, archive).issues, 2);
   assert.equal(validate("--compare-base", base, { issues: [legacy] }, null).issues, 1);
+});
+
+test("CI requires an explicit Developer Activity result and disallows changes to frozen rankings", () => {
+  const omitted = { ...issue, developerActivity: undefined };
+  const missing = { issues: [{ ...issue, developerActivity: null }] };
+  const published = { issues: [issue] };
+  validate("--compare-base", empty, { issues: [omitted] }, null, /save Developer Activity/);
+  assert.equal(validate("--compare-base", empty, missing, null).issues, 1);
+  assert.equal(validate("--compare-base", missing, published, null).issues, 1);
+  validate("--compare-base", published, missing, null, /cannot remove or replace/);
+  validate("--compare-base", published, { issues: [omitted] }, null, /save Developer Activity/);
+  validate("--compare-base", published, { issues: [{ ...issue, developerActivity: { ...developerActivity,
+    day: { projects: [], people: ["bob"] } } }] }, null, /cannot remove or replace/);
 });
 
 test("publication and CI require sentiment on new editions and corrections to legacy news", () => {
@@ -113,7 +127,7 @@ test("new stories require a valid cover and verified sources", () => {
 test("an issue without a lead cannot carry artwork", () => {
   const quiet = { ...legacyIssue, highlights: [] };
   validate("--append", empty, quiet, [], /cover needs/);
-  const archive = validate("--append", empty, { ...quiet, cover: undefined }, []);
+  const archive = validate("--append", empty, { ...quiet, cover: undefined, developerActivity }, []);
   assert.equal(validate("--compare-base", empty, archive, []).highlights, 0);
   assert.deepEqual(publicationFiles(empty, archive), { add: [], remove: [] });
 });

@@ -204,7 +204,7 @@ function PublishedSummary({ summary, showHelp, digestLayout, context }: {
   );
 }
 
-export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity, digestLayout, liveHomepage = false, issues, printWatch }: {
+export function TodayContent({ publishedSummary, reportingDay, showHelp = false, activity: liveActivity, digestLayout, liveHomepage = false, issues, printWatch }: {
   publishedSummary: PublishedDiscussionSummary | null;
   issues?: readonly PublishedDiscussionSummary[];
   printWatch?: IssueThread[];
@@ -215,10 +215,12 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
   liveHomepage?: boolean;
 }) {
   const { summary, telegram: matching } = getTodayContent(publishedSummary, reportingDay);
-  // The print renderer also builds a homepage variant, but it is a dated edition.
+  // Only the live reader follows the latest feeds. Every export and dated
+  // reader uses the issue's own board and matching UTC Telegram summary.
+  const activity = liveHomepage ? liveActivity : summary?.developerActivity;
   const telegram = liveHomepage ? telegramSummaries[0] : matching;
   const context = summary && issues ? discussionContext(issues, telegramSummaries, briefingReportingDay(summary)) : undefined;
-  const telegramSection = telegram && <TelegramSummarySection summary={telegram} showDateLabel={reportingDay === undefined} />;
+  const telegramSection = telegram && <TelegramSummarySection summary={telegram} showDateLabel />;
   const watch = context?.threads ?? printWatch;
   const community = summary && watch?.length ? (
     <div className="edition-community">
@@ -232,8 +234,8 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
       {summary ? <PublishedSummary summary={summary} showHelp={showHelp} digestLayout={digestLayout} context={context} />
         : <p className="no-edition">No briefing is available yet.</p>}
       {(activity !== undefined || community) && (
-        <div className={activity && telegramSection ? "edition-pair" : undefined}>
-          {activity !== undefined && <DeveloperActivity snapshot={activity} />}
+        <div className={activity && community ? "edition-pair" : undefined}>
+          {activity !== undefined && <DeveloperActivity snapshot={activity} archived={!liveHomepage} />}
           {community}
         </div>
       )}

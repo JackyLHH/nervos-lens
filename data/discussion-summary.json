@@ -197,6 +197,62 @@
         "reddit": null,
         "redditPartial": false,
         "redditEstimated": false
+      },
+      "developerActivity": {
+        "asOf": "2026-12-28T01:22:43.318Z",
+        "day": {
+          "projects": [
+            {
+              "repo": "RaheemJnr/pocket-node",
+              "organisation": null
+            },
+            {
+              "repo": "CKBFansDAO/ckbdapps",
+              "organisation": "CKBFansDAO"
+            },
+            {
+              "repo": "RetricSu/ckb-faucet",
+              "organisation": null
+            },
+            {
+              "repo": "wraith-protocol/demo",
+              "organisation": "wraith-protocol"
+            },
+            {
+              "repo": "wraith-protocol/contracts",
+              "organisation": "wraith-protocol"
+            }
+          ],
+          "people": [
+            "RaheemJnr",
+            "yixyxiu",
+            "RetricSu",
+            "truthixify",
+            "gbengaeben"
+          ]
+        },
+        "news": [
+          {
+            "repo": "chukwuma619/fiber-freight-pay",
+            "organisation": null,
+            "description": ""
+          },
+          {
+            "repo": "LusoCryptoLabs/sorus",
+            "organisation": "LusoCryptoLabs",
+            "description": "Badges, tickets and collectibles on Nervos CKB that nobody locks CKB to hold"
+          },
+          {
+            "repo": "ckb-service-runner/csr-services",
+            "organisation": "ckb-service-runner",
+            "description": "Source code of services for the CKB Service Runner (CSR)."
+          },
+          {
+            "repo": "Xcodes-chain/molecule-integration-tests",
+            "organisation": null,
+            "description": "External single-module integration test harness for nervosnetwork/molecule (baseline + PR validation)"
+          }
+        ]
       }
     },
     {

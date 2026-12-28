@@ -36,6 +36,34 @@ function project(repo: unknown, group: unknown): PulseProject | null {
   return { repo, organisation: label === "builders" ? null : organisations.get(label) ?? label };
 }
 
+// The published board is Pulse's rolling 24-hour view on the morning after
+// the reporting day. Neither the monthly board nor raw event data belongs here.
+export function isEditionActivity(value: unknown, windowEnd: number): value is DeveloperActivitySnapshot {
+  if (!record(value) || Object.keys(value).length !== 3 || typeof value.asOf !== "string"
+    || !record(value.day) || Object.keys(value.day).length !== 2) return false;
+  const asOf = Date.parse(value.asOf);
+  if (!Number.isFinite(asOf) || new Date(asOf).toISOString() !== value.asOf
+    || !(asOf >= windowEnd && asOf < windowEnd + 86_400_000) || asOf > Date.now() + 60_000) return false;
+  const plain = (text: unknown, max: number) => typeof text === "string" && text.length <= max
+    && text.trim() === text && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(text);
+  const projects = (items: unknown, news: boolean) => {
+    if (!Array.isArray(items) || items.length > (news ? 4 : 5)) return false;
+    const seen = new Set<string>();
+    for (const item of items) {
+      if (!record(item) || Object.keys(item).length !== (news ? 3 : 2) || typeof item.repo !== "string"
+        || !project(item.repo, null) || seen.has(item.repo.toLowerCase())
+        || (item.organisation !== null && (!item.organisation || !plain(item.organisation, 80)))
+        || (news && !plain(item.description, 140))) return false;
+      seen.add(item.repo.toLowerCase());
+    }
+    return true;
+  };
+  const { people } = value.day;
+  return Array.isArray(people) && people.length <= 5 && people.every(login)
+    && new Set(people.map(name => name.toLowerCase())).size === people.length
+    && projects(value.day.projects, false) && projects(value.news, true);
+}
+
 // Keep the initial edition's edited copy while the same repositories are new.
 const introductions = new Map([
   ["NSEVEjk0/vouch", "Uses Fiber hold invoices to guarantee paid replies."],
@@ -45,7 +73,7 @@ const introductions = new Map([
 
 function description(repo: string, value: unknown) {
   const text = introductions.get(repo) ?? (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
-  const sentence = text.match(/^.{1,140}?[.!?](?=\s|$)/)?.[0];
+  const sentence = text.match(/^.{1,139}?[.!?](?=\s|$)/)?.[0];
   if (sentence || text.length <= 140) return sentence ?? text;
   return text.slice(0, 139).replace(/\s+\S*$/, "") + "…";
 }

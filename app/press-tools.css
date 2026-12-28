@@ -37,6 +37,7 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
 }
 .share-thumbnail a { display: block; transform: rotate(-2.2deg); cursor: zoom-in; transition: transform .18s ease; }
 .share-thumbnail a:hover { transform: rotate(0); }
+.share-pdf { color: var(--accent-dark); font: 600 .88rem/1.4 var(--font); text-underline-offset: .2em; }
 .share-thumbnail img { display: block; width: 100%; height: auto; box-shadow: 0 1px 2px #2f281d38, 4px 8px 21px #30241433; }
 .share-options { padding: 2.9rem 1.8rem 1.8rem; display: flex; flex-direction: column; justify-content: center; gap: .72rem; }
 .share-dateline { text-transform: uppercase; font: 630 .73rem/1.25 var(--mono); letter-spacing: .045em; color: var(--accent-dark); }

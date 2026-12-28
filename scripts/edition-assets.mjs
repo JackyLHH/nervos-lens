@@ -10,7 +10,7 @@ export async function renderKey(css) {
   for (const file of [
     "app/today.tsx", "app/telegram-summary.tsx", "app/developer-activity.tsx",
     "app/discussion-notes.tsx", "lib/discussion-notes.ts", "lib/watch-layout.ts", "lib/site-origins.ts",
-    "lib/digest-layout.ts", "lib/edition.ts", "scripts/edition-markup.tsx",
+    "lib/digest-layout.ts", "lib/edition.ts", "scripts/edition-markup.tsx", "scripts/render-editions.mjs",
     "public/press/edition.svg", "public/press/paper.svg", "public/press/chomsky.otf", "public/press/newsreader.ttf",
   ]) hash.update(await readFile(file));
   return hash.digest("hex");

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { archiveFolderUrl, briefingArchive, fullArchiveUrl } from "../lib/briefing-archive";
 import { briefingReportingDay, formatBriefingDate, isDailyBriefingDate } from "../lib/daily-briefing-date";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
@@ -20,6 +20,34 @@ const coverVersions: Record<string, string> = JSON.parse(process.env.EDITION_COV
 function archiveCover(issue: PublishedDiscussionSummary) {
   const { jpg } = editionFiles(issue, false);
   return coverVersions[jpg]?.endsWith(".webp") ? coverVersions[jpg] : jpg;
+}
+
+function IssueReader({ issue, issues }: Pick<DailyDigestProps, "issues"> & { issue: PublishedDiscussionSummary }) {
+  const files = editionFiles(issue, false);
+  const [reading, setReading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // The newspaper is the very image in Share. Keep text, interactive sources
+  // and the weekly sentiment tab a click away, even if the image is offline.
+  return (
+    <>
+      <div className="issue-views">
+        <div role="group" aria-label="Edition view">
+          <button type="button" aria-pressed={!reading} disabled={failed}
+            onClick={() => setReading(false)}>Newspaper</button>
+          <button type="button" aria-pressed={reading} onClick={() => setReading(true)}>Reading view</button>
+        </div>
+        <a href={files.pdf} target="_blank" rel="noopener noreferrer">Open PDF ↗</a>
+      </div>
+      {reading ? <TodayContent publishedSummary={issue} reportingDay={files.day} issues={issues} showHelp /> : (
+        <a className="issue-sheet" href={files.pdf} target="_blank" rel="noopener noreferrer"
+          aria-label={`Open the ${formatBriefingDate(files.day)} newspaper as a PDF in a new tab`}>
+          <Image src={files.jpg} alt={`Nervos Today · ${formatBriefingDate(files.day)}`}
+            width={2355} height={3280} unoptimized loading="eager"
+            onError={() => { setFailed(true); setReading(true); }} />
+        </a>
+      )}
+    </>
+  );
 }
 
 export function DailyDigest({ issues, day }: DailyDigestProps) {
@@ -110,7 +138,7 @@ export function DailyDigest({ issues, day }: DailyDigestProps) {
 
       {issue && files ? (
         <>
-          <TodayContent publishedSummary={issue} reportingDay={files.day} issues={issues} showHelp />
+          <IssueReader issue={issue} issues={issues} key={files.day} />
           {(older || newer) && (
             <nav className="issue-neighbors" aria-label="Browse editions">
               {[older, newer].map((neighbor, i) => {
