@@ -1,3 +1,4 @@
+import { ShareButton, useSharePanel } from "./analysis-share";
 import { useId, useState } from "react";
 import { editionBreakdown, priceSeries, type AnalysisDay } from "../lib/analysis";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
@@ -6,7 +7,7 @@ import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { discussionSummaryCategories as categories } from "../lib/discussion-summary-categories";
 import { editionMarket } from "../lib/edition";
 import { AnalysisHelp } from "./analysis-help";
-import { ReportLink } from "./analysis-navigation";
+import { ReportLink, useAnalysisControls } from "./analysis-navigation";
 import { scrubDays } from "./chart-selection";
 import { TopicDialog, type TopicSelection } from "./discussion-notes";
 import "./analysis-reports.css";
@@ -47,12 +48,13 @@ function MomentumRanking({ ranking, list, peak }: {
 
 export function DeveloperMomentum({ activity }: { activity: DeveloperActivitySnapshot | null }) {
   const month = activity?.month;
+  useSharePanel("developers", () => ({ month: month ?? null, asOf: activity?.asOf ?? "" }));
   const peak = month ? Math.max(1, ...month.repos.concat(month.contributors).map(row => row.updates)) : 1;
   return (
-    <section className="analysis-panel developer-momentum">
+    <section className="analysis-panel developer-momentum" id="analysis-developers">
       <div className="analysis-heading"><h2>Developer Momentum<AnalysisHelp label="About Developer Momentum" href="/?view=methodology#analysis">
         CKB Pulse ranks public GitHub activity over a rolling 30 days, including commits, pull requests, reviews and comments.
-      </AnalysisHelp></h2><span>Rolling 30 days</span></div>
+      </AnalysisHelp>{month && <ShareButton target="developers" />}</h2><span>Rolling 30 days</span></div>
       {activity && month ? <>
         <dl className="momentum-totals">
           {(["updates", "projects", "people"] as const).map(key =>
@@ -95,12 +97,23 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
   const editions = rows.filter(row => row.stories !== null);
   const timeline = rows.slice(rows.findIndex(row => row.stories !== null), rows.findLastIndex(row => row.stories !== null) + 1);
   const group = useId();
-  const [picked, choose] = useState("");
+  const { get } = useAnalysisControls();
+  const [picked, choose] = useState(() => get("coverageDate"));
   const [topic, open] = useState<TopicSelection | null>(null);
   const [highlight, highlightCategory] = useState<number | null>(null);
   const selected = timeline.find(row => row.date === picked);
   const missing = selected?.stories === null;
   const visible = selected ? [selected] : editions;
+  useSharePanel("coverage", () => ({
+    start: visible[0]?.date ?? "", end: visible.at(-1)?.date ?? "", editions: missing ? 0 : visible.length,
+    selected: selected?.date,
+    timeline: (selected ? [selected] : timeline).map(({ stories }) =>
+      stories ? categories.map(category => stories.filter(story => story.category === category).length) : null),
+    categories: categories.map((name, i) => ({
+      name, color: inks[i], count: visible.reduce((sum, row) =>
+        sum + (row.stories?.filter(story => story.category === name).length ?? 0), 0),
+    })),
+  }));
   const total = visible.reduce((count, row) => count + (row.stories?.length ?? 0), 0);
   const peak = Math.max(1, ...editions.map(row => row.stories?.length ?? 0));
   const range = editions.length > 1 ? shortDay(editions[0].date) + " – " + shortDay(editions[editions.length - 1].date)
@@ -198,8 +211,10 @@ function pricePaths(series: { close: number | null }[], y: (value: number) => nu
 export function PriceSentiment({ dates, history }: { dates: readonly string[]; history: readonly AnalysisDay[] }) {
   const group = useId();
   const series = priceSeries(dates, history, editionMarket);
-  const [picked, choose] = useState("");
+  const { get } = useAnalysisControls();
+  const [picked, choose] = useState(() => get("priceDate"));
   const active = series.find(row => row.date === picked) ?? series[series.length - 1];
+  useSharePanel("price", () => ({ rows: series, selected: active?.date ?? "" }));
   const mood = history.find(row => row.date === active?.date)?.mood;
   const readings = series.filter(row => row.balance !== null);
   const prices = series.flatMap(row => row.close === null ? [] : [row.close]);
@@ -215,11 +230,11 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
     "Net sentiment " + (row.balance === null ? "unavailable" : row.balance + " percentage points"),
     row.balance !== null && row.partial && "Partial coverage"].filter(Boolean).join(" · ");
   return (
-    <section className="analysis-panel price-mood">
+    <section className="analysis-panel price-mood" id="analysis-price">
       <div className="analysis-heading"><h2>Price &amp; Sentiment<AnalysisHelp label="About Price and Sentiment" href="/?view=methodology#analysis">
           The line tracks CKB’s daily close in USD. The bars show the positive share minus the negative share in percentage points.
           The shaded pattern marks dates without a comparable mood estimate.
-        </AnalysisHelp></h2>
+        </AnalysisHelp>{(prices.length > 0 || readings.length > 0) && <ShareButton target="price" />}</h2>
         {active && <time dateTime={active.date} aria-live="polite">{formatBriefingDate(active.date)}</time>}
       </div>
       {active && (prices.length || readings.length) ? <>

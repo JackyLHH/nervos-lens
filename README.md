@@ -28,6 +28,8 @@ Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Top
 - **Gaps** mean coverage is missing. A date with no published analysis can still have a briefing. Earlier snapshots are readable individually. Comparable rankings and mood trends begin with three-group Telegram coverage on Dec 18, 2026. The trend chart appears after 30 calendar days.
 - **Ecosystem Breakdown** counts stories by category. **Telegram Participation** compares messages with distinct senders. **Price & Sentiment** pairs CKB's close with the difference between positive and negative opinion shares. **Developer Momentum** follows [CKB Pulse](https://pulse.lusocryptolabs.com/digest?p=month&lang=en) over its own rolling 30 days.
 
+Select **Share** to export the overview as a high-resolution JPG. Individual share icons cover Discussion Activity, Community Mood with Hot Topics, Project Spotlight, Developer Momentum and Price & Sentiment. The browser draws the image from the displayed data, including the selected day, source filters and coverage notes. **Post on X** prepares the download and a linked draft. Attach the JPG manually. The link opens live data, so later readings may differ.
+
 | Full report | What to look for |
 | --- | --- |
 | [Project Spotlight](https://nervoslens.top/?view=analysis&report=projects) | Search the [permanent project directory](data/project-registry.json) for matches in the latest 60 UTC days. The [daily review](docs/operations.md#project-discovery) adds verified projects and aliases, then earlier mentions in the window count too. |

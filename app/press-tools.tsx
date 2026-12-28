@@ -21,7 +21,7 @@ export function LensMark() {
   );
 }
 
-function ToolIcon({ name }: { name: "share" | "download" | "print" | "close" }) {
+export function ToolIcon({ name }: { name: "share" | "download" | "print" | "close" }) {
   return (
     <svg viewBox="0 0 24 24" height="20" width="20" fill="none" stroke="currentColor"
       strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
