@@ -5,11 +5,9 @@ import { briefingReportingDay, isRetainedBriefingDate } from "../lib/daily-brief
 import { readDiscussionSummaryArchive, type PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { editionFigures, editionFiles, editionMarket } from "../lib/edition";
 import { siteOrigin } from "../lib/site-origins";
-import { compactWatchCount } from "../lib/watch-layout";
 import { discussionContext } from "../lib/discussion-notes";
 import { getTodayContent, telegramSummaries } from "../lib/today-content";
 import { siteArchiveIssues } from "../lib/briefing-archive";
-import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import type { DigestLayout } from "../lib/digest-layout";
 
 function briefingJson(issue: PublishedDiscussionSummary) {
@@ -28,6 +26,7 @@ function briefingJson(issue: PublishedDiscussionSummary) {
     topStory: lead ? { headline: lead.headline, ...lead.item } : null,
     highlights: issue.highlights.filter(item => item !== lead?.item),
     sentiment: issue.sentiment ?? null,
+    developerActivity: issue.developerActivity,
     telegram,
     downloads: {
       markdown: siteOrigin + files.markdown,
@@ -37,37 +36,34 @@ function briefingJson(issue: PublishedDiscussionSummary) {
   };
 }
 
-export function editions(now: number, activity?: DeveloperActivitySnapshot) {
+export function editions(now: number, source: unknown = archive) {
   // Older issues can still supply a recent update to the oldest cover.
-  const history = readDiscussionSummaryArchive(archive).filter(
+  const history = readDiscussionSummaryArchive(source).filter(
     issue => isRetainedBriefingDate(issue.windowEnd.slice(0, 10), now),
   );
   const issues = siteArchiveIssues(history);
-  const entries = issues.flatMap((issue, index) => {
+  const entries = issues.map((issue, index) => {
     const day = briefingReportingDay(issue);
     const lead = editionLead(issue);
-    const archiveFiles = editionFiles(issue, false);
-    const homeFiles = editionFiles(issue, true);
+    const files = editionFiles(issue, false);
     const watch = discussionContext(history, telegramSummaries, day).threads;
-    const variants = index === 0 ? [false, true] : [false];
-    return variants.map(home => ({
-      files: home ? homeFiles : archiveFiles,
-      print: home ? homeFiles.print : null,
+    return {
+      files,
+      print: index === 0 ? files.print : null,
       watchCount: watch.length,
       artwork: lead?.plate.src,
-      json: home ? null : briefingJson(issue),
-      archiveInput: home ? null : {
+      json: briefingJson(issue),
+      archiveInput: {
         ...getTodayContent(issue, day), figures: editionFigures(day),
-        watch: watch.slice(0, compactWatchCount).map(({ question, updates: [latest] }) => [question, latest.date, latest.status]),
+        watch: watch.map(({ question, updates: [latest] }) => [question, latest.date, latest.status]),
       },
-      artworkLead: home || !lead ? undefined : { headline: lead.headline, detail: lead.item.detail },
+      artworkLead: !lead ? undefined : { headline: lead.headline, detail: lead.item.detail },
       markup: (digestLayout?: DigestLayout) => renderToStaticMarkup(
         <div className="today-overview">
-          <TodayContent publishedSummary={issue} printWatch={watch} reportingDay={home ? undefined : day}
-            activity={home ? activity : undefined} digestLayout={digestLayout} />
+          <TodayContent publishedSummary={issue} printWatch={watch} digestLayout={digestLayout} />
         </div>,
       ),
-    }));
+    };
   });
-  return { entries, latest: issues.length ? briefingJson(issues[0]) : null };
+  return { entries, latest: entries[0]?.json ?? null };
 }

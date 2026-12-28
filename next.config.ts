@@ -20,6 +20,12 @@ const config: NextConfig = {
     return [
       { source: "/zh", destination: "/", permanent: true },
       { source: "/en", destination: "/", permanent: true },
+      // Old shares used a separate homepage edition. Keep posted links usable.
+      ...["jpg", "pdf"].map(ext => ({
+        source: "/editions/Nervos-Today-:date(\\d{4}-\\d{2}-\\d{2})-home." + ext,
+        destination: "/editions/Nervos-Today-:date." + ext,
+        permanent: false,
+      })),
     ];
   },
 };

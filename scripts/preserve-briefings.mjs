@@ -7,6 +7,7 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { PDFDocument, PageSizes } from 'pdf-lib';
 import { siteArchiveLimit } from '../lib/briefing-archive.ts';
 import { isCommunitySentiment } from '../lib/community-sentiment.ts';
+import { isEditionActivity } from '../lib/developer-activity.ts';
 import { siteOrigin } from '../lib/site-origins.ts';
 
 const formats = ['pdf', 'md', 'json'];
@@ -71,7 +72,7 @@ function checkTexts(day, bytes, markdown) {
 
   const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   const { market, telegram, downloads } = data ?? {};
-  if (!fields(data, 'publication reportingDate windowStart windowEnd generatedAt url sources market topStory highlights sentiment telegram downloads')
+  if (!fields(data, 'publication reportingDate windowStart windowEnd generatedAt url sources market topStory highlights sentiment telegram developerActivity downloads')
     || data.publication !== 'Nervos Lens' || data.reportingDate !== day
     || !strings([data.windowStart, data.windowEnd, data.generatedAt])
     || Date.parse(data.windowStart) !== Date.parse(day) || Date.parse(data.windowEnd) !== Date.parse(nextDay(day))
@@ -86,6 +87,7 @@ function checkTexts(day, bytes, markdown) {
     || (data.topStory !== null && !story(data.topStory))
     || !Array.isArray(data.highlights) || !data.highlights.every(story)
     || (data.sentiment !== null && !isCommunitySentiment(data.sentiment, day))
+    || (data.developerActivity != null && !isEditionActivity(data.developerActivity, Date.parse(data.windowEnd)))
     || (telegram !== null && (!fields(telegram, 'date messageCount participantCount paragraphs')
       || telegram.date !== day || !strings(telegram.paragraphs)
       || !Number.isSafeInteger(telegram.messageCount) || !Number.isSafeInteger(telegram.participantCount)))) {

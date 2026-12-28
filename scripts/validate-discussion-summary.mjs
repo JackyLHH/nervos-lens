@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { isCommunitySentiment } from "../lib/community-sentiment.ts";
+import { fetchDeveloperActivity, isEditionActivity } from "../lib/developer-activity.ts";
 import { isDiscussionNotes, telegramRef } from "../lib/discussion-notes.ts";
 import { telegramDailySummaries } from "../data/telegram-daily-summaries.ts";
 import { isEditionCover } from "../lib/edition-artwork.ts";
@@ -12,7 +14,7 @@ import { isDailyActivity, readDiscussionSummarySources, redditDiscussionUrl } fr
 const dayMs = 86_400_000;
 const retentionMs = discussionSummaryArchiveDays * dayMs;
 const summaryFields = ["windowStart", "windowEnd", "generatedAt", "sources", "highlights", "featuredDiscussions"];
-const optionalSummaryFields = ["overview", "cover", "sentiment", "discussionNotes", "dailyActivity"];
+const optionalSummaryFields = ["overview", "cover", "sentiment", "discussionNotes", "dailyActivity", "developerActivity"];
 const highlightFields = ["category", "detail", "urls"];
 const featuredFields = ["id", "source", "title", "url", "publishedAt", "updatedAt", "replyCount"];
 const optionalFeaturedFields = ["viewCount", "likeCount"];
@@ -139,6 +141,10 @@ function validateSummary(summary, evidence, checkTelegram = false) {
     requireValid(isDailyActivity(summary.dailyActivity)
       && (summary.dailyActivity.reddit !== null) === summarySources.includes("reddit"), "Invalid public daily activity.");
   }
+  if (Object.hasOwn(summary, "developerActivity")) {
+    requireValid(summary.developerActivity === null || isEditionActivity(summary.developerActivity, end),
+      "Invalid Developer Activity. Expected the public daily CKB Pulse board from the UTC publication date.");
+  }
   if (Object.hasOwn(summary, "overview")) {
     requireValid(summaryText(summary.overview, 800), "A legacy overview must be between 1 and 800 characters.");
   }
@@ -258,7 +264,43 @@ function archiveWithIssue(base, issue, evidence) {
   const published = dailyActivity ? { ...issue, dailyActivity } : issue;
   requireValid(!dailyActivity || (dailyActivity.reddit !== null) === published.sources.includes("reddit"),
     "Changing the source list requires updated activity evidence.");
+  const frozen = latest?.windowEnd === windowEnd && latest.developerActivity;
+  if (frozen) {
+    requireValid(!Object.hasOwn(issue, "developerActivity") || isDeepStrictEqual(issue.developerActivity, frozen),
+      "A correction cannot remove or replace published Developer Activity.");
+    return { issues: [{ ...published, developerActivity: frozen }, ...retained] };
+  }
   return { issues: [published, ...retained] };
+}
+
+// Only --append contacts Pulse. Retries and CI can reuse a saved draft, and
+// corrections keep the published rankings even when the live board has moved.
+export async function appendIssue(base, issue, evidence, { fetchActivity = fetchDeveloperActivity, wait = delay, warn = console.warn } = {}) {
+  const archive = archiveWithIssue(base, issue, evidence);
+  const current = archive.issues[0];
+  if (current.developerActivity) return archive;
+  const end = summaryTime(current.windowEnd);
+  let reason = "the UTC publication date has passed";
+  if (end === utcToday()) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await wait(1000 * attempt);
+      try {
+        const { asOf, day, news } = await fetchActivity();
+        const board = { asOf, day, news };
+        if (isEditionActivity(board, end)) {
+          archive.issues[0] = { ...current, developerActivity: board };
+          return archive;
+        }
+        reason = "no valid board for the UTC publication date";
+      } catch {
+        reason = "CKB Pulse could not be reached or verified";
+      }
+    }
+  }
+  warn("WARNING: Developer Activity unavailable for " + current.windowStart.slice(0, 10) + " (" + reason
+    + "). Saving an explicit gap. Retry with the original dated board at review.");
+  archive.issues[0] = { ...current, developerActivity: null };
+  return archive;
 }
 
 function retainedIssues(issues, referenceDay) {
@@ -290,7 +332,7 @@ async function main(args) {
   if (args[0] === "--append") {
     requireValid(args.length === 4, "Append requires the current archive, a new issue, and its verified input.");
     const [base, issue, evidence] = await Promise.all(args.slice(1).map(readJson));
-    const archive = archiveWithIssue(base, issue, evidence);
+    const archive = await appendIssue(base, issue, evidence);
     console.log(JSON.stringify(archive, null, 2));
     return;
   }
@@ -308,6 +350,8 @@ async function main(args) {
     if (!isDeepStrictEqual(candidate, pruned)) {
       requireValid(candidate.issues.length > 0, "An empty candidate archive requires every issue to have expired.");
       const expected = archiveWithIssue(base, candidate.issues[0]);
+      requireValid(Object.hasOwn(candidate.issues[0], "developerActivity"),
+        "Run --append to save Developer Activity or an explicit CKB Pulse coverage gap.");
       requireValid(isDeepStrictEqual(candidate, expected), "A publish may revise only the newest issue and remove expired issues.");
     }
     console.log(JSON.stringify(result));
@@ -319,9 +363,11 @@ async function main(args) {
   console.log(JSON.stringify(validateArchive(archive, evidence, evidence !== undefined)));
 }
 
-try {
-  await main(process.argv.slice(2));
-} catch (error) {
-  console.error(error instanceof Error ? error.message : "Unable to validate the discussion summary.");
-  process.exitCode = 1;
+if (import.meta.main) {
+  try {
+    await main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "Unable to validate the discussion summary.");
+    process.exitCode = 1;
+  }
 }

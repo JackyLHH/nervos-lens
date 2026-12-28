@@ -1,4 +1,5 @@
 import { isCommunitySentiment, type CommunitySentiment } from "./community-sentiment";
+import { isEditionActivity, type DeveloperActivitySnapshot } from "./developer-activity";
 import { isDiscussionNotes, type DiscussionNotes } from "./discussion-notes";
 import { getExternalUrl, type Topic } from "./briefing";
 import {
@@ -30,6 +31,7 @@ export type PublishedDiscussionSummary = {
   cover?: EditionCover;
   sentiment?: CommunitySentiment;
   dailyActivity?: DailyActivity;
+  developerActivity?: DeveloperActivitySnapshot | null;
   discussionNotes?: DiscussionNotes;
   featuredDiscussions: Topic[];
 };
@@ -141,6 +143,8 @@ export function readDiscussionSummary(value: unknown): PublishedDiscussionSummar
   return {
     ...(cover && { cover }),
     ...(isDailyActivity(summary.dailyActivity) && { dailyActivity: summary.dailyActivity }),
+    ...(summary.developerActivity === null || isEditionActivity(summary.developerActivity, end)
+      ? { developerActivity: summary.developerActivity } : {}),
     ...(isCommunitySentiment(summary.sentiment, day) && { sentiment: summary.sentiment }),
     ...(isDiscussionNotes(summary.discussionNotes, new Set(highlights.flatMap(h => h.urls)))
       && { discussionNotes: summary.discussionNotes }),

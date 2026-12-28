@@ -154,6 +154,7 @@ function ShareEdition({ files }: { files: EditionFiles }) {
             <div className="share-options">
               <p className="share-dateline">{title}</p>
               <h2 id="share-heading">Share this edition</h2>
+              <a className="share-pdf" href={files.pdf} target="_blank" rel="noopener noreferrer">Open PDF ↗</a>
               {!failed && (
                 <>
                   <a className="share-action share-download" ref={download} href={files.jpg} download={filename}

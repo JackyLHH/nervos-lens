@@ -28,7 +28,7 @@ function Project({ project }: { project: PulseProject }) {
   );
 }
 
-export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySnapshot | null }) {
+export function DeveloperActivity({ snapshot, archived = false }: { snapshot: DeveloperActivitySnapshot | null; archived?: boolean }) {
   return (
     <section className="developer-activity" aria-labelledby="developer-activity-heading">
       <h2 className="press-heading" id="developer-activity-heading">Developer Activity</h2>
@@ -64,7 +64,8 @@ export function DeveloperActivity({ snapshot }: { snapshot: DeveloperActivitySna
             ))}
           </ul>
         </section>}
-      </div> : <p className="nl-empty">Rankings are temporarily unavailable. Visit CKB Pulse for the latest activity.</p>}
+      </div> : <p className="nl-empty">{archived ? "Rankings were unavailable for this edition."
+        : "Rankings are temporarily unavailable. Visit CKB Pulse for the latest activity."}</p>}
       <footer>
         {snapshot && snapshot.news.length > 0 && (
           <a href={digest + "#:~:text=New%20CKB%20projects"} target="_blank" rel="noopener noreferrer">

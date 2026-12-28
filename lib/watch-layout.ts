@@ -1,4 +1,4 @@
-// Stacked layouts and dated editions have no adjacent column to match.
+// Stacked layouts have no adjacent column to match.
 export const compactWatchCount = 2;
 
 // Keep this function self-contained. The print renderer runs it in Chromium

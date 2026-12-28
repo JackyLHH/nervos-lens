@@ -31,16 +31,16 @@ export function editionFigures(day: string) {
 }
 
 // An archive URL uses the end of the window. The asset and displayed date
-// use the beginning. The home edition has its own Telegram and Pulse snapshots.
+// use the beginning. Home and Archive always point at the very same edition.
 export function editionFiles(issue: PublishedDiscussionSummary, home: boolean) {
   const day = briefingReportingDay(issue);
   const name = "Nervos-Today-" + day;
-  const base = "/editions/" + name + (home ? "-home" : "");
+  const base = "/editions/" + name;
   const routeDay = issue.windowEnd.slice(0, 10);
   return {
     day, name, home, pdf: base + ".pdf", jpg: base + ".jpg",
-    markdown: "/api/briefings?day=" + routeDay + (home ? "&edition=home" : ""),
-    print: base + "-print.jpg",
+    markdown: "/api/briefings?day=" + routeDay,
+    print: base + "-home-print.jpg",
     permalink: "/?view=digest&day=" + routeDay,
   };
 }

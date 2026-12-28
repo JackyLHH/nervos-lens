@@ -96,7 +96,7 @@ test("stale Telegram references do not block retention or a new issue, but draft
   });
   const oldNotes = { topics: [], followUps: [{ ...followUp, sources: [ref] }] };
   const base = { issues: [{ ...empty(2), discussionNotes: oldNotes }] };
-  const current = empty(1);
+  const current = { ...empty(1), developerActivity: { asOf: date(0), day: { projects: [], people: [] }, news: [] } };
   const evidence = {
     window: { startInclusive: current.windowStart, endExclusive: current.windowEnd },
     sources: current.sources.map(source => ({ source, evidence: [] })),

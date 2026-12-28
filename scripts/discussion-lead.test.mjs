@@ -145,7 +145,7 @@ test('the CLI binds the first citation to the requested lead only in private evi
     const sentiment = aggregateSentiment({ end: reportingDay, items: [
       { source: 'nervos-talk', id: '1', day: reportingDay, topics: ['Funding'], sentiment: null, sentimentTarget: 'ecosystem' },
     ] });
-    const issue = { ...incomplete, sentiment };
+    const issue = { ...incomplete, sentiment, developerActivity: { asOf: stamp(0), day: { projects: [], people: [] }, news: [] } };
     const appended = validate('--append', issue);
     assert.equal(appended.status, 0, appended.stderr);
     const dailyActivity = { x: 0, topics: 25, replies: 0, repliesPartial: true,

@@ -75,6 +75,27 @@ export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary, home = 
     lines.push("", "No highlights for this reporting window.");
   }
 
+  const board = issue.developerActivity;
+  if (board !== undefined) {
+    const pulse = "https://pulse.lusocryptolabs.com/";
+    lines.push("", "## Developer Activity", "", `Source: [CKB Pulse](${pulse}digest?p=day&lang=en)`);
+    if (board) {
+      const project = ({ repo, organisation }: typeof board.day.projects[number]) => {
+        const [owner, name] = repo.split("/");
+        const label = organisation ? text(organisation) : "@" + text(owner);
+        return `[${text(name)}](${pulse}?repo=${encodeURIComponent(repo)}&lang=en) · ${label}`;
+      };
+      lines.push("", "### Most active projects · Past 24 hours", "",
+        ...board.day.projects.map((item, i) => `${i + 1}. ${project(item)}`),
+        "", "### Most active people · Past 24 hours", "",
+        ...board.day.people.map((login, i) => `${i + 1}. [@${login}](${pulse}?person=${login}&lang=en)`));
+      if (board.news.length) lines.push("", "### New projects", "",
+        ...board.news.map(item => `- ${project(item)}${item.description ? " — " + text(item.description) : ""}`));
+    } else {
+      lines.push("", "Rankings were unavailable for this edition.");
+    }
+  }
+
   if (telegram) {
     lines.push("", `## ${telegramSummaryTitle}`, "", `### ${formatBriefingDate(telegram.date)}`, "",
       `- Messages: ${topicCountFormat.format(telegram.messageCount)}`,

@@ -80,6 +80,23 @@ test('archives by UTC reporting day across years, then indexes daily statistics 
   assert.ok((await readFile(readme, 'utf8')).includes('[Analysis](2026/12/2026-12-31/analysis.json)'));
 });
 
+test('weekly sync accepts legacy and unavailable boards, refreshes recovered activity and rejects other days or raw fields', async t => {
+  const repo = await checkout(t);
+  const day = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  const board = { asOf: next(day) + 'T01:00:00.000Z', day: { projects: [], people: ['alice'] }, news: [] };
+  const sync = json => preserveBriefings(repo, source([day], { hashed: true, json, pdfStamp: JSON.stringify(json) }).fetcher, false, day);
+  await sync({});
+  await sync({ developerActivity: null });
+  const before = await readFile(file(repo, day, 'pdf'));
+  assert.deepEqual((await sync({ developerActivity: board })).changed, [day]);
+  assert.notDeepEqual(await readFile(file(repo, day, 'pdf')), before);
+  for (const developerActivity of [{ ...board, asOf: day + 'T01:00:00.000Z' }, { ...board, month: {} },
+    { ...board, day: { ...board.day, events: [] } }]) {
+    await assert.rejects(sync({ developerActivity }), /Unexpected public JSON fields/);
+  }
+  assert.deepEqual(JSON.parse(await readFile(file(repo, day, 'json'))).developerActivity, board);
+});
+
 test('checks only the newest complete issue, backfills holes and never prunes old editions', async t => {
   const repo = await checkout(t);
   await preserveBriefings(repo, source([older, newest]).fetcher);
