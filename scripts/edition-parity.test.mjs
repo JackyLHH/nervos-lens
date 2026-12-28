@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { build } from "esbuild";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { editionKey } from "./edition-assets.mjs";
 
 // Exercise the production renderer and reader with two consecutive issues.
 const { outputFiles } = await build({
   stdin: {
     contents: `export { editions } from "./scripts/edition-markup";
+      export { DailyDigest } from "./app/daily-digest";
+      export { ReadingTools } from "./app/press-tools";
       export { editionFiles } from "./lib/edition";
       export { dailyBriefingMarkdown } from "./lib/discussion-summary-markdown";`,
     resolveDir: process.cwd(),
@@ -31,6 +35,22 @@ function issue(daysAgo, name) {
     },
   };
 }
+
+test("Archive renders the reader and both menus use the selected issue's downloads", () => {
+  const older = issue(1, "earlier");
+  const issues = [issue(0, "latest"), older];
+  const files = editionFiles(older, false);
+  const html = renderToStaticMarkup(createElement("main", null,
+    createElement(exports.exports.ReadingTools, { files }),
+    createElement(exports.exports.DailyDigest, { day: older.windowEnd.slice(0, 10), issues })));
+  assert.match(html, /today-content/);
+  assert.match(html, /repo=earlier%2Fapp/);
+  assert.doesNotMatch(html, /issue-views|issue-sheet|>Reading view<|>Newspaper<|>Open PDF/);
+  assert.equal(new Set(Array.from(html.matchAll(/<h2 id="([^"]+)">Download this edition/g), m => m[1])).size, 2);
+  for (const key of ["markdown", "jpg", "pdf"]) {
+    assert.equal(html.split(`data-download="${key}" href="${files[key]}"`).length - 1, 2);
+  }
+});
 
 test("a single dated sheet moves from Share into Archive without changing its board", () => {
   const first = issue(1, "earlydev");

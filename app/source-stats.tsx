@@ -1,9 +1,9 @@
 "use client";
 
-import { telegramSummaryUpdatedAt } from "../data/telegram-daily-summaries";
+import { telegramSummaryUpdatedAt, telegramWindowParticipants } from "../data/telegram-daily-summaries";
 import { telegramSummaries } from "../lib/today-content";
 import type { SourceId } from "../lib/briefing";
-import { isInDiscussionWindow } from "../lib/discussion-window";
+import { telegramCardStats } from "../lib/telegram-feed";
 import { useLocalTimeFormatter } from "./local-time";
 import "./source-stats.css";
 
@@ -13,6 +13,7 @@ type SourceStatsProps = {
   unit?: "posts" | "threads" | "messages";
   counts: CollectionCounts | null;
   talkReplies?: CollectionCounts | null;
+  telegram?: ReturnType<typeof telegramCardStats>;
   countsArePartial?: boolean;
   countsAsOf?: string | null;
   lastCollectedAt: string | null;
@@ -104,7 +105,7 @@ function Count({ value, partial }: { value?: number; partial?: boolean }) {
 }
 
 export function SourceStats({
-  counts, talkReplies, countsArePartial, countsAsOf, lastCollectedAt, unit = "posts",
+  counts, talkReplies, telegram, countsArePartial, countsAsOf, lastCollectedAt, unit = "posts",
   lastCollectedLabel = "Last collection", nextCollectedAt, nextCollectedLabel = "Next collection",
 }: SourceStatsProps) {
   const timeFormat = useLocalTimeFormatter(timeOptions);
@@ -115,10 +116,12 @@ export function SourceStats({
 
   return (
     <span className="source-stats">
-      <span className={talk ? "source-stats-counts talk-counts" : "source-stats-counts"}>
+      <span className={`source-stats-counts${talk ? " talk-counts" : telegram ? " telegram-counts" : ""}`}>
         <span className="source-stats-head" aria-hidden="true">
           <span>Past</span>
-          {talk ? <><span title="Active topics"><span className="source-active-prefix">Active </span>Topics</span><span>Replies</span></> : <span>{unit}</span>}
+          {talk ? <><span title="Active topics"><span className="source-active-prefix">Active </span>Topics</span><span>Replies</span></>
+            : telegram ? <><span title="Messages"><span className="source-full-unit">Messages</span><span className="source-short-unit">Msgs</span></span><span>Distinct users</span></>
+            : <span>{unit}</span>}
         </span>
         {windows.map(({ key, label }) => (
           <span className="source-stats-count" key={key}>
@@ -127,15 +130,21 @@ export function SourceStats({
               <span className="sr-only">{talk ? "Active topics" : unit} </span>
               <Count value={counts?.[key]} partial={countsArePartial} />
             </span>
-            {talk && (
-              <span className="talk-reply-count">
-                <span className="sr-only">Replies </span>
-                <Count value={talkReplies?.[key]} partial={countsArePartial} />
+            {(talk || telegram) && (
+              <span className="source-stats-number">
+                <span className="sr-only">{telegram ? "Distinct users" : "Replies"} </span>
+                <Count value={telegram ? telegram[key].users : talkReplies?.[key]}
+                  partial={telegram ? telegram[key].partialDays !== null : countsArePartial} />
               </span>
             )}
           </span>
         ))}
       </span>
+      {telegram && windows.map(({ key, label }) => telegram[key].partialDays !== null && (
+        <span key={key} className="source-stats-counted">
+          {label} users · {telegram[key].partialDays}d verified
+        </span>
+      ))}
       {counts && counted && (
         <span className="source-stats-counted">
           Counted as of <CollectionTime date={counted} timeFormat={timeFormat} />
@@ -163,25 +172,17 @@ export function XSourceStats({ now, ...props }: Omit<SourceStatsProps, "nextColl
   return <SourceStats {...props} nextCollectedAt={nextXCollectionAt(now)} />;
 }
 
-const telegramLatestDay = telegramSummaries[0]?.date ?? "";
-const telegramEndOfDay = Date.parse(telegramLatestDay) + day - 1;
-const telegramPast30Days = telegramSummaries.filter(({ date }) => isInDiscussionWindow(date, telegramEndOfDay, 30));
-
-function countTelegramMessages(days: number) {
-  return telegramPast30Days.reduce((total, { date, messageCount }) =>
-    isInDiscussionWindow(date, telegramEndOfDay, days) ? total + messageCount : total, 0);
-}
-
-const telegramCounts = telegramLatestDay ? {
-  last24Hours: countTelegramMessages(1),
-  last7Days: countTelegramMessages(7),
-  last30Days: countTelegramMessages(30),
+const telegram = telegramCardStats(telegramSummaries, telegramWindowParticipants);
+const telegramCounts = telegramSummaries.length ? {
+  last24Hours: telegram.last24Hours.messages,
+  last7Days: telegram.last7Days.messages,
+  last30Days: telegram.last30Days.messages,
 } : null;
 
 export function TelegramSourceStats({ now }: { now: number | null }) {
   const nextExport = now === null ? null : (Math.floor(now / day) + 1) * day;
   return (
-    <SourceStats unit="messages" counts={telegramCounts} lastCollectedAt={telegramSummaryUpdatedAt}
+    <SourceStats unit="messages" counts={telegramCounts} telegram={telegram} lastCollectedAt={telegramSummaryUpdatedAt}
       lastCollectedLabel="Last summary" nextCollectedAt={nextExport} />
   );
 }

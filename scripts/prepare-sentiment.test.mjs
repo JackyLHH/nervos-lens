@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { prepareSentiment, telegramDayCounts, telegramItems, writePrivate } from './prepare-sentiment.mjs';
+import { prepareSentiment, telegramDayCounts, telegramItems, telegramWindowCounts, writePrivate } from './prepare-sentiment.mjs';
 
 const end = '2026-12-16';
 const day = '2026-12-16T23:59:59Z';
@@ -128,6 +128,25 @@ test('Telegram day counts include media once, never use it for mood, and dedupli
   });
   assert.equal(telegramItems(chats, { start: Date.parse(message.date), stop: now }).length, 2);
   assert.throws(() => telegramDayCounts(chats, end, now - 1), /completed UTC/);
+});
+
+test('one person counts once per window across dates, groups and overlapping media exports', () => {
+  const date = offset => new Date(Date.parse(end) - offset * 86400000).toISOString().slice(0, 10);
+  const post = (id, offset, from_id) => ({ type: 'message', id, date: date(offset) + 'T12:00:00Z', from_id, text: 'test' });
+  const a = { id: 10, type: 'public_supergroup', messages: [
+    post(1, 0, 'same'), post(2, 6, 'same'), post(3, 7, 'earlier'), post(4, 29, 'older'), post(5, 30, 'expired'),
+    post(6, 3, 'unpublished'), { ...post(7, 6, 'robot'), is_bot: true },
+  ] };
+  const b = { ...a, id: 11, messages: [post(1, 0, 'same'), { ...post(2, 6, 'media'), text: '', photo: true }] };
+  const chats = [a, b, a];
+  const [latest, ...prior] = [0, 6, 7, 29, 30].map(d => telegramDayCounts(chats, date(d), now));
+  const counts = telegramWindowCounts(chats, latest, prior, now);
+  assert.deepEqual(counts, { through: end, last7Days: { count: 2, matchedDays: 2 }, last30Days: { count: 4, matchedDays: 4 } });
+  // Reject incomplete historical replays. Never sum participants, even if a file disappeared.
+  prior[0].participantCount++;
+  prior[1].messageCount++;
+  assert.deepEqual(telegramWindowCounts(chats, latest, prior, now).last30Days, { count: 2, matchedDays: 2 });
+  assert.deepEqual(telegramWindowCounts([], latest, prior, now).last7Days, { count: null, matchedDays: 0 });
 });
 
 test('consented local exports deduplicate per chat and pseudonymise across chats within a run', () => {
@@ -270,6 +289,20 @@ test('one private bundle shares counts and text across jobs and flags partial im
     assert.equal(daily.status, 0, daily.stderr);
     const result = JSON.parse(await readFile(join(dir, 'daily.json')));
     assert.deepEqual(result.telegramDay, { date: input.end, messageCount: 3, participantCount: 1, textCount: 2, missingSenderCount: 0 });
+    const history = [];
+    for (const date of ['2020-12-02', '2020-11-30']) {
+      const path = join(dir, date + '.json');
+      await writePrivate(path, { ...input, end: date, chats: [{ ...first, messages: [
+        { ...msg, from_id: 'wrong-day' }, { ...msg, id: 5, date: date + 'T00:00:00Z', text: 'history-only' },
+      ] }] });
+      history.push('--telegram-history', path);
+    }
+    const withHistory = run('counts.json', ['--telegram-only', ...history]);
+    assert.equal(withHistory.status, 0, withHistory.stderr);
+    const counted = JSON.parse(await readFile(join(dir, 'counts.json')));
+    assert.deepEqual(counted.telegramWindowParticipants.last30Days, { count: 1, matchedDays: 1 });
+    assert.equal(JSON.stringify(counted).includes('history-only'), false);
+    assert.equal(run('bad-date.json', ['--telegram-only', ...history.slice(2), ...history.slice(0,2)]).status, 1);
     const paths = [];
     for (const [flag, row] of [['x', x], ['forum', talk], ['reddit', reddit]]) {
       const path = join(dir, flag + '.json');

@@ -7,6 +7,13 @@ type TelegramDailySummary = {
 
 export const telegramSummaryUpdatedAt = "2026-12-28T01:32:03.199Z";
 
+// Counts only. Never publish the sender keys used to merge groups or dates.
+export const telegramWindowParticipants = {
+  through: "2026-12-27",
+  last7Days: { count: 149, matchedDays: 7 },
+  last30Days: { count: 181, matchedDays: 9 },
+};
+
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
   {
     "date": "2026-12-27",

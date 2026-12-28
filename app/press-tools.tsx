@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
 import type { EditionFiles } from "../lib/edition";
@@ -37,8 +37,9 @@ function ToolIcon({ name }: { name: "share" | "download" | "print" | "close" }) 
   );
 }
 
-function DownloadEdition({ files }: { files: EditionFiles }) {
+export function DownloadEdition({ files, showLabel = false }: { files: EditionFiles; showLabel?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
   const formats = [
     { id: "markdown", label: "Markdown", detail: "Editable text and links", ext: "md", href: files.markdown },
     { id: "jpg", label: "JPG", detail: "High-resolution image", ext: "jpg", href: files.jpg },
@@ -46,18 +47,20 @@ function DownloadEdition({ files }: { files: EditionFiles }) {
   ];
   return (
     <>
-      <button type="button" aria-label="Download edition" aria-haspopup="dialog"
+      <button type="button" className={showLabel ? "digest-download" : undefined}
+        aria-label={showLabel ? undefined : "Download edition"} aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}>
+        {showLabel && "Download"}
         <ToolIcon name="download" />
       </button>
-      <dialog className="edition-dialog download-dialog" ref={dialog} aria-labelledby="download-heading"
+      <dialog className="edition-dialog download-dialog" ref={dialog} aria-labelledby={headingId}
         onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
         <section className="download-sheet">
           <button className="share-dismiss" type="button" aria-label="Close" onClick={() => dialog.current?.close()}>
             <ToolIcon name="close" />
           </button>
           <p className="share-dateline">Nervos Today · {formatBriefingDate(files.day)}</p>
-          <h2 id="download-heading">Download this edition</h2>
+          <h2 id={headingId}>Download this edition</h2>
           {formats.map(({ id, label, detail, ext, href }) => (
             <a key={id} className="download-format" data-download={id} href={href} download={files.name + "." + ext}
               aria-label={"Download " + label} onClick={() => dialog.current?.close()}>
