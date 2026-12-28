@@ -54,8 +54,9 @@ function MissingDates({ from, to, count, columns, children }: {
   </>;
 }
 
-export function DailyFigures({ end, days, items, issues, available, loading, partialTelegram, history }: {
+export function DailyFigures({ end, days, items, issues, available, redditSearchedDays, loading, partialTelegram, history }: {
   end: string; days: AnalysisWindow; items: readonly Topic[]; issues: readonly PublishedDiscussionSummary[];
+  redditSearchedDays?: readonly string[];
   available: readonly SourceId[]; loading: boolean; partialTelegram: readonly string[]; history: AnalysisDay[];
 }) {
   const { get, set } = useAnalysisControls();
@@ -64,7 +65,7 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
   const sort = fields.find(key => key === get("sort")) ?? "date";
   const asc = get("dir") === "asc";
   const sortBy = (key: string, ascending: boolean) => set({ sort: key === "date" ? "" : key, dir: ascending ? "asc" : "" });
-  const activity = activityDays(items, telegramSummaries, end, days, issues, available.includes("reddit"));
+  const activity = activityDays(items, telegramSummaries, end, days, issues, available.includes("reddit"), redditSearchedDays);
   const dates = activity.map(day => day.date);
   const prices = priceSeries(dates, history, editionMarket);
   const coverage = editionBreakdown(issues, dates);
@@ -104,6 +105,7 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
       label: partial ? "Partial coverage" : "Nervos Talk",
       detail: [
         "Talk topics and replies are counted separately, each on its own posting date.",
+        "For Reddit, zero means no threads were recorded. A dash means the count is unknown.",
         incompleteSources && "Some sources have partial coverage.",
         !activity[0].snapshot && "The oldest day may be incomplete.",
       ].filter(Boolean).join(" "),

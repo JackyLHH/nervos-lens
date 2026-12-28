@@ -110,6 +110,24 @@ test("older reply details outside the website edition gallery still belong to th
   assert.equal(activityDays(items, [], end, 60)[0].replies, 1);
 });
 
+test("a searched day can show zero without turning a coverage gap into a daily decline", () => {
+  const saved = { x: 1, topics: 0, replies: 0, repliesPartial: false, reddit: null, redditPartial: false, redditEstimated: false };
+  const issues = [{ windowStart: end, dailyActivity: saved }];
+  const items = [post("reddit", 1, "2026-12-17")];
+  const counts = (dates, posts = items) => activityDays(posts, [], end, 60, issues, false, dates);
+  const rows = counts([end, "2026-10-20"]);
+  assert.equal(rows.at(-1).counts.reddit, 0);
+  assert.equal(rows.at(-2).counts.reddit, 1);
+  assert.equal(rows.at(-3).counts.reddit, null);
+  assert.equal(rows[0].counts.reddit, null);
+  assert.equal(dailyChange(rows.at(-1), rows.at(-2), "reddit", "", []), null);
+  assert.equal(saved.reddit, null);
+  assert.equal(counts([]).at(-1).counts.reddit, null);
+  assert.equal(counts([end], [...items, post("reddit", 2, end)]).at(-1).counts.reddit, 1);
+  const frozen = [{ windowStart: end, dailyActivity: { ...saved, reddit: 3 } }];
+  assert.equal(activityDays([], [], end, 60, frozen, false, [end]).at(-1).counts.reddit, 3);
+});
+
 test("late Reddit discoveries raise a frozen count without double counting shared IDs", () => {
   const dailyActivity = { x:1, topics:0, replies:0, repliesPartial:false, reddit:1, redditPartial:true, redditEstimated:false };
   const entries = [post("reddit", 1, end), post("reddit", 1, end), post("reddit", 2, end)];

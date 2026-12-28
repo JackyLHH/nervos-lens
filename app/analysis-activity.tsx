@@ -23,6 +23,7 @@ type ActivityProps = {
   available: readonly SourceId[];
   loading: boolean;
   partialTelegram?: readonly string[];
+  redditSearchedDays?: readonly string[];
 };
 
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -119,13 +120,14 @@ function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
   );
 }
 
-export function DiscussionActivity({ end, days, items, available, loading, partialTelegram = [], issues, pending, selected, select, jump }: ActivityProps & {
+export function DiscussionActivity({ end, days, items, available, loading, partialTelegram = [], issues, redditSearchedDays, pending, selected, select, jump }: ActivityProps & {
   selected: string;
   select: (date: string) => void;
   pending: Partial<Record<SourceId, boolean>>;
   jump: () => void;
 }) {
-  const rows = useMemo(() => activityDays(items, telegramSummaries, end, days, issues, available.includes("reddit")), [items, end, days, issues, available]);
+  const rows = useMemo(() => activityDays(items, telegramSummaries, end, days, issues, available.includes("reddit"), redditSearchedDays),
+    [items, end, days, issues, available, redditSearchedDays]);
   const { get } = useAnalysisControls();
   const [hidden, hide] = useState<SourceId[]>(() => {
     const shown = get("sources").split(",");
@@ -156,7 +158,8 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
       <div className="activity-intro">
         <div className="analysis-heading">
           <h2>Discussion Activity<AnalysisHelp label="About Discussion Activity" href="/?view=methodology#analysis">
-            Select a day for mood and topics. Source filters affect activity only. Changes are from the previous day.
+            Select a day for mood and topics. Source filters affect activity only. Changes are from the previous day.{" "}
+            For Reddit, 0 means we recorded no threads. A dash means the count is unknown. Search coverage can be incomplete.
             {day.counts["nervos-talk"] !== null && " Talk · " + day.topics + (day.topics === 1 ? " topic" : " topics")
               + " and " + day.replies + (day.replies === 1 ? " reply." : " replies.")}
             {showBreak && " Telegram switched to three groups on " + stamp(analysisStart) + "."}
@@ -191,6 +194,8 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
                     <strong>{count(value)}</strong>
                     {!checked ? <small>Hidden</small>
                       : pending[id] && usesFeed(day, id) ? <small>Loading…</small>
+                      : id === "reddit" && value === null ? <span className="sr-only">Count unknown</span>
+                      : id === "reddit" && value === 0 && (day.redditSearchZero || partial(id)) ? null
                       : value === null ? <small>{partial(id) ? "Unavailable" : "No data"}</small>
                       : partial(id) ? <small>Partial</small>
                       : id === "reddit" && day.estimated ? <small>Est. date</small>
@@ -211,7 +216,7 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
       {!series.length ? <p className="activity-note no-sources">Select a source above or <button type="button" onClick={() => hide([])}>show all sources</button>.</p>
         : <DailyPlot rows={rows} series={series} selected={day.date} select={select} label="Daily discussion counts" stacked />}
       <div className="activity-readout">
-        {peak.date && !loading ? <button type="button" onClick={() => select(peak.date)}>
+        {peak.value > 0 && !loading ? <button type="button" onClick={() => select(peak.date)}>
           <span>Peak</span> <b>{stamp(peak.date)}</b> · {count(peak.value)} {peak.value === 1 ? "item" : "items"}
         </button> : <span>{loading && "Loading activity…"}</span>}
         <ReportLink report="daily">Daily figures</ReportLink>
