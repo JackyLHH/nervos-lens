@@ -4,15 +4,15 @@
 
 [**nervoslens.top**](https://nervoslens.top) · [Discussions](https://nervoslens.top/?view=feed) · [Analysis](https://nervoslens.top/?view=analysis) · [Archive](https://nervoslens.top/?view=digest) · [Methodology](https://nervoslens.top/?view=methodology)
 
-Nervos Lens is an independent English-language publication about the Nervos CKB ecosystem. Read the day's lead story, follow a proposal back to the forum, or see what developers and community members are discussing.
+Nervos Lens is an independent English-language publication about the Nervos CKB ecosystem. Read the day's lead story, follow a proposal back to the forum, or see what developers and community members are discussing. Choose **[Daily](https://nervoslens.top)** for the latest UTC day or **[Weekly](https://nervoslens.top/?edition=weekly)** for the last published week.
 
 ## Read the newspaper
 
 - **[Nervos Today](https://nervoslens.top)** opens with the top story and an illustrated front page. **[Community Sentiment](docs/community-sentiment.md)** shows Hot Topics and Community Mood for the issue’s UTC date. The **Ecosystem Digest** groups updates by topic and links to the original posts. The homepage shows the latest **Telegram Summary** with its own UTC date, which may differ from the issue date. Archived issues and downloads include only a matching summary.
 - Select a **Hot Topic** marked › to see coverage from the issue’s day or week. In Daily, **What to Watch** starts with the reporting day's developments. The homepage fits complete headlines below Telegram Summary to balance Developer Activity. Its PDF and JPG use the available space on the printed page. Earlier items show their dates. On the website, open a headline for its timeline and sources. **[More](https://nervoslens.top/?view=analysis&report=watch)** opens the full tracker.
-- **[Nervos Weekly](https://nervoslens.top/?edition=weekly)** covers Monday through Sunday in UTC. Community Sentiment uses the full week. **The Week Ahead** lists dates and plans for the following week, with links to the original announcements.
+- **[Nervos Weekly](https://nervoslens.top/?edition=weekly)** covers Monday through Sunday in UTC. Hot Topics and Community Mood use Sunday’s seven-day sample. Developer Activity uses a rolling seven-day [CKB Pulse](https://pulse.lusocryptolabs.com/digest?p=week&lang=en) snapshot with its own cutoff. Telegram counts each participant once across the week. **The Week Ahead** lists dates and plans for the following week, with links to the original announcements.
 - **[Discussions](https://nervoslens.top/?view=feed)** opens on **All sources**, with X posts, new Nervos Talk topics and Reddit threads in order of publication, newest first. The default window is seven days. Choose the past 24 hours, 7 days, 30 days or 60 days. The total above the results reflects the selected range and any search. The four source cards keep their 24-hour, 7-day and 30-day counts. The feeds retain up to 60 days of public posts and replies for Analysis. Telegram has a separate summary page.
-- **[Archive](https://nervoslens.top/?view=digest)** has separate Daily and [Weekly](https://nervoslens.top/?view=digest&edition=weekly) lists. Each shows the latest 17 issues. Select a cover to open a dated issue or choose **View more** for the permanent [GitHub archive](https://github.com/JackyLHH/nervos-lens-archive). On Mondays at 03:00 UTC the Mac archives the previous seven days and the [weekly issue](https://github.com/JackyLHH/nervos-lens-archive/tree/main/weekly), including PDF, Markdown, JSON and public analysis. It also checks for late releases and corrections.
+- **[Archive](https://nervoslens.top/?view=digest)** has separate Daily and [Weekly](https://nervoslens.top/?view=digest&edition=weekly) lists. Each shows up to 17 issues. Select a cover to open a dated issue or choose **View more** for the permanent [GitHub archive](https://github.com/JackyLHH/nervos-lens-archive). On Mondays at 03:00 UTC the Mac archives the previous seven days and the [weekly issue](https://github.com/JackyLHH/nervos-lens-archive/tree/main/weekly), including PDF, Markdown, JSON and public analysis. It also checks for late releases and corrections.
 
 Each issue opens in the interactive reading view with adjustable text, source links and interactive topics. Both **Download** buttons offer the same files for the issue you are reading. **Developer Activity** in Daily preserves the 24-hour project and contributor rankings and new projects from [CKB Pulse](https://pulse.lusocryptolabs.com/digest?p=day&lang=en) at publication. The live homepage can change throughout the day.
 
@@ -20,9 +20,23 @@ Use **Aa** to enlarge the text. **Download** offers Markdown, JPG and PDF on bot
 
 From a dated issue, use **Older issue** or **Newer issue** at the foot of the page to move between available editions. The [Methodology guide](https://nervoslens.top/?view=methodology) has a chapter menu and a worked example of how to read the community mood chart.
 
+## When to expect an update
+
+All times are UTC. They mark scheduled starts. Publication follows source checks, a review of the illustration and a check of the one-page A4 layout.
+
+| When | What happens |
+| --- | --- |
+| Daily at 01:00 | Codex prepares the previous UTC day’s issue and the figures used in Analysis. |
+| Daily at 02:00 | Codex checks the live issue, late arrivals and any interrupted work. |
+| Monday at 00:00 | The Mac saves the weekly CKB Pulse rankings. |
+| Monday at 02:15 | Codex checks the seven daily issues and prepares Nervos Weekly. |
+| Monday at 03:00 | The Mac copies published files to GitHub and checks for missing dates. |
+
+Missing required inputs can delay publication. See the [operating schedule and recovery steps](docs/operations.md#operating-schedule) for details.
+
 ## Explore 60 days of [Analysis](https://nervoslens.top/?view=analysis)
 
-Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Topics** and briefing link for that UTC day. Choose **Peak day** to investigate a spike. Use the left and right arrow keys on the chart to move one day at a time. The rightmost column returns to the latest day. Both headings show the selected date in gray. **Read briefing** appears below **Hot Topics** when an issue is available. On a phone, tap the compact mood and topic preview to reach the details.
+Select a day in **Discussion Activity** to see the **Community Mood**, **Hot Topics** and briefing link for that UTC day. Choose **Peak** to investigate a spike. Use the left and right arrow keys on the chart to move one day at a time. The rightmost column returns to the latest day. Both headings show the selected date in gray. **Read briefing** appears below **Hot Topics** when an issue is available. On a phone, tap **Mood & topics ↓** to reach the details.
 
 - **Stacked bars** show the recorded counts by source. Toggle a source to change the chart and its peak day. Published mood and topics keep their original sample. For Reddit, **0** means no threads were recorded. **—** means the count is unknown. We skip daily changes when a zero is based on search results alone.
 - **Gaps** mean coverage is missing. A date with no published analysis can still have a briefing. Earlier snapshots are readable individually. Comparable rankings and mood trends begin with three-group Telegram coverage on Dec 18, 2026. The trend chart appears after 30 calendar days.
@@ -43,9 +57,9 @@ Use **Full reports** to switch between reports or return to the **Analysis overv
 
 Agents can fetch [latest.json](https://nervoslens.top/editions/latest.json) directly without authentication. Each build exports the newest available Daily Briefing. Check `reportingDate` and `generatedAt` for freshness, and use `url` for the dated edition. The lead appears once in `topStory`. The remaining `highlights` include original source links.
 
-The [weekly index](https://nervoslens.top/weekly/briefings.json) lists Sunday dates and checksums. Each [weekly JSON](https://nervoslens.top/weekly/Nervos-Weekly-2026-12-27.json) preserves the seven-day figures, public sources, developer rankings and links to that issue. See [weekly publication](docs/operations.md#publish-a-weekly-briefing).
+The [weekly index](https://nervoslens.top/weekly/briefings.json) lists Sunday dates and checksums. Fetch `/weekly/Nervos-Weekly-YYYY-MM-DD.json` using the Sunday date in the index. Each file preserves the seven-day figures, public sources, developer rankings and links to that issue. See [weekly publication](docs/operations.md#publish-a-weekly-briefing).
 
-The [daily index](https://nervoslens.top/editions/briefings.json) lists available reporting dates and their JSON checksums. Fetch a dated issue at `/editions/Nervos-Today-YYYY-MM-DD.json` using the UTC reporting date. The file includes numeric market figures, daily and weekly sentiment, the reporting day's public Telegram summary and download links. From the Dec 27, 2026 issue, `developerActivity` contains `asOf`, `day.projects`, `day.people` and `news`. Earlier issues omit this field. Missing data is `null`. If no issue is available, the entire file contains `null`.
+The [daily index](https://nervoslens.top/editions/briefings.json) lists available reporting dates and their JSON checksums. Fetch a dated issue at `/editions/Nervos-Today-YYYY-MM-DD.json` using the UTC reporting date. The file includes numeric market figures, daily and weekly sentiment, the reporting day’s public Telegram summary and download links. Daily displays the reporting day. Weekly uses the seven-day snapshot from Sunday. From the Dec 27, 2026 issue, `developerActivity` contains `asOf`, `day.projects`, `day.people` and `news`. Earlier issues omit this field. Missing data is `null`. If no issue is available, the entire file contains `null`.
 
 ## Explore the sources
 

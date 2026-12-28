@@ -8,13 +8,13 @@ import { isDiscussionSummaryCategory } from "../lib/discussion-summary-categorie
 const read = async path => JSON.parse(await readFile(path, "utf8"));
 const end = process.argv.slice(2).find(arg => !arg.startsWith("--"));
 assert.match(end ?? "", /^\d{4}-\d\d-\d\d$/, "Supply the UTC Sunday of the issue");
-const edition = await read("data/weekly/" + end + ".json");
+const args = process.argv.slice(2);
+const mode = args[1];
+assert(args[0] === end && args.length <= 2 && [undefined, "--preflight", "--freeze-metrics", "--check", "--stamp"].includes(mode),
+  "Use a Sunday date followed by one mode: --preflight, --freeze-metrics, --stamp or --check");
 const { issues } = await read("data/discussion-summary.json");
 assert.equal(new Date(end).getUTCDay(), 0, "Use a Sunday UTC cut-off");
-assert.equal(edition.end, end);
 const date = offset => new Date(Date.parse(end) + offset * 86400000).toISOString().slice(0, 10);
-assert.equal(edition.start, date(-6));
-assert.equal(edition.number, 1 + (Date.parse(end) - Date.parse("2026-12-27")) / 604800000);
 assert.equal(date(0), end);
 // Use the dated file from the Mac, never a current live query with a historic label.
 const pulseFile = "data/weekly/" + end + "-pulse.json";
@@ -37,9 +37,8 @@ for (const key of ["repos", "people"]) {
   assert(rows.length >= 1 && rows.length <= 5);
   assert.equal(new Set(rows.map(([id]) => id.toLowerCase())).size, rows.length);
 }
-if (process.argv.includes("--stamp")) edition.generatedAt = new Date().toISOString();
-assert(Date.parse(edition.generatedAt) >= Date.parse(pulse.capturedAt), "Weekly edition predates its Pulse snapshot");
 const links = new Set();
+const userCounts = [];
 const days = Array.from({ length: 7 }, (_, i) => {
   const d = date(i - 6);
   const matches = issues.filter(row => row.windowStart === d + "T00:00:00.000Z");
@@ -49,13 +48,60 @@ const days = Array.from({ length: 7 }, (_, i) => {
   const [chat, duplicate] = telegramDailySummaries.filter(row => row.date === d);
   assert(chat && !duplicate, "Missing or duplicate Telegram summary for " + d);
   highlights.forEach(item => item.urls.forEach(link => links.add(link)));
-  assert.equal(sentiment.today.end, d);
-  assert(sentiment.today.mood);
+  // A quiet day can have a verified sample but too few votes for a daily
+  // percentage. Preserve null and use Sunday's independently weighted week.
+  assert(isCommunitySentiment(sentiment, d), "Missing or invalid sentiment for " + d);
+  assert(dailyActivity, "Missing discussion totals for " + d);
+  assert(Number.isSafeInteger(chat.participantCount) && chat.participantCount > 0
+    && chat.participantCount <= chat.messageCount, "Invalid Telegram counts for " + d);
+  userCounts.push(chat.participantCount);
   const { x, topics, replies } = dailyActivity;
   assert([x, topics, replies, chat.messageCount].every(n => Number.isInteger(n) && n >= 0));
   return { date: d, archive: windowEnd.slice(0, 10), x, topics, replies, messages: chat.messageCount,
     mood: sentiment.today.mood, sample: sentiment.today.sample };
 });
+// The week has its own deduplication, weighting and cut-off. Daily snapshots
+// can differ from a retrospective week even when all seven are present.
+const snapshot = issues.find(row => row.windowStart.slice(0, 10) === end).sentiment;
+const sentiment = snapshot.week;
+assert(sentiment.start === date(-6) && sentiment.end === end && sentiment.days === 7 && sentiment.mood,
+  "Missing seven-day sentiment ending " + end);
+const output = "data/weekly/" + end + "-metrics.json";
+// Counts must have been deduplicated across the exact week. When re-rendering
+// after the window rolls, keep the matching snapshot instead of summing days.
+let participants;
+const saved = await read(output).catch(error => {
+  if (error.code !== "ENOENT") throw error;
+  return null;
+});
+if (telegramWindowParticipants.through === end) {
+  assert.equal(telegramWindowParticipants.last7Days.matchedDays, 7, "Incomplete Telegram window ending " + end);
+  participants = telegramWindowParticipants.last7Days.count;
+} else {
+  assert(saved, "No matching seven-day Telegram count for " + end + ". Recover the verified Sunday snapshot.");
+  assert.equal(saved.sentiment.start, date(-6));
+  assert.equal(saved.sentiment.end, end);
+  assert.deepEqual(saved.days.map(d => [d.date, d.messages]), days.map(d => [d.date, d.messages]));
+  participants = saved.participants;
+}
+assert(Number.isSafeInteger(participants) && participants >= Math.max(...userCounts)
+  && participants <= userCounts.reduce((n, count) => n + count, 0), "Invalid weekly participant count for " + end);
+const data = { days, participants, sentiment };
+if (mode === "--preflight" || mode === "--freeze-metrics") {
+  if (saved) assert.deepEqual(saved, data, "Frozen metrics differ. Check for corrections before continuing.");
+  if (mode === "--freeze-metrics" && !saved) {
+    await writeFile(output, JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
+  }
+  console.log("Verified inputs for " + date(-6) + " to " + end + " UTC, Pulse as of " + pulse.asOf);
+  process.exit(0);
+}
+
+const edition = await read("data/weekly/" + end + ".json");
+assert.equal(edition.end, end);
+assert.equal(edition.start, date(-6));
+assert.equal(edition.number, 1 + (Date.parse(end) - Date.parse("2026-12-27")) / 604800000);
+if (mode === "--stamp") edition.generatedAt = new Date().toISOString();
+assert(Date.parse(edition.generatedAt) >= Date.parse(pulse.capturedAt), "Weekly edition predates its Pulse snapshot");
 // Only include a dated event or a plan explicitly announced for the following UTC week.
 const ahead = edition.weekAhead;
 assert.equal(ahead.start, date(1));
@@ -80,29 +126,9 @@ for (const item of [edition.lead, ...edition.highlights, ...ahead.items]) {
   assert(!item.category || isDiscussionSummaryCategory(item.category));
   for (const url of item.urls) assert(links.has(url), "Source outside this week: " + url);
 }
-// The week has its own deduplication, weighting and cut-off. Daily snapshots
-// can differ from a retrospective week even when all seven are present.
-const snapshot = issues.find(row => row.windowStart.slice(0, 10) === end).sentiment;
-assert(isCommunitySentiment(snapshot, end));
-const sentiment = snapshot.week;
-assert(sentiment.start === edition.start && sentiment.end === end && sentiment.days === 7 && sentiment.mood);
-const output = "data/weekly/" + end + "-metrics.json";
-// Counts must have been deduplicated across the exact week. When re-rendering
-// after the window rolls, keep the matching snapshot instead of summing days.
-let participants;
-if (telegramWindowParticipants.through === end && telegramWindowParticipants.last7Days.matchedDays === 7) {
-  participants = telegramWindowParticipants.last7Days.count;
-} else {
-  const saved = await read(output);
-  assert(saved.sentiment.start === edition.start && saved.sentiment.end === end);
-  assert.deepEqual(saved.days.map(d => d.messages), days.map(d => d.messages));
-  participants = saved.participants;
-}
-assert(Number.isInteger(participants) && participants > 0);
-const data = { days, participants, sentiment };
-if (process.argv.includes("--check")) assert.deepEqual(await read(output), data);
-else await writeFile(output, JSON.stringify(data, null, 2) + "\n");
-if (process.argv.includes("--stamp")) {
+if (mode === "--check" || saved) assert.deepEqual(saved, data);
+else await writeFile(output, JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
+if (mode === "--stamp") {
   await writeFile("data/weekly/" + end + ".json", JSON.stringify(edition, null, 2) + "\n");
 }
 console.log("Verified 7 consecutive UTC days, The Week Ahead, all editorial links and matched weekly aggregates.");

@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categories.ts";
 import { discussionDayMs } from "../lib/discussion-window.ts";
@@ -66,6 +67,38 @@ async function load(url, headers) {
   }
 }
 
+function requestMarkets(first, missing, request = load) {
+  return Promise.all([
+    first && (missing("closeUsd") || missing("marketCapUsd"))
+      ? request(marketEndpoint + "&days=" + marketLookback(first), { Accept: "application/json" }) : null,
+    missing("hashRatePhs") ? request(hashEndpoint, {
+      Accept: "application/vnd.api+json", "Content-Type": "application/vnd.api+json",
+    }) : null,
+  ]);
+}
+
+// Weekly runs independently of the daily prebuild. Keep Sunday's comparison
+// data in memory so a weekly run never trims or rewrites the daily cache.
+export async function weeklyMarkets(end, saved, { request = load, wait = delay, warn = console.warn } = {}) {
+  const previous = new Date(Date.parse(end) - 7 * discussionDayMs).toISOString().slice(0, 10);
+  const days = [previous, end];
+  const rows = Object.fromEntries(days.map(day => [day, matchFigures(day, null, null, saved[day])]));
+  const missing = key => days.some(day => rows[day][key] === null);
+  const gaps = () => days.flatMap(day => Object.keys(rows[day])
+    .filter(key => rows[day][key] === null).map(key => day + " " + key));
+  for (let attempt = 0; attempt < 3 && gaps().length; attempt++) {
+    if (attempt) await wait(attempt * 1000);
+    const [chart, statistics] = await requestMarkets(previous, missing, request);
+    for (const day of days) {
+      for (const [key, value] of Object.entries(matchFigures(day, chart, statistics))) {
+        rows[day][key] ??= value;
+      }
+    }
+  }
+  if (gaps().length) warn("Weekly market figures still missing after three attempts: " + gaps().join(", "));
+  return rows;
+}
+
 export async function collectMarkets(refresh = false) {
   const file = new URL("../data/edition-markets.json", import.meta.url);
   const saved = JSON.parse(await readFile(file, "utf8"));
@@ -74,13 +107,7 @@ export async function collectMarkets(refresh = false) {
   const editionDates = new Set(marketDays(archive));
   const missing = key => refresh || days.some(day =>
     (key === "closeUsd" || editionDates.has(day)) && !positive(saved[day]?.[key]));
-  const [chart, statistics] = await Promise.all([
-    days.length && (missing("closeUsd") || missing("marketCapUsd"))
-      ? load(marketEndpoint + "&days=" + marketLookback(days[0]), { Accept: "application/json" }) : null,
-    missing("hashRatePhs") ? load(hashEndpoint, {
-      Accept: "application/vnd.api+json", "Content-Type": "application/vnd.api+json",
-    }) : null,
-  ]);
+  const [chart, statistics] = await requestMarkets(days[0], missing);
   const snapshot = Object.fromEntries(days.map(day => [day, matchFigures(day, chart, statistics, saved[day])]));
   for (const [day, row] of Object.entries(snapshot)) {
     const absent = Object.keys(row).filter(key => (key === "closeUsd" || editionDates.has(day)) && row[key] === null);

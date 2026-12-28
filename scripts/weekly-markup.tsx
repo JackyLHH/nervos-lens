@@ -68,7 +68,7 @@ export function markdown(weekly: ReturnType<typeof weeklyReader>, layout: Digest
 }
 
 export function weeklyEntry(editorial: WeeklyEditorial, metrics: WeeklyRecord["metrics"],
-  pulse: Parameters<typeof weeklyDeveloperActivity>[0]) {
+  pulse: Parameters<typeof weeklyDeveloperActivity>[0], frozen?: WeeklyRecord["marketFigures"]) {
   const files = weeklyFilesFor(editorial);
   const { start, end } = editorial;
   const context = discussionContext(readDiscussionSummaryArchive(archive), telegramSummaries, end);
@@ -78,7 +78,12 @@ export function weeklyEntry(editorial: WeeklyEditorial, metrics: WeeklyRecord["m
     publication: "Nervos Lens", edition: "Nervos Weekly", ...editorial, metrics,
     url: siteOrigin + files.permalink, artwork: siteOrigin + "/press/weekly-" + end + ".png",
     developerActivity: weeklyDeveloperActivity(pulse), topicDays,
-    marketFigures: editionFigures(end, previousMarketDay(start)),
+    marketFigures: editionFigures(end, previousMarketDay(start)).map(row => {
+      const saved = frozen?.find(candidate => candidate.label === row.label);
+      if (!saved?.value || saved.value === "—") return row;
+      // A new preview may fill a gap, but cannot revise an earlier observation.
+      return { ...row, value: saved.value, change: saved.change ?? (row.value === saved.value ? row.change : null) };
+    }),
     downloads: { pdf: siteOrigin + files.pdf, jpg: siteOrigin + files.jpg, markdown: siteOrigin + files.markdown },
   };
   const issue = weeklyReader({ ...snapshot, thumbnail: "" });

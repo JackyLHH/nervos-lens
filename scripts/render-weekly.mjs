@@ -9,6 +9,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import sharp from "sharp";
 import { localBrowser, pressPage, render } from "./press-renderer.mjs";
+import { weeklyMarkets } from "./edition-markets.mjs";
 import { siteArchiveLimit } from "../lib/briefing-archive.ts";
 
 const date = process.argv[2];
@@ -16,14 +17,28 @@ assert.match(date ?? "", /^\d{4}-\d{2}-\d{2}$/, "Supply the UTC Sunday of the is
 execFileSync(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
   "scripts/prepare-weekly.mjs", date, "--check"], { stdio: "inherit" });
 const directory = "public/weekly";
+const existing = await readFile(directory + "/Nervos-Weekly-" + date + ".json", "utf8").catch(error => {
+  if (error.code !== "ENOENT") throw error;
+});
+const previous = existing && JSON.parse(existing);
+if (previous) assert.equal(previous.end, date, "Weekly figures belong to a different week");
+const figures = previous?.marketFigures;
+const complete = figures?.length === 3 && figures.every(row => row.value && row.value !== "—" && row.change);
 const outfile = path.resolve("node_modules/.cache/nervos-lens/weekly-markup.cjs");
 await build({
   entryPoints: ["scripts/weekly-markup.tsx"], outfile, bundle: true, packages: "external",
   platform: "node", format: "cjs", jsx: "automatic", loader: { ".css": "empty" },
+  // Use the same formatter as Daily, with only the two Sundays it needs.
+  plugins: complete ? [] : [{ name: "weekly-markets", setup(build) {
+    build.onLoad({ filter: /[/\\]data[/\\]edition-markets\.json$/ }, async ({ path }) => {
+      const rows = await weeklyMarkets(date, JSON.parse(await readFile(path, "utf8")));
+      return { contents: JSON.stringify(rows), loader: "json" };
+    });
+  } }],
 });
 const { weeklyEntry } = createRequire(import.meta.url)(outfile);
 const input = async suffix => JSON.parse(await readFile("data/weekly/" + date + suffix + ".json", "utf8"));
-const entry = weeklyEntry(await input(""), await input("-metrics"), await input("-pulse"));
+const entry = weeklyEntry(await input(""), await input("-metrics"), await input("-pulse"), figures);
 assert.equal(entry.files.day, date);
 await mkdir(directory, { recursive: true });
 const css = (await Promise.all(["globals", "telegram-summary", "today", "developer-activity", "discussion-notes", "weekly"].map(
