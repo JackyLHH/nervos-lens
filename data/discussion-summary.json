@@ -1,6 +1,211 @@
 {
   "issues": [
     {
+      "generatedAt": "2026-12-27T02:08:15.235Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "windowStart": "2026-12-26T00:00:00.000Z",
+      "windowEnd": "2026-12-27T00:00:00.000Z",
+      "cover": {
+        "headline": "ShareCut reports 21 successful Fiber payout failure tests",
+        "alt": "An engraved bench fixture links to a browser terminal by a braided cable. A vermilion pawl catches one ratchet tooth, representing a single confirmed Fiber payout."
+      },
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "ShareCut reported 21 successful public-testnet failure tests of its Fiber payout service, with no missed or duplicate payments. The tests covered recovery after interruptions, including a crash after sending. The prototype pays a promoter’s 5% share to a browser node and checks prior payments before retrying. The runs used one development machine. A hosted demo and outside testers are next.",
+          "urls": [
+            "https://talk.nervos.org/t/11218/15"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "FiberContinuity v1.6.0 addresses a hosted pairing outage and improves reconnection when devices switch networks. The project also moved a stopped Fiber node with no channels between browsers in controlled tests. Live revocation, migration against the public testnet RPC and repeatable mobile tests are still pending.",
+          "urls": [
+            "https://talk.nervos.org/t/11396/12"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "The Pilot and CrowdCell builders discussed limiting a crowdfunding session to one approved campaign and backer identity. Pilot’s current wallet software checks transaction templates. Its author plans to move those checks on-chain and use CrowdCell’s pledge flow to test the design.",
+          "urls": [
+            "https://talk.nervos.org/t/11554/9",
+            "https://talk.nervos.org/t/11554/8"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "MeterNet’s developer confirmed receiving the final Spark Program installment. The open-source pay-per-MB Wi-Fi demo remains available, and the developer acknowledged that recruiting real users is still a challenge.",
+          "urls": [
+            "https://talk.nervos.org/t/11041/26"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "A Nervos Talk contributor proposed that community members help CKB projects with promotion and maintenance funding. The same discussion pointed readers to an ecosystem directory, development reports and discussion analytics for tracking projects.",
+          "urls": [
+            "https://talk.nervos.org/t/11476/25",
+            "https://talk.nervos.org/t/11476/26"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "sharecut-hosted-pilot",
+            "question": "ShareCut plans a hosted Fiber payout pilot with outside testers",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11218/15"
+            ]
+          },
+          {
+            "id": "fibercontinuity-recovery-testing",
+            "question": "FiberContinuity completes controlled browser migration and prepares public testnet checks",
+            "status": "updated",
+            "sources": [
+              "https://talk.nervos.org/t/11396/12"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Cell model",
+            "sources": [
+              "https://talk.nervos.org/t/11554/9"
+            ]
+          },
+          {
+            "name": "Fiber applications",
+            "sources": [
+              "https://talk.nervos.org/t/11041/26",
+              "https://talk.nervos.org/t/11218/15"
+            ]
+          },
+          {
+            "name": "Spark Program",
+            "sources": [
+              "https://talk.nervos.org/t/11041/26",
+              "https://talk.nervos.org/t/11396/12",
+              "https://talk.nervos.org/t/11218/15"
+            ]
+          },
+          {
+            "name": "DAO funding",
+            "sources": [
+              "https://talk.nervos.org/t/11476/25"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-26",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only"
+        ],
+        "today": {
+          "start": "2026-12-26",
+          "end": "2026-12-26",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 25,
+          "topics": [
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Cell model",
+              "trend": null
+            },
+            {
+              "name": "Fiber applications",
+              "trend": null
+            },
+            {
+              "name": "Spark Program",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 55,
+            "neutral": 40,
+            "negative": 5
+          },
+          "market": "Limited data",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-20",
+          "end": "2026-12-26",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 447,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "CKB promotion",
+              "trend": null
+            },
+            {
+              "name": "CKB adoption",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 38,
+            "neutral": 43,
+            "negative": 19
+          },
+          "market": "Mixed",
+          "ecosystem": "Mixed",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 19,
+        "topics": 1,
+        "replies": 7,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-25T00:00:00.000Z",
       "windowEnd": "2026-12-26T00:00:00.000Z",
       "generatedAt": "2026-12-26T01:02:01.495Z",
