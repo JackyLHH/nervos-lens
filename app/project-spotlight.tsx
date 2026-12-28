@@ -3,6 +3,7 @@ import { sourceLabels, type SourceId, type Topic } from "../lib/briefing";
 import type { AnalysisWindow } from "../lib/analysis";
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { ReportLink, ReportTools, useAnalysisControls } from "./analysis-navigation";
+import { AnalysisHelp } from "./analysis-help";
 import { filterProjects, projectCoverage, projectSpotlight } from "../lib/project-spotlight";
 import { telegramSummaries } from "../lib/today-content";
 import { TopicDialog, type TopicSelection } from "./discussion-notes";
@@ -42,15 +43,19 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
   return (
     <section className="analysis-panel project-spotlight" aria-label="Project Spotlight">
       {!expanded && <div className="analysis-heading">
-        <h2>Project Spotlight</h2>
+        <h2>Project Spotlight<AnalysisHelp label="About Project Spotlight" href="/?view=methodology#analysis">
+          Each post, reply or daily Telegram summary counts once per project. Open a project to see its sources.
+        </AnalysisHelp></h2>
         <span>{days}-day mentions</span>
       </div>}
-      {loading && <p className="report-intro" role="status">Loading project mentions… Counts may change.</p>}
+      {loading && <p className="report-intro" role="status">Loading mentions…</p>}
       {!rows.length ? !loading && (
         <p>No matching project names in the available records.</p>
       ) : <>
         {expanded && <>
-          <p className="report-intro">Select a project to see its mentions. The source filter narrows the list. Totals still include every source.</p>
+          {(!loading && partial || platform) && <p className="spot-note">
+            {!loading && partial && <span className="analysis-flag">Partial coverage</span>} {platform && "Totals include all sources."}
+          </p>}
           <ReportTools placeholder="Search project names or aliases" count={visible.length} total={rows.length}
             noun="projects" active={!!(query || platform || sort)} onReset={() => set({ q: "", platform: "", sort: "" })}>
             <select value={platform} aria-label="Mentioned on" onChange={e => set({ platform: e.target.value })}>
@@ -65,10 +70,10 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
             </select>
           </ReportTools>
         </>}
-        {!visible.length ? <p>No projects match these filters. Try a different name or source.</p> : <div className="spot-table" data-prior={prior}>
+        {!visible.length ? <p>No projects match these filters.</p> : <div className="spot-table" data-prior={prior}>
           <div className="spot-row spot-labels" aria-hidden="true">
             <span>Project &amp; sources</span><span>{expanded ? "Daily mentions" : "Mentions"}</span>
-            <span>{expanded ? "Total" : "Count"}</span>{prior && <span>Prior 7</span>}
+            <span>Total</span>{prior && <span>Prior 7</span>}
           </div>
           <ol>
             {visible.map(row => {
@@ -98,12 +103,9 @@ export function ProjectSpotlight({ items, issues, end, days, loading, available,
           </ol>
         </div>}
         {!expanded && <div className="spot-footer">
-          <span>{visible.length} of {rows.length}</span>
+          <span>{!loading && partial && <span className="analysis-flag">Partial coverage</span>}</span>
           <ReportLink report="projects">Browse all {rows.length} {rows.length === 1 ? "project" : "projects"}</ReportLink>
         </div>}
-        <div className="spot-note">
-          {!loading && partial && "Partial coverage. "}We count each project once per post, reply or daily Telegram summary.
-        </div>
       </>}
       {selection && <TopicDialog topic={selection} onClose={() => select(null)} />}
     </section>

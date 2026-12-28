@@ -1,0 +1,65 @@
+.analysis-help {
+  display: inline-flex;
+  margin-left: .18rem;
+  vertical-align: middle;
+}
+.analysis-help > button {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  padding: 0;
+  color: var(--subtle);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+.analysis-help > button > span {
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid;
+  border-radius: 50%;
+  font: 640 .72rem/1 var(--font);
+  letter-spacing: 0;
+}
+.analysis-help > button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--accent); }
+.analysis-help-panel {
+  position: fixed;
+  inset: auto;
+  z-index: 20;
+  width: min(18.5rem, 100% - 1rem);
+  margin: 0;
+  /* The transparent inset keeps the route to the link hoverable. */
+  padding: .35rem 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.analysis-help-body {
+  display: block;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: .75rem .9rem;
+  color: var(--ink);
+  background: var(--grain), var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .25rem;
+  box-shadow: 0 4px 16px #32261122;
+  font: 465 calc(.86rem * var(--body-zoom))/1.5 var(--font);
+}
+.analysis-help-body a {
+  display: block;
+  width: fit-content;
+  margin-top: .45rem;
+  font-weight: 600;
+  color: var(--accent-dark);
+  text-underline-offset: .2em;
+}
+@media print { .analysis-help { display: none; } }

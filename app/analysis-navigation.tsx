@@ -27,14 +27,17 @@ function navigate(event: MouseEvent<HTMLAnchorElement>) {
 function openReport(href: string, origin?: string) {
   const from = readReport(new URLSearchParams(location.search).get("report"));
   const to = readReport(new URL(href, location.origin).searchParams.get("report"));
-  if (!to && history.state?.fromAnalysis) {
-    history.back();
+  // Keep browser Back working between reports, while “← Analysis” goes
+  // straight back to the original chart, scroll position and filters.
+  const depth = Number(history.state?.fromAnalysis ?? 0);
+  if (!to && depth > 0) {
+    history.go(-depth);
     return;
   }
   // Remember the exact entry point, even if the overview is taller than
   // the report or browser scroll restoration runs before React renders it.
   history.replaceState({ fromAnalysis: history.state?.fromAnalysis, reader: { origin, y: scrollY } }, "", location.href);
-  history.pushState({ fromAnalysis: !from && !!to }, "", href);
+  history.pushState({ fromAnalysis: to && (!from || depth) ? depth + 1 : 0 }, "", href);
 }
 
 export function ReportLink({ report, metric, children }: {
@@ -65,11 +68,21 @@ function ReportTitle({ id }: { id: Report }) {
 export function ReportNav({ report }: { report: Report | null }) {
   const params = useSearchParams();
   const nav = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      const el = menu.current;
+      if (el?.open && !el.contains(event.target as Node)) el.open = false;
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, []);
   useLayoutEffect(() => {
     const saved = history.state?.reader;
     const frame = requestAnimationFrame(() => {
       const page = nav.current?.closest(".analysis");
-      const origin = saved?.origin && page?.querySelector<HTMLElement>('[data-origin="' + CSS.escape(saved.origin) + '"]');
+      const originKey = !report && saved?.origin?.startsWith("nav-") ? "reports" : saved?.origin;
+      const origin = originKey && page?.querySelector<HTMLElement>('[data-origin="' + CSS.escape(originKey) + '"]');
       const heading = page?.querySelector("h1");
       if (origin || report) (origin || heading)?.focus({ preventScroll: true });
       if (saved || report) window.scrollTo({ top: saved?.y ?? 0, behavior: "instant" });
@@ -79,12 +92,30 @@ export function ReportNav({ report }: { report: Report | null }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [report]);
+  const links = (Object.keys(reports) as Report[]).map(id => report === id
+    ? <span key={id} aria-current="page"><ReportTitle id={id} /></span>
+    : <a key={id} href={analysisHref(params, id)} data-origin={"nav-" + id} onClick={navigate}><ReportTitle id={id} /></a>);
+  if (!report) return <nav className="report-picker" ref={nav} aria-label="Analysis reports">
+    <details ref={menu} onKeyDown={event => {
+      if (event.key === "Escape") {
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }
+    }} onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+    }}>
+      <summary data-origin="reports">
+        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M2 3h16v14H2zM2 8h16M2 12.5h16M8 8v9" />
+        </svg>
+        Full reports <span aria-hidden="true" />
+      </summary>
+      <div>{links}</div>
+    </details>
+  </nav>;
   return <nav className="report-nav" ref={nav} aria-label="Analysis reports">
-    {report ? <a data-origin="overview" href={analysisHref(params, null)} onClick={navigate}>← Analysis</a>
-      : <span>Full reports</span>}
-    {(Object.keys(reports) as Report[]).map(id => report === id
-      ? <span key={id} aria-current="page"><ReportTitle id={id} /></span>
-      : <a key={id} href={analysisHref(params, id)} data-origin={"nav-" + id} onClick={navigate}><ReportTitle id={id} /></a>)}
+    <a data-origin="overview" href={analysisHref(params, null)} onClick={navigate}>← Analysis</a>
+    {links}
     {report && <select className="report-switch" data-origin="switch" aria-label="Switch report" value=""
       onChange={e => openReport(analysisHref(params, readReport(e.currentTarget.value)), "switch")}>
       <option value="" disabled>Switch report</option>

@@ -5,6 +5,7 @@ import type { DeveloperActivitySnapshot, PulseMonth } from "../lib/developer-act
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { discussionSummaryCategories as categories } from "../lib/discussion-summary-categories";
 import { editionMarket } from "../lib/edition";
+import { AnalysisHelp } from "./analysis-help";
 import { ReportLink } from "./analysis-navigation";
 import { scrubDays } from "./chart-selection";
 import { TopicDialog, type TopicSelection } from "./discussion-notes";
@@ -48,7 +49,9 @@ export function DeveloperMomentum({ activity }: { activity: DeveloperActivitySna
   const peak = month ? Math.max(1, ...month.repos.concat(month.contributors).map(row => row.updates)) : 1;
   return (
     <section className="analysis-panel developer-momentum">
-      <div className="analysis-heading"><h2>Developer Momentum</h2><span>Rolling 30 days</span></div>
+      <div className="analysis-heading"><h2>Developer Momentum<AnalysisHelp label="About Developer Momentum" href="/?view=methodology#analysis">
+        CKB Pulse ranks public GitHub activity over a rolling 30 days, including commits, pull requests, reviews and comments.
+      </AnalysisHelp></h2><span>Rolling 30 days</span></div>
       {activity && month ? <>
         <dl className="momentum-totals">
           {(["updates", "projects", "people"] as const).map(key =>
@@ -61,7 +64,6 @@ export function DeveloperMomentum({ activity }: { activity: DeveloperActivitySna
         </div>
       </> : <p>Monthly rankings are unavailable. Check the latest figures on CKB Pulse.</p>}
       <footer className="analysis-footnote">
-        {month && <span className="momentum-description">Updates include public GitHub commits, pull requests, reviews and comments.</span>}
         <span>Source <a href={digest} target="_blank" rel="noopener noreferrer">CKB Pulse ↗</a></span>
         {month && activity && <time dateTime={activity.asOf}>{shortDay(activity.asOf)} · {activity.asOf.slice(11, 16)} UTC</time>}
       </footer>
@@ -69,7 +71,7 @@ export function DeveloperMomentum({ activity }: { activity: DeveloperActivitySna
   );
 }
 
-const inks = ["#355e7f", "#226755", "#b23c26", "#b37c27", "#785571", "#787367"];
+const inks = ["#526e83", "#277565", "#bd533b", "#bf8f47", "#795776", "#716e60"];
 type Period = { dates: readonly string[]; issues: readonly PublishedDiscussionSummary[] };
 const storyCount = (count: number) => number(count) + (count === 1 ? " story" : " stories");
 
@@ -105,7 +107,10 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
   return (
     <section className="analysis-panel coverage-mix">
       <div className="analysis-heading">
-        <h2>Ecosystem Breakdown</h2>
+        <h2>Ecosystem Breakdown<AnalysisHelp label="About Ecosystem Breakdown" href="/?view=methodology#analysis">
+          Each briefing story counts once, including the lead. Select a bar for one day or a category to read its stories.
+          {timeline.length > editions.length && " Gaps mark days without a categorized briefing."}
+        </AnalysisHelp></h2>
         {selected ? <time dateTime={selected.date}>{formatBriefingDate(selected.date)}</time> : <span>{range}</span>}
       </div>
       {editions.length ? <>
@@ -114,7 +119,7 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
             {selected ? " on " + shortDay(selected.date) : " across " + editions.length + (editions.length === 1 ? " briefing" : " briefings")}
           </span>
           {selected ? <button type="button" onClick={() => choose("")}>All briefings</button>
-            : editions.length > 1 && <span>Select a bar to filter</span>}
+            : null}
         </div>
         <div className="mix-bars" role="radiogroup" aria-label="Filter stories by UTC date"
           data-dense={timeline.length > 12} onPointerMove={scrubDays(timeline, choose)}
@@ -158,13 +163,9 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
             </li>;
           })}
         </ul>
-        <footer className="analysis-footnote">
-          {missing ? "No categorized briefing for this day."
-            : "Each story counts once, including the lead. Select a category to read its stories."}
-          {timeline.length > editions.length && !missing && " Gaps mark days without a categorized briefing."}
-        </footer>
+        {missing && <p className="analysis-footnote">No categorized briefing for this day.</p>}
       </> : <p>No briefings with categories are available for these dates.</p>}
-      <ReportLink report="daily" metric="coverage">Compare daily coverage</ReportLink>
+      <ReportLink report="daily" metric="coverage">Daily coverage</ReportLink>
       {topic && <TopicDialog topic={topic} onClose={() => open(null)} />}
     </section>
   );
@@ -207,12 +208,17 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
   const ticks = max === min ? [max] : [max, (max + min) / 2, min];
   const paths = pricePaths(series, y);
   const showBars = readings.length > 1;
+  const extent = Math.max(10, ...series.map(row => Math.abs(row.balance ?? 0)));
+  const limit = Math.ceil(extent / 10) * 10;
   const label = (row: typeof active) => [formatBriefingDate(row.date), "Close " + (row.close === null ? "unavailable" : price(row.close)),
     "Net sentiment " + (row.balance === null ? "unavailable" : row.balance + " percentage points"),
     row.balance !== null && row.partial && "Partial coverage"].filter(Boolean).join(" · ");
   return (
     <section className="analysis-panel price-mood">
-      <div className="analysis-heading"><h2>Price &amp; Sentiment</h2>
+      <div className="analysis-heading"><h2>Price &amp; Sentiment<AnalysisHelp label="About Price and Sentiment" href="/?view=methodology#analysis">
+          The line tracks CKB’s daily close in USD. The bars show the positive share minus the negative share in percentage points.
+          The shaded pattern marks dates without a comparable mood estimate.
+        </AnalysisHelp></h2>
         {active && <time dateTime={active.date} aria-live="polite">{formatBriefingDate(active.date)}</time>}
       </div>
       {active && (prices.length || readings.length) ? <>
@@ -223,8 +229,8 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
           <div className="price-detail">
             {mood ? <>
               <span>{mood.positive}% positive − {mood.negative}% negative</span>
-              {active.partial && <small>Partial coverage</small>}
-            </> : "No mood estimate for this date."}
+              {active.partial && <small className="analysis-flag">Partial coverage</small>}
+            </> : "No comparable mood estimate."}
           </div>
           <a href="https://www.coingecko.com/en/coins/nervos-network/historical_data" target="_blank" rel="noopener noreferrer">CoinGecko ↗</a>
         </div>
@@ -241,7 +247,7 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
             </> : <span className="price-unavailable">No closing prices available</span>}
           </div>
           {showBars && <div className="price-balance" aria-hidden="true">
-            {["+100 pp", "0", "−100 pp"].map((text, i) => <span key={text} className="price-rule" style={{ top: i * 50 + "%" }}>
+            {["+" + limit + " pp", "0", "−" + limit + " pp"].map((text, i) => <span key={text} className="price-rule" style={{ top: i * 50 + "%" }}>
               <span>{text}</span>
             </span>)}
           </div>}
@@ -251,21 +257,26 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
               <input type="radio" name={group} value={row.date} checked={active.date === row.date} aria-label={label(row)}
                 onChange={() => choose(row.date)} />
               {row.close !== null && <span className="price-point-layer"><i className="price-point" style={{ top: y(row.close) + "%" }} /></span>}
-              {showBars && row.balance !== null && <span className="price-net-layer"><i className="price-net" style={{
-                background: tone(row.balance), height: "max(2px, " + Math.abs(row.balance) / 2 + "%)",
-                top: (50 - Math.max(0, row.balance) / 2) + "%",
-              }} /></span>}
+              {showBars && <span className="price-net-layer" data-missing={row.balance === null}>
+                {row.balance !== null && <i className="price-net" style={{
+                  background: tone(row.balance), height: "max(2px, " + Math.abs(row.balance) * 50 / limit + "%)",
+                  top: (50 - Math.max(0, row.balance) * 50 / limit) + "%",
+                }} />}
+              </span>}
             </label>)}
           </div>
           <DateTicks rows={series} />
         </div>
         <footer className="analysis-footnote">
-          <span>Select a day to see the closing price. {showBars ? "Bars show" : "Net sentiment is"} the positive share minus the negative share in percentage points (pp).</span>
-          <span>{readings.length === 1 ? "Sentiment available only for " + shortDay(readings[0].date) + "."
-            : readings.filter(row => row.close !== null).length + " of " + series.length + " days with both readings"}</span>
+          <ReportLink report="daily" metric="mood">Daily price and mood</ReportLink>
+          <span className="price-coverage" data-gaps={showBars && readings.length < series.length}>
+            {showBars && readings.length < series.length ? (series.length - readings.length) + " days without comparable mood data"
+              : readings.length === 1 ? "Mood available only on " + shortDay(readings[0].date)
+              : readings.filter(row => row.close !== null).length + " days with both readings"}
+          </span>
         </footer>
       </> : <p>No price or sentiment readings are available for these dates.</p>}
-      <ReportLink report="daily" metric="mood">Compare daily price and mood</ReportLink>
+      {!prices.length && !readings.length && <ReportLink report="daily" metric="mood">Daily price and mood</ReportLink>}
     </section>
   );
 }

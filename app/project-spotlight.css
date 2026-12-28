@@ -1,5 +1,5 @@
 .project-spotlight { min-width: 0; }
-@container analysis (width > 54rem) {
+@container analysis (width > 52rem) {
   .analysis-columns .project-spotlight { display: flex; flex-direction: column; }
   .analysis-columns .spot-table, .analysis-columns .spot-table ol, .analysis-columns .spot-table li { display: flex; flex-direction: column; flex: 1; }
   .analysis-columns .spot-row:not(.spot-labels) { flex: 1; }
