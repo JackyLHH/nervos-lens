@@ -153,11 +153,22 @@ Use only messages approved for the intended AI analysis and public summary. For 
 For a day approved for public summary, set `REPORT_DAY` to the completed UTC date, `WORK` to a private temporary directory and `BUNDLE` to the local collector’s frozen input. A version 1 bundle is a private JSON file (mode 0600, up to 64 MiB) containing the inclusive `end` date, a boolean `partial` flag and a `chats` array with at most one consolidated entry per group. Include the previous 13 days for weekly comparisons. Use this same file for both commands.
 
 ```sh
-node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDLE" --telegram-only --out "$WORK/telegram.json"
+# Stage two additional private 14-day bundles for distinct users only.
+EXPORTER="$HOME/Library/Application Support/Nervos Lens/Daily Export/daily.py"
+for offset in 14 16; do
+  prior=$(node -p "new Date(Date.parse(process.argv[1]) - Number(process.argv[2])*86400000).toISOString().slice(0,10)" "$REPORT_DAY" "$offset")
+  /usr/bin/python3 -I -B "$EXPORTER" stage --end "$prior" --out "$WORK/history-$offset.json" || exit 1
+done
+node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDLE" --telegram-only \
+  --telegram-history "$WORK/history-14.json" --telegram-history "$WORK/history-16.json" --out "$WORK/telegram.json"
 node scripts/prepare-sentiment.mjs --end "$REPORT_DAY" --telegram-bundle "$BUNDLE" --prior --talk-posts "$WORK/talk.json" --out "$WORK/input.json"
 ```
 
-The first command prepares the private `telegramDay` counts. It counts text and available media, deduplicates messages within each group and counts each known sender once across groups. Check missing senders and coverage gaps. Use only the matching day’s text in `items` for the summary. Media without captions contributes no opinion. The second command prepares the full [sentiment input](community-sentiment.md). Use the same extra source options as for any other sentiment run.
+The first Node preparation command produces the private `telegramDay` counts. It counts text and available media, deduplicates messages within each group and counts each known sender once across groups. Check missing senders and coverage gaps. Use only the matching day’s text in `items` for the summary. Media without captions contributes no opinion. The second Node preparation command prepares the full [sentiment input](community-sentiment.md). Use the same extra source options as for any other sentiment run.
+
+Check all three bundles against the approved group list. The two optional history inputs end 14 and 16 days before the reporting date. Their overlap is deduplicated by group and message ID. They contribute only to the Discussions card. If either is unavailable, omit both `--telegram-history` flags and report reduced coverage. Do not delay the summary or change the sentiment input.
+
+Copy the numeric counts, matched-day counts and reporting date in `telegramWindowParticipants` into the top-level export of the same name in `data/telegram-daily-summaries.ts` alongside the daily update. Never add this field to individual editions. A single local pass deduplicates senders across dates and groups. Include only dates with known senders and message and participant totals matching the daily summaries. A plus sign identifies a lower bound when some published dates cannot be matched. Stale or unavailable cross-day counts display a dash. Never publish sender identifiers, hashes or private inputs.
 
 Keep only the latest 60 completed UTC dates of anonymous summaries. Leave local private exports untouched. Publish one anonymous English summary across the covered groups with the two aggregate counts in [the daily summaries](../data/telegram-daily-summaries.ts) via a separate change before building the issue. Omit names, handles, group IDs, message links and quotations. Keep raw bot exports and intermediate files off GitHub and Vercel. The live homepage shows the newest available summary. The **Date** field always displays the UTC day covered by that summary, even when it predates the issue. Archives, JSON, downloads and print include only the matching day. Never substitute earlier messages or summaries for missing daily evidence. The Telegram card totals messages over 1, 7 and 30 UTC days ending on the latest summary date. **Last summary** records the update to the summaries. **Next collection** is the next scheduled bot export, shown in the reader’s local time.
 
@@ -323,7 +334,7 @@ Before merging a new edition, check the preview PDF at A4 size. Check the sectio
 
 Analysis reuses the public feed endpoints and published aggregates. Check the [linked charts](community-sentiment.md#reading-the-linked-charts) on desktop and mobile when changing chart controls. The forum request uses `scope=activity` to include replies. Public trends stop on the latest reporting date. Developer Momentum takes `leaders.month` directly from [CKB Pulse](https://pulse.lusocryptolabs.com/digest?p=month&lang=en) with the provider’s timestamp. Check both rankings and the source link. If the monthly response is missing, do not substitute the daily board. The homepage and rendered edition still use `leaders.day`.
 
-The homepage Share dialog, Download menu and Archive all point at one dated PDF and one JPG. Both come from the same measured sheet. The WebP cover is a reduced copy of that JPG. Old `-home.pdf` and `-home.jpg` links redirect to the dated assets. Archive opens the shared JPG and provides the PDF and an interactive Reading view. The live homepage can refresh its CKB Pulse lists every 15 minutes.
+The homepage Share dialog, Download menu and Archive all point at one dated PDF and one JPG. Both come from the same measured sheet. The WebP cover is a reduced copy of that JPG. Old `-home.pdf` and `-home.jpg` links redirect to the dated assets. Archive opens the interactive reading view directly. Both Download buttons offer that issue’s Markdown, JPG and PDF. The live homepage can refresh its CKB Pulse lists every 15 minutes.
 
 From the Dec 27, 2026 issue, `--append` freezes the public 24-hour rankings and up to four new projects in `developerActivity`. It retries CKB Pulse twice, accepts only a snapshot dated within the UTC day following the reporting day, and omits the monthly panel. If the source is unavailable it records an explicit null and warns the operator. Publish the rest with the missing board marked unavailable. At review, retry the same draft with `--append` while the window is still open, or recover a verified snapshot from the correct publication day. Preserve existing boards on corrections. Never put live rankings on past issues. Older issues without a snapshot stay unchanged.
 

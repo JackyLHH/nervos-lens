@@ -13,3 +13,29 @@ export function selectTelegramDays<T extends { date: string; messageCount: numbe
   });
   return { items, messages: items.reduce((sum, item) => sum + item.messageCount, 0) };
 }
+
+type WindowCount = { count: number | null; matchedDays: number };
+
+export function telegramCardStats(
+  summaries: readonly { date: string; messageCount: number; participantCount: number }[],
+  snapshot: { through: string; last7Days: WindowCount; last30Days: WindowCount },
+) {
+  const latest = summaries[0];
+  function period(days: number, aggregate: WindowCount) {
+    const { items, messages } = selectTelegramDays(summaries, days);
+    const { count, matchedDays } = aggregate;
+    const valid = snapshot.through === latest?.date && Number.isSafeInteger(matchedDays)
+      && matchedDays > 0 && matchedDays <= items.length && count !== null
+      && Number.isSafeInteger(count) && count >= 0 && count <= messages;
+    return {
+      messages,
+      users: valid ? count : undefined,
+      partialDays: valid && matchedDays < items.length ? matchedDays : null,
+    };
+  }
+  return {
+    last24Hours: { messages: latest?.messageCount, users: latest?.participantCount, partialDays: null },
+    last7Days: period(7, snapshot.last7Days),
+    last30Days: period(30, snapshot.last30Days),
+  };
+}

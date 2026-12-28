@@ -40,6 +40,10 @@ function automated(message, text) {
     || /(?:verify (?:you(?: are|'re)|that you|your identity)|prove you are human|click.*(?:verify|captcha)|will never (?:contact|message|dm) you first|^⚠.*(?:scam|诈骗)|请.*(?:完成|点击|进行).{0,8}验证|入群验证|谨防诈骗|管理员.{0,5}不会主动私聊)/i.test(text);
 }
 
+function messageTimestamp(m) {
+  return /^\d{1,12}$/.test(String(m.date_unixtime)) ? Number(m.date_unixtime) * 1000 : timestamp(m.date);
+}
+
 // The same sender keeps one pseudonym across groups and days *within this run*.
 function telegramRecords(chats, window, key = randomBytes(32)) {
   const hash = (value) => createHmac('sha256', key).update(value).digest('hex').slice(0, 24);
@@ -51,7 +55,7 @@ function telegramRecords(chats, window, key = randomBytes(32)) {
     }
     for (const m of chat.messages) {
       if (m?.type !== 'message' || !Number.isSafeInteger(m.id) || m.id <= 0) continue;
-      const ms = /^\d{1,12}$/.test(String(m.date_unixtime)) ? Number(m.date_unixtime) * 1000 : timestamp(m.date);
+      const ms = messageTimestamp(m);
       const time = when(ms, window);
       if (!time) continue;
       const text = plain(m.text) || plain(m.text_entities);
@@ -81,6 +85,38 @@ export function telegramDayCounts(chats, end, now = Date.now()) {
     textCount: records.filter(item => item.text).length,
     missingSenderCount: records.filter(item => !item.author).length,
   };
+}
+
+// Resolve identities only inside this run. A daily total alone cannot tell us
+// whether the same person also spoke on another date.
+export function telegramWindowCounts(chats, latest, published, now = Date.now()) {
+  const { stop } = range(latest.date, false, now);
+  const records = telegramRecords(chats, { start: stop - 30 * dayMs, stop });
+  const days = new Map();
+  for (const { day, author } of records) {
+    if (!days.has(day)) days.set(day, { messages: 0, authors: new Set(), missing: false });
+    const row = days.get(day);
+    row.messages++;
+    if (author) row.authors.add(author);
+    else row.missing = true;
+  }
+  const expected = new Map(published.map(row => [row.date, row]));
+  expected.set(latest.date, latest);
+  function count(length) {
+    const people = new Set();
+    let matchedDays = 0;
+    for (const [date, row] of days) {
+      if (Date.parse(date) < stop - length * dayMs) continue;
+      const summary = expected.get(date);
+      // Ignore unpublished dates, unresolved senders and incomplete replays.
+      if (!summary || row.missing || row.messages !== summary.messageCount
+          || row.authors.size !== summary.participantCount) continue;
+      matchedDays++;
+      for (const author of row.authors) people.add(author);
+    }
+    return { count: matchedDays ? people.size : null, matchedDays };
+  }
+  return { through: latest.date, last7Days: count(7), last30Days: count(30) };
 }
 
 async function readChat(path) {
@@ -305,11 +341,16 @@ async function main() {
   const { values } = parseArgs({ options: {
     end: { type: 'string' }, prior: { type: 'boolean' }, out: { type: 'string' },
     telegram: { type: 'string', multiple: true, default: [] }, 'telegram-only': { type: 'boolean' }, 'x-rows': { type: 'string' },
-    'telegram-bundle': { type: 'string' }, 'talk-posts': { type: 'string' }, 'without-reddit': { type: 'boolean' },
+    'telegram-bundle': { type: 'string' }, 'telegram-history': { type: 'string', multiple: true, default: [] },
+    'talk-posts': { type: 'string' }, 'without-reddit': { type: 'boolean' },
     'x-snapshot': { type: 'string' }, 'forum-snapshot': { type: 'string' }, 'reddit-snapshot': { type: 'string' },
   } });
   const paths = { x: values['x-snapshot'], 'nervos-talk': values['forum-snapshot'], reddit: values['reddit-snapshot'] };
   const bundlePath = values['telegram-bundle'];
+  const history = values['telegram-history'];
+  if (history.length && (!bundlePath || !values['telegram-only'] || history.length !== 2)) {
+    throw new Error('For distinct users, add two --telegram-history bundles ending 14 and 16 days earlier to --telegram-only with --telegram-bundle.');
+  }
   if ((values['without-reddit'] && (paths.reddit || values['telegram-only'])) || !values.out || values.telegram.length > 16 || (bundlePath && values.telegram.length)
       || (values['telegram-only'] && ((!values.telegram.length && !bundlePath) || values['talk-posts'] || Object.values(paths).some(Boolean)))) {
     throw new Error('Specify --end YYYY-MM-DD --out PRIVATE_FILE [--prior] [--telegram FILE (up to 16) or --telegram-bundle FILE] [--telegram-only] [--x-rows PRIVATE_FILE] [--x-snapshot FILE] [--forum-snapshot FILE] [--talk-posts FILE] [--reddit-snapshot FILE or --without-reddit].');
@@ -330,6 +371,30 @@ async function main() {
       partial: true, gaps: ['telegram-only'] }
     : await prepareSentiment({ end: values.end, prior: values.prior, chats, telegramPartial: bundle?.partial, xRows, snapshots,
       talkPostsPath: values['talk-posts'] });
+  if (values['telegram-only']) {
+    const { telegramDailySummaries } = await import('../data/telegram-daily-summaries.ts');
+    const combined = [...chats];
+    // Keep only the part not already supplied by a newer bundle. Even a
+    // malformed history file cannot replace a message from the current day.
+    let before = Date.parse(values.end) - 13 * dayMs;
+    for (const [i, file] of history.entries()) {
+      const end = isoDay(Date.parse(values.end) - [14, 16][i] * dayMs);
+      const older = await readTelegramBundle(file, end);
+      const start = Date.parse(end) - 13 * dayMs;
+      for (const chat of older.chats) {
+        combined.push({ ...chat, messages: chat.messages.filter(message => {
+          if (message?.type !== 'message') return false;
+          const sent = messageTimestamp(message);
+          return sent >= start && sent < before;
+        }) });
+      }
+      before = start;
+    }
+    if (bundle && new Set(combined.map(chat => chat.id)).size > 3) {
+      throw new Error('Use only the three approved Telegram groups.');
+    }
+    data.telegramWindowParticipants = telegramWindowCounts(combined, data.telegramDay, telegramDailySummaries);
+  }
   await writePrivate(values.out, data);
   console.error(`Prepared ${data.items.length} private inputs. Gaps: ${data.gaps.join(', ') || 'none detected'}.`);
 }

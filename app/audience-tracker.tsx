@@ -19,7 +19,6 @@ function actionFor(link: HTMLAnchorElement): Action | undefined {
   if (format === "pdf" || format === "jpg" || format === "markdown") return format;
   if (link.matches(".pdf-tool")) return "pdf";
   if (link.matches(".share-download")) return "jpg";
-  if (link.matches(".digest-download")) return "markdown";
   if (link.matches(".share-x")) return "shareX";
   if (link.matches(".topic-title, .today-summary-source") && link.origin !== location.origin) return "originals";
 }

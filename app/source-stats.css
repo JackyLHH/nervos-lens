@@ -13,6 +13,9 @@
   padding-bottom: .34rem;
 }
 .source-stats-counts.talk-counts { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1.4fr)); }
+.source-stats-counts.telegram-counts { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.42fr); }
+.telegram-counts .source-stats-head { align-items: end; }
+.source-short-unit { display: none; }
 .source-stats-count, .source-stats-head {
   display: grid;
   grid-template-columns: subgrid;
@@ -32,7 +35,7 @@
 .source-stats-head > span:first-child, .source-stats-label { text-align: left; }
 .source-stats-count { align-items: center; min-height: 1.75rem; }
 .source-stats-label { color: var(--subtle); font: 530 .85rem/1.2 var(--font); }
-.source-stats-number, .talk-reply-count {
+.source-stats-number {
   font: 650 1.28rem/1.2 var(--serif);
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: -.024em;
@@ -58,6 +61,8 @@
   .source-active-prefix { display: none; }
 }
 @container source (max-width: 14rem) {
+  .telegram-counts .source-stats-head { font-size: clamp(.61rem, 5.15cqi, .7rem); letter-spacing: 0; text-transform: capitalize; }
+  .source-stats-counts.telegram-counts { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.45fr); }
   .source-stats-time-row, .source-stats-counted { font-size: .735rem; }
   .source-stats-head { letter-spacing: .01em; }
 }
@@ -66,7 +71,7 @@
   .source-full-time-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .source-stats-count { min-height: 1.42rem; }
   .source-stats-label { font-size: .795rem; }
-  .source-stats-number, .talk-reply-count { font-size: 1.06rem; }
+  .source-stats-number { font-size: 1.06rem; }
   .source-stats { gap: .38rem; }
   .source-stats-head { padding-bottom: .24rem; }
   .source-stats-counts { padding-bottom: .2rem; }
@@ -74,5 +79,14 @@
 @container source (max-width: 10rem) {
   .source-stats-head { font-weight: 600; text-transform: capitalize; }
   .source-stats-time-row, .source-stats-counted { font-size: .71rem; }
-  .talk-counts :is(.source-stats-number, .talk-reply-count) { font-size: clamp(.88rem, 10.7cqi, 1.06rem); }
+  :is(.talk-counts, .telegram-counts) .source-stats-number { font-size: clamp(.88rem, 10.7cqi, 1.06rem); }
+  .telegram-counts .source-stats-head { letter-spacing: -.015em; }
+}
+@container source (max-width: 9rem) {
+  .source-short-unit { display: inline; }
+  .source-full-unit { display: none; }
+  .telegram-counts .source-stats-head { font-size: .6rem; }
+  .source-stats-counts.telegram-counts { grid-template-columns: auto minmax(2.7rem, 1fr) minmax(0, 1.3fr); }
+  .telegram-counts .source-stats-number { font-size: .86rem; white-space: nowrap; }
+  .telegram-counts ~ .source-stats-counted { font-size: .66rem; }
 }
