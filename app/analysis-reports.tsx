@@ -1,4 +1,4 @@
-import { ShareButton, useSharePanel } from "./analysis-share";
+import { ShareButton, useShareField } from "./analysis-share";
 import { useId, useState } from "react";
 import { editionBreakdown, priceSeries, type AnalysisDay } from "../lib/analysis";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
@@ -48,7 +48,7 @@ function MomentumRanking({ ranking, list, peak }: {
 
 export function DeveloperMomentum({ activity }: { activity: DeveloperActivitySnapshot | null }) {
   const month = activity?.month;
-  useSharePanel("developers", () => ({ month: month ?? null, asOf: activity?.asOf ?? "" }));
+  useShareField("developerDate", activity?.asOf.slice(0, 10));
   const peak = month ? Math.max(1, ...month.repos.concat(month.contributors).map(row => row.updates)) : 1;
   return (
     <section className="analysis-panel developer-momentum" id="analysis-developers">
@@ -104,16 +104,7 @@ export function EcosystemBreakdown({ issues, dates }: Period) {
   const selected = timeline.find(row => row.date === picked);
   const missing = selected?.stories === null;
   const visible = selected ? [selected] : editions;
-  useSharePanel("coverage", () => ({
-    start: visible[0]?.date ?? "", end: visible.at(-1)?.date ?? "", editions: missing ? 0 : visible.length,
-    selected: selected?.date,
-    timeline: (selected ? [selected] : timeline).map(({ stories }) =>
-      stories ? categories.map(category => stories.filter(story => story.category === category).length) : null),
-    categories: categories.map((name, i) => ({
-      name, color: inks[i], count: visible.reduce((sum, row) =>
-        sum + (row.stories?.filter(story => story.category === name).length ?? 0), 0),
-    })),
-  }));
+  useShareField("coverageDate", selected?.date);
   const total = visible.reduce((count, row) => count + (row.stories?.length ?? 0), 0);
   const peak = Math.max(1, ...editions.map(row => row.stories?.length ?? 0));
   const range = editions.length > 1 ? shortDay(editions[0].date) + " – " + shortDay(editions[editions.length - 1].date)
@@ -214,7 +205,7 @@ export function PriceSentiment({ dates, history }: { dates: readonly string[]; h
   const { get } = useAnalysisControls();
   const [picked, choose] = useState(() => get("priceDate"));
   const active = series.find(row => row.date === picked) ?? series[series.length - 1];
-  useSharePanel("price", () => ({ rows: series, selected: active?.date ?? "" }));
+  useShareField("priceDate", active?.date);
   const mood = history.find(row => row.date === active?.date)?.mood;
   const readings = series.filter(row => row.balance !== null);
   const prices = series.flatMap(row => row.close === null ? [] : [row.close]);

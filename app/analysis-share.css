@@ -65,3 +65,60 @@
   .analysis-share-dialog .share-options { padding-block: 1rem; }
 }
 @media print { .analysis-share, .chart-share { display: none; } }
+
+/* The export reuses the overview layout. Only the margins, credits and
+   standalone card framing are specific to the JPG. */
+.analysis-sheet.newsprint {
+  font: 1rem/1.55 var(--font);
+  color: var(--ink);
+  background: var(--grain), var(--surface);
+  border: 0;
+  box-shadow: none;
+  padding: 32px 42px 22px;
+  animation: none;
+  -webkit-text-size-adjust: none;
+}
+.analysis-sheet *, .analysis-sheet *::before, .analysis-sheet *::after {
+  transition: none !important;
+  animation: none !important;
+}
+.analysis-sheet .analysis-overview h2 { font-size: 1.8rem; }
+.analysis-sheet .analysis-footnote, .analysis-sheet .spot-footer { padding-block: .65rem .25rem; }
+.analysis-sheet .analysis-sections { padding-bottom: 0; }
+.analysis-sheet .analysis-snapshot .panel-date { margin-left: auto; }
+.analysis-sheet .analysis-snapshot .analysis-heading { row-gap: .35rem; }
+.analysis-sheet .analysis-sections .price-mood .analysis-footnote { padding-top: .65rem; }
+.analysis-sheet .export-credit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 550 .98rem/1.35 var(--font);
+  color: var(--subtle);
+  margin-top: 1.35rem;
+}
+.analysis-sheet .export-credit :is(.brand, strong) { color: var(--ink); }
+.analysis-sheet .export-credit strong { font-size: 1.12rem; }
+.analysis-sheet:not([data-export=overview]) { padding: 26px 30px 18px; }
+.analysis-sheet:not([data-export=overview]) .export-credit { margin-top: 16px; }
+.analysis-sheet:not([data-export=overview]) .analysis > .analysis-panel { min-height: 520px; }
+.analysis-sheet[data-export=developers] .momentum-ranking a { padding-block: .24rem; min-height: 3.1rem; }
+.analysis-sheet[data-export=developers] .momentum-totals { margin-block: .6rem; }
+.analysis-sheet[data-export=projects] .spot-row:not(.spot-labels) { padding-block: .81rem; }
+.analysis-sheet[data-export=projects] .spot-footer { margin-top: .3rem; }
+.analysis-sheet[data-export=price] .price-plane { --price-height: 9.75rem; --balance-height: 5rem; }
+.analysis-sheet[data-export=snapshot] .analysis-snapshot {
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  min-height: 520px;
+  align-content: stretch;
+}
+.analysis-sheet[data-export=snapshot] .analysis-panel { display: flex; flex-direction: column; }
+.analysis-sheet[data-export=snapshot] .analysis-distribution { margin-block: auto; }
+.analysis-sheet[data-export=snapshot] .mood-strip { height: 1.65rem; margin: 0 0 2rem; }
+.analysis-sheet[data-export=snapshot] .analysis-distribution dd { font-size: 3.3rem; margin-top: .6rem; }
+.analysis-sheet[data-export=snapshot] .analysis-distribution dt { font-size: 1.1rem; }
+.analysis-sheet[data-export=snapshot] .sample-line { padding-block: 1rem; border-top: var(--rule); font-size: 1rem; }
+.analysis-sheet[data-export=snapshot] .analysis-topics { display: flex; flex: 1; flex-direction: column; }
+.analysis-sheet[data-export=snapshot] .analysis-topics li { flex: 1; align-items: center; font-size: 1.55rem; }
+.analysis-sheet[data-export=activity] .activity-plot { height: 206px; }
+.analysis-sheet[data-export=telegram] .activity-plot { height: 211px; }
+.analysis-sheet[data-export=developers] .analysis-footnote { margin-top: .45rem; }

@@ -1,4 +1,4 @@
-import { ShareButton, useSharePanel } from "./analysis-share";
+import { ShareButton, useShareField } from "./analysis-share";
 import { useId, useMemo, useState } from "react";
 import { analysisStart, reportingDates, type AnalysisWindow } from "../lib/analysis";
 import { activityDays, activitySources, dailyChange, forumFollowUps, type ActivityDay } from "../lib/analysis-activity";
@@ -145,14 +145,7 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
     if (usesFeed(row, id)) return !available.includes(id) || row === rows[0];
     return !!((id === "nervos-talk" && row.snapshot?.repliesPartial) || (id === "reddit" && row.snapshot?.redditPartial));
   };
-  useSharePanel("activity", () => {
-    const colors = { x: "#1d1c18", "nervos-talk": "#b33220", reddit: "#3c6081", telegram: "#256956" };
-    return {
-      dates: rows.map(row => row.date), selected: day.date, estimated: !hidden.includes("reddit") && day.estimated,
-      partial: series.some(s => rows.some(row => partial(s.color, row) || row.counts[s.color] === null)),
-      series: series.map(({ color: id, ...s }) => ({ ...s, id, color: colors[id], partial: partial(id) })),
-    };
-  });
+  useShareField("sources", hidden.length ? series.map(s => s.color).join(",") || "none" : undefined);
   const showBreak = !hidden.includes("telegram") && rows[0].date < analysisStart && end >= analysisStart;
   const peak = rows.reduce((best, row, index) => {
     const value = sumVisible(series.map(s => s.values[index]));
@@ -232,11 +225,8 @@ export function CommunityParticipation({ end, days, partialTelegram = [] }: Pick
   const { get } = useAnalysisControls();
   const [selected, select] = useState(() => get("telegramDate"));
   const day = rows.find(d => d.date === selected) ?? rows[rows.length - 1];
-  useSharePanel("telegram", () => ({
-    selected: day?.date ?? end, partial: !!day && partialTelegram.includes(day.date),
-    rows: rows.map(row => ({ date: row.date, people: row.participants, messages: row.counts.telegram })),
-  }));
-  if (!day) return <section className="analysis-panel community-participation">
+  useShareField("telegramDate", day?.date);
+  if (!day) return <section className="analysis-panel community-participation" id="analysis-telegram">
     <div className="analysis-heading"><h2>Telegram Participation</h2></div>
     <p>No Telegram summaries for this period.</p></section>;
   const { participants, counts: { telegram: messages } } = day;
@@ -245,12 +235,12 @@ export function CommunityParticipation({ end, days, partialTelegram = [] }: Pick
     { name: "Distinct users", color: "telegram", values: rows.map(d => d.participants) },
   ];
   return (
-    <section className="analysis-panel community-participation">
+    <section className="analysis-panel community-participation" id="analysis-telegram">
       <div className="analysis-heading">
         <h2>Telegram Participation<AnalysisHelp label="About Telegram Participation" href="/?view=methodology#analysis">
           Bars count messages. The line counts each participant once per day across groups.
           {rows[0].date < analysisStart && end >= analysisStart && " The dashed line marks the change to three groups on " + stamp(analysisStart) + "."}
-        </AnalysisHelp></h2>
+        </AnalysisHelp><ShareButton target="telegram" /></h2>
         <time dateTime={day.date} aria-live="polite">{formatBriefingDate(day.date)}</time>
       </div>
       <dl className="activity-stats" aria-live="polite" aria-atomic="true">
@@ -292,11 +282,7 @@ export function ForumFollowUps({ end, days, items, available, loading, issues, e
   const topics = new Set(replies.map(r => r.id));
   const authorReplies = replies.filter(r => r.reply.isTopicAuthor).length;
   const total = (value: number) => loaded ? count(value) : value ? count(value) + "+" : "—";
-  useSharePanel("forum", () => ({
-    totals: [topics.size, replies.length, authorReplies].map(total), partial: !loaded,
-    items: visible.map(({ title, date, reply }) => ({ title, date, author: reply.author || "" })),
-    choice: filter, filter: forumFilters.find(([key]) => key === filter)?.[1] ?? "",
-  }));
+  useShareField("forumFilter", filter);
   const selector = (
     <select className="activity-filter" value={filter} aria-label="Filter forum replies"
       onChange={event => set({ forumFilter: event.target.value })}>
