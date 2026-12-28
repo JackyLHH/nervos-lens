@@ -1,6 +1,205 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-27T00:00:00.000Z",
+      "windowEnd": "2026-12-28T00:00:00.000Z",
+      "generatedAt": "2026-12-28T01:05:09.837Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Luso Crypto Labs opened the Cais 7 browser shooter for testing on CKB testnet through December 31 at 23:59 UTC. Players can sign in by email or with a testnet wallet, and those who play online during the beta can earn a Founder badge through Sorus.",
+          "urls": [
+            "https://talk.nervos.org/t/11595",
+            "https://x.com/lusocryptolabs/status/2137260075047604727"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "The ckb-cycle-tools developer published a standalone GitHub Action for reporting changes in CKB script cycle usage on pull requests. The new version adds a differential flamegraph, and an example pull request shows the check flagging a cycle regression. The next planned external test is on the Cells contracts.",
+          "urls": [
+            "https://talk.nervos.org/t/11446/6"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "The Sorus developer reported that a badge transfer signed before five other updates to the same shard still passed on a local node. A discussion with a Morph contributor identified an open design question about settling badges after a channel closes. The proposed integration has yet to be built.",
+          "urls": [
+            "https://talk.nervos.org/t/11587/4",
+            "https://talk.nervos.org/t/11587/3"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The Spark Program committee reported that it sent the first 20% installment, 62,015.6 CKB, to the CKB Quantum Exposure Index project. The recipient confirmed receipt.",
+          "urls": [
+            "https://talk.nervos.org/t/11453/6",
+            "https://talk.nervos.org/t/11453/7"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "A new Builder Story profiles Tea, the developer behind Quantum Purse. The interview traces the move from a post-quantum lock prototype to a wallet and discusses how the Khie protocol could connect native wallets with browser applications through CCC.",
+          "urls": [
+            "https://talk.nervos.org/t/11594",
+            "https://x.com/yixiu_yx/status/2137209551502074056"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Pocket Node shared a preview of the wallet’s upcoming iOS interface.",
+          "urls": [
+            "https://x.com/pocketnodeckb/status/2137253589219512644"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "Cais 7 opens browser-game beta on CKB testnet",
+        "alt": "An engraved laptop displays a shipping-container yard, where a crane lowers one vermilion crate."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "cais-7-open-beta",
+            "question": "Cais 7 open beta closes December 31 at 23:59 UTC",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11595"
+            ]
+          },
+          {
+            "id": "sorus-morph-badge-settlement",
+            "question": "Can Morph leave the final state available for Sorus badge settlement?",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11587/4"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Post-quantum signatures",
+            "sources": [
+              "https://talk.nervos.org/t/11594"
+            ]
+          },
+          {
+            "name": "Quantum Purse",
+            "sources": [
+              "https://talk.nervos.org/t/11594"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-27",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only"
+        ],
+        "today": {
+          "start": "2026-12-27",
+          "end": "2026-12-27",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 46,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "Trading",
+              "trend": null
+            },
+            {
+              "name": "CKB adoption",
+              "trend": null
+            },
+            {
+              "name": "Quantum Purse",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 35,
+            "neutral": 48,
+            "negative": 17
+          },
+          "market": "Optimistic",
+          "ecosystem": "Neutral",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-21",
+          "end": "2026-12-27",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 439,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "CKB promotion",
+              "trend": null
+            },
+            {
+              "name": "CKB adoption",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 39,
+            "neutral": 41,
+            "negative": 20
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 34,
+        "topics": 2,
+        "replies": 7,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      }
+    },
+    {
       "generatedAt": "2026-12-27T02:08:15.235Z",
       "sources": [
         "x",
