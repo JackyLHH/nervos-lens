@@ -135,9 +135,14 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
               <div><dt>Developer Activity</dt><dd><a href="https://pulse.lusocryptolabs.com/digest?p=day&amp;lang=en">CKB Pulse</a> ranks projects and contributors over a rolling 24 hours. New projects come from its 14-day list. The homepage updates throughout the day. Starting with Dec 27, 2026, the newspaper saves the lists at publication. A missing snapshot is marked unavailable.</dd></div>
               <div><dt>Telegram Summary</dt><dd>The homepage shows the latest published summary. Date refers to the UTC day covered by that summary, which may differ from the issue date. Archived issues and downloads include only a matching summary. Missing groups reduce coverage. Earlier summaries never count toward today’s sentiment.</dd></div>
             </dl>
+            <h3>Nervos Weekly</h3>
+            <p><Link href="/?edition=weekly">Weekly</Link> brings together seven daily issues, Monday through Sunday in UTC. We group updates on the same story and link to the original sources. Ecosystem Digest includes technical releases and tests from those dates.</p>
+            <p>Developer Activity preserves the <a href="https://pulse.lusocryptolabs.com/digest?p=week&amp;lang=en">CKB Pulse</a> rankings for the seven days ending at the UTC time printed beside the lists. This cutoff can differ from the reporting window. The first issue used a later snapshot. Future captures are scheduled for Monday at 00:00 UTC. We show the five most active projects and people. New Projects lists up to eight repositories from Pulse’s separate 14-day list.</p>
+            <p>Generated (UTC) records when the weekly edition was prepared. Hot Topics and Community Mood use the seven-day analysis saved on Sunday. The analysis weighs the full sample, so percentages can differ from a simple average of daily figures. Each Telegram participant counts once across the week and all three groups.</p>
+            <p><strong>The Week Ahead</strong> lists events, votes, deadlines and releases announced for the following Monday through Sunday (UTC). Dated items come first. We describe a team’s plans without assigning a date when the team specifies only the week. Each item links to the announcement.</p>
             <h3>Finding past editions</h3>
-            <p>Open a cover in the <Link href="/?view=digest">Archive</Link> to read the issue with interactive topics and source links. Choose <strong>Download</strong> for Markdown, the single-page PDF or the high-resolution JPG of that issue. The site lists the latest {siteArchiveLimit} issues by UTC reporting date. Choose <a href={fullArchiveUrl}>View more</a> for the permanent GitHub archive.</p>
-            <p>On Mondays at 03:00 UTC, we save the previous Monday through Sunday and check for missing or corrected issues. Each folder holds the PDF, Markdown, briefing JSON and daily Analysis JSON.</p>
+            <p>Choose Daily or Weekly in the <Link href="/?view=digest">Archive</Link>. Each list shows up to {siteArchiveLimit} issues, newest first. Open a cover for the full issue and choose <strong>Download</strong> for Markdown, a single-page PDF or a high-resolution JPG. Older <a href={fullArchiveUrl}>daily issues</a> and <a href={fullArchiveUrl + "/tree/main/weekly"}>weekly issues</a> stay on GitHub.</p>
+            <p>On Mondays at 03:00 UTC, we archive the previous seven daily issues and the weekly edition, then check for gaps and corrections. Each folder holds a PDF, Markdown, the issue JSON and a separate analysis JSON. Weekly folders use the Sunday ending the reporting week.</p>
           </Chapter>
           <Chapter index={1}>
             <p>In <Link href="/?view=feed">Discussions</Link>, <strong>All sources</strong> lists X posts, newly opened Nervos Talk topics and Reddit threads by publication time, newest first. Select Nervos Talk to follow replies on older threads. Telegram has a separate summary view. Each source covers only what the collector could retrieve.</p>
@@ -168,7 +173,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
           </Chapter>
           <Chapter index={3}>
             <p>Hot Topics ranks up to five subjects from the wider discussion sample. A topic can rank highly without becoming a news story. For example, price predictions count toward discussion even when the digest has no price story.</p>
-            <p>On the web, select a topic marked › to compare coverage for Today or Past 7 days. Links open the original posts. Telegram entries come from published anonymous summaries. Topics without matching coverage stay in the ranking as plain text.</p>
+            <p>Select a topic marked › to read coverage from the issue’s day or week. Links open the original posts. Telegram entries come from published anonymous summaries. Topics without matching coverage stay in the ranking as plain text.</p>
             <h3>What counts toward a ranking?</h3>
             <p>AI groups different names for the same topic across languages and merges repeated claims. For each topic, an author contributes at most one mention per UTC day. Each factor is scaled against the strongest topic for that factor.</p>
             <dl className="method-weights">
@@ -178,7 +183,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
             </dl>
             <h3>What do the arrows mean?</h3>
             <p>Arrows compare a topic’s share of mentions with the preceding seven days. An increase of at least 25% earns ↑ and a decrease of at least 20% earns ↓. Smaller changes, including any shift under two percentage points, get →. We omit arrows when coverage is incomplete or there is too little evidence for comparison.</p>
-            <p><Link href="/?view=methodology#analysis">What to Watch</Link> follows open questions, milestones and events. Select a headline to see the timeline and its sources.</p>
+            <p>In the daily edition, <Link href="/?view=methodology#analysis">What to Watch</Link> follows open questions, milestones and events. Select a headline to see the timeline and its sources.</p>
           </Chapter>
           <Chapter index={4}>
             <p>Community Mood estimates the share of positive, neutral and negative opinions in the discussions we could observe. People who never post are outside the sample, so the percentages cannot tell us how all CKB holders feel.</p>
@@ -200,7 +205,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
                 </details>}
               </aside>
             )}
-            <p><strong>Today</strong> refers to the issue’s UTC date. <strong>Past 7 days</strong> includes that day and the six preceding dates. We weigh opinions across the whole week. A busy day can have more influence than a quiet one.</p>
+            <p><strong>Daily</strong> covers the issue’s UTC date. <strong>Weekly</strong> covers Monday through Sunday in UTC. We weigh opinions across the whole week, so a busy day can have more influence than a quiet one.</p>
             <h3>How do we weigh opinions?</h3>
             <p>Grok can classify X posts as it reads them. Codex reviews those labels alongside available forum posts and replies, Reddit content and approved Telegram messages. An endorsement of a release can count as positive, a factual announcement as neutral and a complaint about a bug as negative. A headline alone can identify a topic without providing a reliable opinion.</p>
             <p>Each account gets one vote per stance, subject area and UTC day. We weight votes by confidence and give promotional posts a quarter of their usual weight. As a platform contributes more votes, each carries less weight. Accounts on different platforms count separately.</p>
@@ -211,7 +216,7 @@ export function Methodology({ latest }: { latest: PublishedDiscussionSummary | n
             <p>The trend appears after 30 calendar days of comparable coverage and grows to {discussionSummaryArchiveDays} days. Each column shows that day’s weighted percentages. Stripes indicate a missing issue or too little evidence. Partial coverage means some inputs to the published analysis were incomplete.</p>
           </Chapter>
           <Chapter index={5}>
-            <p>The figures beneath the masthead refer to the issue date. They stay tied to that date as market conditions change.</p>
+            <p>The figures beneath the masthead refer to the issue date. Weekly editions compare the Sunday figures with the previous Sunday, using the original values before rounding.</p>
             <dl className="method-definitions">
               <div><dt>Close Price</dt><dd>CKB’s closing price in US dollars, taken from <a href="https://www.coingecko.com/en/coins/nervos-network/historical_data">CoinGecko</a> at 00:00 UTC the following day. We display five decimal places.</dd></div>
               <div><dt>Market cap</dt><dd>The value of circulating CKB at 00:00 UTC on the reporting day, in millions of US dollars to one decimal place. CoinGecko’s opening market cap and closing price refer to different moments.</dd></div>

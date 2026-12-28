@@ -62,6 +62,8 @@ The times below are UTC targets. Inspect delivery timestamps and outputs to conf
 | 00:00 | Mac Telegram exporter | Export the previous UTC day for [three approved groups](#telegram). |
 | 01:00 | Codex desktop | [Prepare the briefing](#publish-a-daily-briefing) for the completed UTC day, including illustration and sentiment. |
 | 02:00 | Codex desktop | [Recheck sources and publication](#check-the-morning-release) and recover late arrivals. |
+| Mondays 00:00 | Mac LaunchAgent | Capture the rolling seven-day CKB Pulse rankings. |
+| Mondays 02:15 | Codex desktop | [Publish the weekly briefing](#publish-a-weekly-briefing) after the Sunday edition is available. |
 | Mondays 03:00 | Mac LaunchAgent | [Preserve the previous UTC week](#preserve-public-editions) in the permanent GitHub repository and check older gaps. |
 | 03:17 | GitHub Actions | [Check the media mirror](#delivery-and-retention) for missing or expired dates. Relevant pushes to `main` also trigger a build. |
 | 18:00 | Vercel cron | Remove expired X records. |
@@ -201,9 +203,27 @@ For a sentiment repair, remove the old `sentiment` from a temporary copy of the 
 
 A missing required input or failed validation keeps the draft private. Leave the last valid issue online. For a late Telegram file, use the same reporting date for the summary, daily counts and analysis. If an older issue is no longer eligible for the automated correction path, flag it for a separate reviewed repair.
 
-### Preserve public editions
+### Publish a weekly briefing
 
-A separate macOS LaunchAgent runs on Mondays at 03:00 UTC (11:00 in Beijing). It copies the previous Monday through Sunday UTC to the [permanent archive](https://github.com/JackyLHH/nervos-lens-archive). The archive job starts one hour after the daily review. A late release or correction can arrive after the archive reads the index. The next Monday run checks the live index again and picks up recoverable gaps or changes to the published edition JSON. The daily tasks leave archive writes to the weekly job.
+Work from a clean branch off main. Set `END` to the last completed Sunday in UTC. Check the seven dated issues and their approved public summaries, the daily source coverage, and the dated Mac snapshot under `~/Library/Application Support/Nervos Lens/WeeklyPulse/snapshots/`. Copy that snapshot to `data/weekly/$END-pulse.json`. The cutoff printed on the page must match Pulse, including any delay. Never substitute a later week's live rankings.
+
+Use the first issue as an editorial example. Prepare `data/weekly/$END.json` and a new illustration at `public/press/weekly-$END.png`. Number weeks consecutively from the Sunday of December 27, 2026. Only publish anonymous Telegram summaries and the deduplicated weekly count. Check The Week Ahead against the announcements and label incomplete coverage. Stop on a missing required input and report the gap. Do not overwrite another week or block a daily release.
+
+```sh
+node scripts/prepare-weekly.mjs "$END" --stamp
+npm run weekly:preview -- "$END"
+npm run typecheck
+npm run lint
+node --test scripts/*.test.mjs
+```
+
+Inspect the cover, links, dated reading view and all downloads. Commit the dated weekly sources, artwork, generated `data/weekly/published.ts`, dated files in `public/weekly/` and `briefings.json` together. The renderer freezes market observations, rankings, topics and coverage independently of the daily retention window. Check the PR preview before merging. Verify the production index, its checksum and the dated edition before archiving. Never remove an older web copy before verifying all four permanent files on GitHub.
+
+The weekly-only recovery command is `bash scripts/sync-briefing-library.sh "$HOME/Library/Application Support/Nervos Lens/Archive/nervos-lens-archive" --weekly-only`. It fetches the published index, verifies checksums and fills late weeks without refreshing daily files. Check the latest `missingWeeks` and `missing` lists separately.
+
+## Preserve public editions
+
+A separate macOS LaunchAgent runs on Mondays at 03:00 UTC (11:00 in Beijing). It copies the seven daily issues and the corresponding weekly edition for the previous Monday through Sunday UTC to the [permanent archive](https://github.com/JackyLHH/nervos-lens-archive). The archive job starts one hour after the daily review. A late release or correction can arrive after the archive reads the index. The next Monday run checks the live index again and picks up recoverable gaps or changes to the published edition JSON. The daily tasks leave archive writes to the weekly job.
 
 To install or update the job on the signed-in Mac, keep the system time zone set to Beijing and run `/bin/bash scripts/install-archive-agent.sh` from a reviewed publisher checkout after `npm ci`. The job uses Node 24, local GitHub credentials and a dedicated Git checkout outside Documents. It calls no AI service and stores no credentials in the project. Reinstall after changing archive scripts or the reporting schema.
 
@@ -340,7 +360,9 @@ From the Dec 27, 2026 issue, `--append` freezes the public 24-hour rankings and 
 
 After changing the public JSON schema, update the weekly validator and reinstall the Mac agent before the new edition is transferred. Verify the newest issue through Share and Archive, including the dated PDF and JPG links, project and contributor order, new projects, Telegram date, What to Watch, and the prior edition after rollover. Neither Vercel nor the Pages mirror fetches fresh rankings for a newspaper.
 
-The print button loads the high-resolution image on white paper. The interactive page offers Today and Past 7 days. Select Past 7 days, then check that browser print, the print button, PDF and JPG all show the Top Story on the left and only the reporting day's Community Sentiment on the right. Check that the two developer rankings appear above the new projects and that the complete Telegram Summary, What to Watch and footer fit on one A4 sheet. Check the More link in the shared PDF when there are eligible items.
+The print button loads the high-resolution image on white paper. Check that the daily reader and Markdown show only the reporting day's Community Sentiment. Browser print, the print button, PDF and JPG should place it to the right of the Top Story. Check that the two developer rankings appear above the new projects and that the complete Telegram Summary, What to Watch and footer fit on one A4 sheet. Check the More link in the shared PDF when there are eligible items.
+
+For Weekly, check that the issue uses Sunday’s seven-day mood and topics. For The Week Ahead, verify each announcement in the weekly sources and check for cancellations or early delivery. Use the following Monday through Sunday in UTC. List confirmed dates in order, then plans explicitly announced for that week. Use `scheduledFor` with a UTC date or timestamp, or `null` for a week-only plan. Keep undated questions in Daily’s What to Watch. Leave the weekly list empty if nothing qualifies. Run `npm run weekly:preview -- YYYY-MM-DD` using the Sunday UTC date to validate dates and sources and regenerate the local exports.
 
 The globe and domain appear below the bottom rule, aligned with its right edge. Check the link to [Nervos Lens](https://nervoslens.top) on the web and in the PDF.
 

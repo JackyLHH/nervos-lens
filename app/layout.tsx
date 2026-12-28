@@ -5,7 +5,7 @@ import { siteOrigin } from "../lib/site-origins";
 import "./globals.css";
 
 const title = "Nervos Lens";
-const description = "Read Nervos Today, follow CKB discussions across four platforms and explore 60 days of community activity, sentiment and project updates.";
+const description = "Read Nervos Today and Nervos Weekly, follow CKB discussions across four platforms and explore 60 days of community activity, sentiment and project updates.";
 
 export const metadata: Metadata = {
   description,
@@ -13,7 +13,10 @@ export const metadata: Metadata = {
   icons: { icon: "/favicon.svg" },
   alternates: {
     types: {
-      "application/json": [{ url: siteOrigin + "/editions/latest.json", title: "Latest edition of Nervos Today" }],
+      "application/json": [
+        { url: siteOrigin + "/editions/latest.json", title: "Latest edition of Nervos Today" },
+        { url: siteOrigin + "/weekly/briefings.json", title: "Nervos Weekly archive" },
+      ],
     },
   },
   openGraph: { title, description, locale: "en_US", type: "website" },

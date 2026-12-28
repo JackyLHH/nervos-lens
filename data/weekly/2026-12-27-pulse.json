@@ -1,0 +1,247 @@
+{
+  "period": "week",
+  "issueEnd": "2026-12-27",
+  "asOf": "2026-12-28T03:36:25.673Z",
+  "capturedAt": "2026-12-28T03:36:27.157Z",
+  "source": "https://pulse.lusocryptolabs.com/digest?p=week&lang=en",
+  "stats": {
+    "updates": 1766,
+    "people": 130,
+    "projects": 108
+  },
+  "rankings": {
+    "repos": [
+      [
+        "RaheemJnr/pocket-node",
+        191
+      ],
+      [
+        "wraith-protocol/contracts",
+        126
+      ],
+      [
+        "ckb-devrel/offckb",
+        112
+      ],
+      [
+        "nervosnetwork/ckb",
+        84
+      ],
+      [
+        "nervosnetwork/fiber",
+        79
+      ]
+    ],
+    "people": [
+      [
+        "RaheemJnr",
+        191
+      ],
+      [
+        "RetricSu",
+        172
+      ],
+      [
+        "truthixify",
+        101
+      ],
+      [
+        "gpBlockchain",
+        84
+      ],
+      [
+        "chenyukang",
+        76
+      ]
+    ],
+    "reviewers": [
+      [
+        "RaheemJnr",
+        82
+      ],
+      [
+        "truthixify",
+        53
+      ],
+      [
+        "RetricSu",
+        52
+      ],
+      [
+        "montrose",
+        20
+      ],
+      [
+        "XuJiandong",
+        9
+      ]
+    ],
+    "merged": [
+      [
+        "JackyLHH",
+        32
+      ],
+      [
+        "ashuralyk",
+        30
+      ],
+      [
+        "RetricSu",
+        28
+      ],
+      [
+        "RaheemJnr",
+        25
+      ],
+      [
+        "chenyukang",
+        13
+      ]
+    ],
+    "commits": [
+      [
+        "ILE-Labs/ringi",
+        277
+      ],
+      [
+        "nervosnetwork/ckb-explorer-frontend",
+        39
+      ],
+      [
+        "RaheemJnr/pocket-node",
+        35
+      ],
+      [
+        "RetricSu/ckb-faucet",
+        35
+      ],
+      [
+        "ckb-devrel/offckb",
+        28
+      ]
+    ],
+    "orgs": [
+      [
+        "nervosnetwork",
+        367
+      ],
+      [
+        "wraith-protocol",
+        193
+      ],
+      [
+        "ckb-devrel",
+        114
+      ],
+      [
+        "CKBCID",
+        62
+      ],
+      [
+        "CKBFansDAO",
+        33
+      ]
+    ],
+    "pushes": [
+      [
+        "RaheemJnr/pocket-node",
+        32
+      ],
+      [
+        "ckb-devrel/offckb",
+        17
+      ],
+      [
+        "ILE-Labs/ringi",
+        16
+      ],
+      [
+        "nervosnetwork/ckb-explorer-frontend",
+        14
+      ],
+      [
+        "EmadQureshiKhi/Proba",
+        10
+      ]
+    ],
+    "peopleCommits": [
+      [
+        "steven3002",
+        278
+      ],
+      [
+        "RetricSu",
+        85
+      ],
+      [
+        "chenyukang",
+        47
+      ],
+      [
+        "ashuralyk",
+        37
+      ],
+      [
+        "JackyLHH",
+        35
+      ]
+    ]
+  },
+  "news": [
+    {
+      "name": "chukwuma619/fiber-freight-pay",
+      "createdAt": "2026-12-26T13:32:03Z",
+      "desc": ""
+    },
+    {
+      "name": "LusoCryptoLabs/sorus",
+      "createdAt": "2026-12-25T02:19:58Z",
+      "desc": "Badges, tickets and collectibles on Nervos CKB that nobody locks CKB to hold"
+    },
+    {
+      "name": "ckb-service-runner/csr-services",
+      "createdAt": "2026-12-23T09:50:08Z",
+      "desc": "Source code of services for the CKB Service Runner (CSR). Services live on the CKB blockchain and need no CSR release."
+    },
+    {
+      "name": "Xcodes-chain/molecule-integration-tests",
+      "createdAt": "2026-12-22T08:29:20Z",
+      "desc": "External single-module integration test harness for nervosnetwork/molecule (baseline + PR validation)"
+    },
+    {
+      "name": "XuJiandong/ckb-lean-lock",
+      "createdAt": "2026-12-22T00:00:19Z",
+      "desc": "A leanVM-powered CKB lock script for efficient signature aggregation."
+    },
+    {
+      "name": "Jumcee/droppay-zura",
+      "createdAt": "2026-12-20T12:40:25Z",
+      "desc": "Fiber-powered digital storefront for CKB testnet creators, with server-verified payments and protected downloads."
+    },
+    {
+      "name": "Rishiraj-Yadav/NervOS-Desktop",
+      "createdAt": "2026-12-19T13:49:54Z",
+      "desc": ""
+    },
+    {
+      "name": "toastmanAu/pqr",
+      "createdAt": "2026-12-19T04:37:33Z",
+      "desc": "Hybrid P-521 + SHRINCS lock for CKB, with a Tripwire cell"
+    }
+  ],
+  "groups": {
+    "RaheemJnr/pocket-node": "builders",
+    "wraith-protocol/contracts": "wraith-protocol",
+    "nervosnetwork/ckb": "nervosnetwork",
+    "nervosnetwork/fiber": "nervosnetwork",
+    "ckb-devrel/offckb": "ckb-devrel",
+    "Jumcee/droppay-zura": "builders",
+    "toastmanAu/pqr": "builders",
+    "Rishiraj-Yadav/NervOS-Desktop": "builders",
+    "Xcodes-chain/molecule-integration-tests": "builders",
+    "ckb-service-runner/csr-services": "ckb-service-runner",
+    "XuJiandong/ckb-lean-lock": "builders",
+    "LusoCryptoLabs/sorus": "LusoCryptoLabs",
+    "chukwuma619/fiber-freight-pay": "builders"
+  }
+}

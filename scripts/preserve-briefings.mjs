@@ -13,6 +13,7 @@ import { siteOrigin } from '../lib/site-origins.ts';
 const formats = ['pdf', 'md', 'json'];
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const stem = day => 'Nervos-Today-' + day;
+const weeklyStem = end => 'Nervos-Weekly-' + end;
 const folder = day => day.slice(0, 4) + '/' + day.slice(5, 7) + '/' + day;
 const nextDay = day => new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10);
 const shortDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -38,7 +39,7 @@ async function download(fetcher, path, type, limit = 1024 * 1024) {
   const res = await fetcher(siteOrigin + path, {
     signal: AbortSignal.timeout(45_000), redirect: 'error', cache: 'no-store',
   });
-  if (res.status !== 200 || res.headers.get('content-type')?.split(';')[0] !== type || !res.body) {
+  if (res.status !== 200 || ![type].flat().includes(res.headers.get('content-type')?.split(';')[0]) || !res.body) {
     throw new Error('Unexpected response for ' + path + ' (' + res.status + ').');
   }
   let size = 0;
@@ -97,7 +98,7 @@ function checkTexts(day, bytes, markdown) {
   return data;
 }
 
-async function checkPdf(day, bytes) {
+async function checkPdf(day, bytes, title = 'Nervos Today · ' + day) {
   if (!bytes.toString('ascii', 0, 5).startsWith('%PDF-') || !bytes.subarray(-32).toString().trim().endsWith('%%EOF')) {
     throw new Error('Invalid PDF for ' + day);
   }
@@ -106,43 +107,48 @@ async function checkPdf(day, bytes) {
   const [w, h] = PageSizes.A4;
   // Chromium rounds paper dimensions to device pixels.
   if (pdf.getPageCount() !== 1 || Math.abs(page.getWidth() - w) > 2 || Math.abs(page.getHeight() - h) > 2
-    || pdf.getTitle() !== 'Nervos Today · ' + day) throw new Error('Expected one dated A4 page for ' + day);
+    || pdf.getTitle() !== title) throw new Error('Expected one dated A4 page for ' + day);
 }
 
 // Only inspect file names for older editions. Do not reread years of PDF data.
-async function inventory(root) {
+async function inventory(root, weekly = false) {
   if (!(await lstat(root)).isDirectory()) throw new Error('Unsafe archive directory.');
   const found = new Map();
   const analysis = new Set();
+  let hasWeekly = false;
   async function visit(path, depth, prefix) {
     for (const entry of await readdir(path, { withFileTypes: true })) {
       const name = entry.name;
       const child = join(path, name);
       if (entry.isSymbolicLink()) throw new Error('Unsafe link in archive: ' + child);
       if (entry.isFile() && name === '.DS_Store') continue;
+      if (!depth && !weekly && name === 'weekly' && entry.isDirectory()) {
+        hasWeekly = true;
+        continue;
+      }
       if (!depth && (name === '.git' || (entry.isFile() && ['README.md', 'LICENSE', '.gitignore', '.gitattributes'].includes(name)))) continue;
       if (depth === 3) {
         if (entry.isFile() && name === 'analysis.json') {
           analysis.add(prefix);
           continue;
         }
-        const type = formats.find(ext => name === stem(prefix) + '.' + ext);
+        const type = formats.find(ext => name === (weekly ? weeklyStem : stem)(prefix) + '.' + ext);
         if (!entry.isFile() || !type) throw new Error('Unexpected archive filename: ' + child);
         found.get(prefix).add(type);
         continue;
       }
       const ok = depth === 0 ? /^\d{4}$/.test(name) : depth === 1 ? /^(0[1-9]|1[0-2])$/.test(name)
-        : validDate(name) && name.startsWith(prefix);
+        : validDate(name) && name.startsWith(prefix) && (!weekly || new Date(name).getUTCDay() === 0);
       if (!entry.isDirectory() || !ok) throw new Error('Unexpected archive path: ' + child);
       if (depth === 2) found.set(name, new Set());
       await visit(child, depth + 1, depth === 2 ? name : prefix + name + '-');
     }
   }
   await visit(root, 0, '');
-  return { found, analysis };
+  return { found, analysis, hasWeekly };
 }
 
-function readme(days, analysis) {
+function readme(days, analysis, hasWeekly) {
   const latest = days[0];
   const analysisLink = day => '[Analysis](' + folder(day) + '/analysis.json)';
   const links = formats.map((ext, i) => '[' + ['PDF', 'Markdown', 'JSON'][i] + ']('
@@ -150,6 +156,7 @@ function readme(days, analysis) {
   if (analysis.has(latest)) links.push(analysisLink(latest));
   const lines = [
     '# Nervos Today', '',
+    '[Browse Nervos Weekly](' + (hasWeekly ? 'weekly/' : siteOrigin + '/?view=digest&edition=weekly') + ') · Monday to Sunday in UTC', '',
     'Daily briefings from [Nervos Lens](' + siteOrigin + ') are permanently archived here as PDF, Markdown and JSON.',
     'Each available daily statistical summary is stored alongside its issue as `analysis.json`.',
     'Dates refer to the reporting day in UTC. Previous revisions remain in Git history.', '',
@@ -180,7 +187,7 @@ function readme(days, analysis) {
 export async function preserveBriefings(repo, fetcher = fetch, indexOnly = false, through) {
   if (through !== undefined && !validDate(through)) throw new Error('Expected --through YYYY-MM-DD (UTC).');
   const root = resolve(repo);
-  const { found, analysis } = await inventory(root);
+  const { found, analysis, hasWeekly } = await inventory(root);
   const { days, editionSha256 } = indexOnly ? { days: [] }
     : publishedDates(await download(fetcher, '/editions/briefings.json', 'application/json'), through);
   const complete = day => found.get(day)?.size === formats.length;
@@ -237,7 +244,7 @@ export async function preserveBriefings(repo, fetcher = fetch, indexOnly = false
     }
     const all = [...new Set([...found.keys(), ...days])].sort().reverse();
     if (!all.length) throw new Error('No complete editions to index.');
-    await writeFile(join(stage, 'README.md'), readme(all, analysis), { flag: 'wx' });
+    await writeFile(join(stage, 'README.md'), readme(all, analysis, hasWeekly), { flag: 'wx' });
     for (const [day, extensions] of changes) {
       const dest = join(root, folder(day));
       await mkdir(dest, { recursive: true });
@@ -253,10 +260,124 @@ export async function preserveBriefings(repo, fetcher = fetch, indexOnly = false
   }
 }
 
+const weekLabel = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+const weekStart = end => new Date(Date.parse(end) - 6 * 86_400_000).toISOString().slice(0, 10);
+const weekPeriod = end => weekLabel.formatRange(new Date(weekStart(end)), new Date(end)).replace(/\s*–\s*/, '–');
+
+function weeklyAnalysis(end, json, markdown) {
+  const text = new TextDecoder('utf-8', { fatal: true });
+  const data = JSON.parse(text.decode(json));
+  const md = text.decode(markdown);
+  const { start, metrics, coverage, downloads } = data ?? {};
+  const base = siteOrigin + '/weekly/' + weeklyStem(end);
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  const mood = value => value === null || (fields(value, 'positive neutral negative')
+    && [value.positive, value.neutral, value.negative].every(count) && value.positive + value.neutral + value.negative === 100);
+  if (!fields(data, 'publication edition start end generatedAt metrics coverage downloads weekAhead telegram lead highlights number url marketFigures topicDays developerActivity artwork layout thumbnail')
+    || data.publication !== 'Nervos Lens' || data.edition !== 'Nervos Weekly'
+    || start !== weekStart(end) || data.end !== end || !(Date.parse(data.generatedAt) >= Date.parse(nextDay(end)))
+    || !fields(downloads, 'pdf markdown jpg json') || downloads.pdf !== base + '.pdf' || downloads.markdown !== base + '.md'
+    || downloads.jpg !== base + '.jpg' || (downloads.json && downloads.json !== base + '.json')
+    || !strings(data.telegram) || !data.lead?.headline || !Array.isArray(data.highlights) || typeof coverage !== 'string'
+    || !fields(metrics, 'days participants sentiment') || !count(metrics.participants)
+    || !Array.isArray(metrics.days) || metrics.days.length !== 7
+    || !metrics.days.every((day, i) => fields(day, 'date archive x topics replies messages mood sample')
+      && Date.parse(day.date) === Date.parse(start) + i * 86_400_000 && day.archive === nextDay(day.date)
+      && [day.x, day.topics, day.replies, day.messages, day.sample].every(count) && mood(day.mood))
+    || !fields(metrics.sentiment, 'start end days sources sample topics mood market ecosystem note')
+    || metrics.sentiment.start !== start || metrics.sentiment.end !== end || !mood(metrics.sentiment.mood)
+    || !count(metrics.sentiment.sample) || !strings(metrics.sentiment.sources) || !Array.isArray(metrics.sentiment.topics)
+    || !metrics.sentiment.topics.every(topic => fields(topic, 'name trend') && typeof topic.name === 'string')) {
+    throw new Error('Invalid public weekly data or period for ' + end);
+  }
+  if (!md.startsWith('# Nervos Weekly · ' + weekPeriod(end) + '\n\nReporting window (UTC) · ' + start + ' to ' + end + ' inclusive\n')
+    || !md.includes('\n## Ecosystem Digest\n') || !md.includes('\n## Community Sentiment\n')
+    || !md.includes('\n## ' + data.lead.headline + '\n')) throw new Error('Wrong or incomplete weekly Markdown for ' + end);
+  checkPublicText(JSON.stringify(data));
+  checkPublicText(md);
+  return { version: 1, editionSha256: sha(json), start, end, timeZone: 'UTC', coverage, ...metrics };
+}
+
+function weeklyReadme(weeks) {
+  const lines = ['# Nervos Weekly', '',
+    '[Read the latest issue](' + siteOrigin + '/?edition=weekly) · [Daily archive](../)', '',
+    'Each issue covers Monday through Sunday in UTC. Folders use the Sunday date. The analysis file preserves the seven-day sample and coverage notes.', '',
+    '| Reporting week | PDF | Markdown | JSON | Weekly statistics |', '| --- | --- | --- | --- | --- |'];
+  for (const end of weeks) {
+    const dir = folder(end) + '/';
+    const links = formats.map((ext, i) => '[' + ['PDF', 'Markdown', 'JSON'][i] + '](' + dir + weeklyStem(end) + '.' + ext + ')');
+    lines.push('| [' + weekPeriod(end) + '](' + dir + ') | ' + links.join(' | ') + ' | [Analysis](' + dir + 'analysis.json) |');
+  }
+  return lines.join('\n') + '\n';
+}
+
+// Independent of the daily feed and analysis fetches. Only complete Sunday bundles
+// are indexed. Keep earlier issues even after they leave the site's rolling index.
+export async function preserveWeekly(repo, fetcher = fetch, through, source) {
+  if (!validDate(through)) throw new Error('Expected --through YYYY-MM-DD (UTC).');
+  const root = resolve(repo);
+  const library = join(root, 'weekly');
+  const daily = await inventory(root);
+  const { found, analysis } = daily.hasWeekly ? await inventory(library, true) : { found: new Map(), analysis: new Set() };
+  async function get(file, type, limit = 1024 * 1024) {
+    if (!source) return download(fetcher, '/weekly/' + file, type, limit);
+    const path = join(source, file);
+    const info = await lstat(path);
+    if (!info.isFile() || info.size > limit) throw new Error('Invalid weekly source: ' + file);
+    return readFile(path);
+  }
+  const { days, editionSha256 } = publishedDates(await get('briefings.json', 'application/json'), through);
+  const complete = day => found.get(day)?.size === formats.length && analysis.has(day);
+  for (const end of found.keys()) {
+    if (!complete(end) && !days.includes(end)) throw new Error('Incomplete historical week: ' + end);
+  }
+  const weeks = [...new Set([...found.keys(), ...days])].sort().reverse();
+  if (!weeks.length) return { archived: 0, latest: null, changed: [] };
+  const stage = await mkdtemp(join(root, '.weekly-'));
+  const changes = [];
+  try {
+    for (const end of days) {
+      if (new Date(end).getUTCDay() !== 0 || !editionSha256[end]) throw new Error('Invalid weekly index for ' + end);
+      const stem = weeklyStem(end);
+      const previous = join(library, folder(end));
+      if (complete(end) && sha(await readFile(join(previous, stem + '.json'))) === editionSha256[end]
+        && JSON.parse(await readFile(join(previous, 'analysis.json'))).editionSha256 === editionSha256[end]) continue;
+      const json = await get(stem + '.json', 'application/json');
+      if (sha(json) !== editionSha256[end]) throw new Error('Weekly JSON does not match the published index for ' + end);
+      const md = await get(stem + '.md', ['text/markdown', 'text/plain', 'application/octet-stream']);
+      const stats = weeklyAnalysis(end, json, md);
+      const pdf = await get(stem + '.pdf', 'application/pdf', 25 * 1024 * 1024);
+      await checkPdf(end, pdf, 'Nervos Weekly · ' + weekPeriod(end));
+      const dest = join(stage, end);
+      await mkdir(dest);
+      for (const [ext, content] of Object.entries({ pdf, md, json })) await writeFile(join(dest, stem + '.' + ext), content);
+      await writeFile(join(dest, 'analysis.json'), JSON.stringify(stats, null, 2) + '\n');
+      changes.push(end);
+    }
+    await writeFile(join(stage, 'weekly.md'), weeklyReadme(weeks));
+    const dates = [...daily.found.keys()].sort().reverse();
+    if (dates.length) await writeFile(join(stage, 'README.md'), readme(dates, daily.analysis, true));
+    for (const end of changes) {
+      const dest = join(library, folder(end));
+      await mkdir(dest, { recursive: true });
+      for (const name of await readdir(join(stage, end))) await rename(join(stage, end, name), join(dest, name));
+    }
+    await rename(join(stage, 'weekly.md'), join(library, 'README.md'));
+    if (dates.length) await rename(join(stage, 'README.md'), join(root, 'README.md'));
+    return { archived: weeks.length, latest: weeks[0], changed: changes };
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
+}
+
 if (import.meta.main) {
   const { values } = parseArgs({ options: {
     repo: { type: 'string' }, 'index-only': { type: 'boolean' }, through: { type: 'string' },
+    'weekly-only': { type: 'boolean' }, 'weekly-source': { type: 'string' },
   } });
   if (!values.repo) throw new Error('Usage: node scripts/preserve-briefings.mjs --repo <archive-checkout> [--through YYYY-MM-DD] [--index-only]');
-  console.log(JSON.stringify(await preserveBriefings(values.repo, fetch, values['index-only'], values.through)));
+  if (values['weekly-source'] && !values['weekly-only']) throw new Error('Use --weekly-source with --weekly-only.');
+  const result = values['weekly-only'] ? await preserveWeekly(values.repo, fetch, values.through, values['weekly-source'])
+    : await preserveBriefings(values.repo, fetch, values['index-only'], values.through);
+  console.log(JSON.stringify(result));
 }

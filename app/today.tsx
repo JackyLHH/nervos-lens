@@ -64,7 +64,7 @@ export function editionLead(summary: PublishedDiscussionSummary) {
   return { item, headline, plate: selected ? plates[cover.plate] : matchingPlate(item) };
 }
 
-function Story({ item }: { item: Highlight }) {
+export function Story({ item }: { item: Pick<Highlight, "title" | "detail" | "urls"> & { sourceLabels?: string[] } }) {
   const { title, detail, urls } = item;
   return (
     <p>
@@ -72,8 +72,8 @@ function Story({ item }: { item: Highlight }) {
       <span className="story-links">
         {urls.map((url, index) => {
           const { hostname } = new URL(url);
-          const label = hostname === "talk.nervos.org" ? "Nervos Talk"
-            : hostname.endsWith("reddit.com") ? "Reddit" : "X";
+          const label = item.sourceLabels?.[index] ?? (hostname === "talk.nervos.org" ? "Nervos Talk"
+            : hostname.endsWith("reddit.com") ? "Reddit" : "X");
           const source = `${label} source${urls.length > 1 ? " " + (index + 1) : ""}`;
           return (
             <Fragment key={url}>
@@ -88,7 +88,7 @@ function Story({ item }: { item: Highlight }) {
   );
 }
 
-function SummaryItems({ highlights }: { highlights: Highlight[] }) {
+export function SummaryItems({ highlights }: { highlights: Highlight[] }) {
   return (
     <ul className="today-summary-items" role="list">
       {highlights.map((item, index) => (
@@ -98,36 +98,38 @@ function SummaryItems({ highlights }: { highlights: Highlight[] }) {
   );
 }
 
-function Nameplate({ archived }: { archived: boolean }) {
+export function Nameplate({ archived, weekly = false }: { archived: boolean; weekly?: boolean }) {
   const Tag = archived ? "div" : "h1";
   return (
     <div className="today-masthead">
-      <p className="masthead-motto">A daily record of the<br /> Nervos ecosystem</p>
-      <Tag className="paper-name">Nervos Today</Tag>
+      <p className="masthead-motto">A {weekly ? "weekly" : "daily"} record of the<br /> Nervos ecosystem</p>
+      <Tag className="paper-name">Nervos {weekly ? "Weekly" : "Today"}</Tag>
       <span className="edition-stamp" aria-hidden="true" />
     </div>
   );
 }
 
-function Dateline({ summary }: { summary: PublishedDiscussionSummary }) {
-  const reportingDay = briefingReportingDay(summary);
+export function Dateline({ reportingDay, generatedAt, weekly, marketFigures }: {
+  reportingDay: string; generatedAt: string; weekly?: { period: string; comparisonDay: string };
+  marketFigures?: ReturnType<typeof editionFigures>;
+}) {
   return (
     <div className="today-summary-metadata" aria-label="Briefing details">
       <div>
         <span>Reporting window (UTC)</span>{" "}
-        <time dateTime={reportingDay}>{formatBriefingDate(reportingDay)}</time>
+        <time dateTime={reportingDay}>{weekly?.period ?? formatBriefingDate(reportingDay)}</time>
       </div>
       <div className="edition-markets" role="group" aria-label="CKB market and network">
-        {editionFigures(reportingDay).map((figure, index) => (
+        {(marketFigures ?? editionFigures(reportingDay, weekly?.comparisonDay)).map((figure, index) => (
           <Fragment key={figure.label}>
             {index > 0 && <b aria-hidden="true" />}
-            <MarketFigure day={reportingDay} figure={figure} newTab />
+            <MarketFigure day={reportingDay} figure={figure} comparisonDay={weekly?.comparisonDay} newTab />
           </Fragment>
         ))}
       </div>
       <div>
         <span>Generated (UTC)</span>{" "}
-        <time dateTime={summary.generatedAt}>{formatSummaryGeneratedTime(summary.generatedAt)}</time>
+        <time dateTime={generatedAt}>{formatSummaryGeneratedTime(generatedAt)}</time>
       </div>
     </div>
   );
@@ -136,6 +138,42 @@ function Dateline({ summary }: { summary: PublishedDiscussionSummary }) {
 const sectionNumber = (index: number) => String(index + 1).padStart(2, "0");
 const printedLayouts: Record<string, DigestLayout> = JSON.parse(process.env.EDITION_DIGEST_LAYOUTS ?? "{}");
 
+export function EcosystemDigest({ highlights, measured }: { highlights: Highlight[]; measured?: DigestLayout }) {
+  const groups = briefingHighlightGroups({ highlights });
+  // Use the same reading order at every width. Before print measurement,
+  // estimate the number of lines, including the heading and item spacing.
+  const { columns, split } = measured?.columns.flat().length === groups.length ? measured : balanceDigest({
+    50: groups.map(({ highlights: items }) => 3 + items.reduce(
+      (lines, item) => lines + Math.ceil(item.detail.length / 55) + 1, 0,
+    )),
+  });
+  return (
+    <section className="today-published-summary" aria-labelledby="today-published-summary-title">
+      <h2 className="press-heading" id="today-published-summary-title">{digestTitle}</h2>
+      {groups.length ? (
+        <div className="summary-columns" style={{ "--digest-split": split + "%" } as CSSProperties}>
+          {columns.map((indices, side) => (
+            <div className="digest-column" key={side}>
+              {indices.map((index, row) => {
+                const { category, highlights } = groups[index];
+                const heading = `today-summary-topic-${index}`;
+                return (
+                  <section className="today-summary-group" key={category} data-group-index={index} aria-labelledby={heading}>
+                    <h3 id={heading} tabIndex={-1}>
+                      <span aria-hidden="true">{sectionNumber((side ? columns[0].length : 0) + row)}</span>{category}
+                    </h3>
+                    <SummaryItems highlights={highlights} />
+                  </section>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      ) : highlights.length ? <SummaryItems highlights={highlights} /> : <p>No highlights for this reporting window.</p>}
+    </section>
+  );
+}
+
 function PublishedSummary({ summary, showHelp, digestLayout, context }: {
   summary: PublishedDiscussionSummary;
   context?: DiscussionContext;
@@ -143,21 +181,10 @@ function PublishedSummary({ summary, showHelp, digestLayout, context }: {
   digestLayout?: DigestLayout;
 }) {
   const lead = editionLead(summary);
-  const groups = briefingHighlightGroups(summary).map(({ category, highlights }) => ({
-    category, highlights: highlights.filter(item => item !== lead?.item),
-  })).filter(group => group.highlights.length > 0);
   const remaining = summary.highlights.filter(item => item !== lead?.item);
-  // Use the same reading order at every width. Before print measurement,
-  // estimate the number of lines, including the heading and item spacing.
-  const measured = digestLayout ?? printedLayouts[briefingReportingDay(summary)];
-  const { columns, split } = measured?.columns.flat().length === groups.length ? measured : balanceDigest({
-    50: groups.map(({ highlights }) => 3 + highlights.reduce(
-      (lines, item) => lines + Math.ceil(item.detail.length / 55) + 1, 0,
-    )),
-  });
   return (
     <>
-      <Dateline summary={summary} />
+      <Dateline reportingDay={briefingReportingDay(summary)} generatedAt={summary.generatedAt} />
       {(lead || summary.sentiment) && (
         <div className={lead && summary.sentiment ? "front-page with-sentiment" : "front-page single-feature"}>
           {lead && <article className="front-story" id="front-story" tabIndex={-1} aria-labelledby="lead-headline">
@@ -172,35 +199,28 @@ function PublishedSummary({ summary, showHelp, digestLayout, context }: {
             </div>
             <Story item={lead.item} />
           </article>}
-          {summary.sentiment && <SentimentColumn key={summary.sentiment.end} data={summary.sentiment} showHelp={showHelp} context={context} />}
+          {summary.sentiment && <SentimentColumn key={summary.sentiment.end} period={summary.sentiment.today} label="Today" showHelp={showHelp} context={context} />}
         </div>
       )}
       {(remaining.length > 0 || !lead) && (
-        <section className="today-published-summary" aria-labelledby="today-published-summary-title">
-          <h2 className="press-heading" id="today-published-summary-title">{digestTitle}</h2>
-          {groups.length ? (
-            <div className="summary-columns" style={{ "--digest-split": split + "%" } as CSSProperties}>
-              {columns.map((indices, side) => (
-                <div className="digest-column" key={side}>
-                  {indices.map((index, row) => {
-                    const { category, highlights } = groups[index];
-                    const heading = `today-summary-topic-${index}`;
-                    return (
-                      <section className="today-summary-group" key={category} data-group-index={index} aria-labelledby={heading}>
-                        <h3 id={heading} tabIndex={-1}>
-                          <span aria-hidden="true">{sectionNumber((side ? columns[0].length : 0) + row)}</span>{category}
-                        </h3>
-                        <SummaryItems highlights={highlights} />
-                      </section>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          ) : remaining.length ? <SummaryItems highlights={remaining} /> : <p>No highlights for this reporting window.</p>}
-        </section>
+        <EcosystemDigest highlights={remaining} measured={digestLayout ?? printedLayouts[briefingReportingDay(summary)]} />
       )}
     </>
+  );
+}
+
+export function PaperFooter() {
+  return (
+    <footer className="paper-domain">
+      <a href={siteOrigin}>
+        <svg aria-hidden="true" width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <circle cx="12" cy="12" r="10" />
+          <ellipse cx="12" cy="12" rx="4.5" ry="10" />
+          <path d="M2 12h20" />
+        </svg>
+        {new URL(siteOrigin).hostname}
+      </a>
+    </footer>
   );
 }
 
@@ -239,16 +259,7 @@ export function TodayContent({ publishedSummary, reportingDay, showHelp = false,
           {community}
         </div>
       )}
-      <footer className="paper-domain">
-        <a href={siteOrigin}>
-          <svg aria-hidden="true" width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-            <circle cx="12" cy="12" r="10" />
-            <ellipse cx="12" cy="12" rx="4.5" ry="10" />
-            <path d="M2 12h20" />
-          </svg>
-          {new URL(siteOrigin).hostname}
-        </a>
-      </footer>
+      <PaperFooter />
     </div>
   );
 }

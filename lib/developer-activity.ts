@@ -109,6 +109,58 @@ function monthStats(value: unknown): PulseMonth | undefined {
   return { updates, people, projects, repos, contributors };
 }
 
+function rankings(period: unknown, groups: Map<string, unknown>): Rankings {
+  if (!record(period) || !Array.isArray(period.repos) || !Array.isArray(period.people)) {
+    throw new Error("Invalid CKB Pulse rankings");
+  }
+  const projects: PulseProject[] = [];
+  const people: string[] = [];
+  for (const row of period.repos) {
+    if (!Array.isArray(row)) continue;
+    const item = project(row[0], groups.get(row[0]));
+    if (item) projects.push(item);
+    if (projects.length === 5) break;
+  }
+  for (const row of period.people) {
+    if (Array.isArray(row) && login(row[0])) people.push(row[0]);
+    if (people.length === 5) break;
+  }
+  return { projects, people };
+}
+
+function newProjects(rows: unknown[], weekly = false) {
+  // Pulse lists new repositories separately, newest first over 14 days.
+  const news: DeveloperActivitySnapshot["news"] = [];
+  const seen = new Set<string>();
+  for (const entry of rows) {
+    if (!record(entry)) continue;
+    const item = project(entry.name, entry.group);
+    if (!item) continue;
+    const key = item.repo.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    news.push({ ...item, description: weekly ? "" : description(item.repo, entry.desc) });
+    if (news.length === (weekly ? 8 : 4)) break;
+  }
+  return news;
+}
+
+export type WeeklyDeveloperActivity = Pick<DeveloperActivitySnapshot, "asOf" | "news"> & {
+  week: Rankings; source: string;
+};
+
+export function weeklyDeveloperActivity(data: {
+  asOf: string; source: string; rankings: unknown; groups: Record<string, string>;
+  news: { name: string; desc: string }[];
+}): WeeklyDeveloperActivity {
+  const groups = new Map(Object.entries(data.groups));
+  return {
+    asOf: data.asOf, source: data.source,
+    week: rankings(data.rankings, groups),
+    news: newProjects(data.news.map(row => ({ ...row, group: groups.get(row.name) })), true),
+  };
+}
+
 export function parseDeveloperActivity(data: unknown): DeveloperActivitySnapshot {
   if (!record(data) || !record(data.leaders) || !Array.isArray(data.repos) || !Array.isArray(data.news)
     || typeof data.now !== "string" || !Number.isFinite(Date.parse(data.now))) {
@@ -119,42 +171,10 @@ export function parseDeveloperActivity(data: unknown): DeveloperActivitySnapshot
     if (record(repo) && typeof repo.name === "string") groups.set(repo.name, repo.group);
   }
 
-  function rankings(period: unknown): Rankings {
-    if (!record(period) || !Array.isArray(period.repos) || !Array.isArray(period.people)) {
-      throw new Error("Invalid CKB Pulse rankings");
-    }
-    const projects: PulseProject[] = [];
-    const people: string[] = [];
-    for (const row of period.repos) {
-      if (!Array.isArray(row)) continue;
-      const item = project(row[0], groups.get(row[0]));
-      if (item) projects.push(item);
-      if (projects.length === 5) break;
-    }
-    for (const row of period.people) {
-      if (Array.isArray(row) && login(row[0])) people.push(row[0]);
-      if (people.length === 5) break;
-    }
-    return { projects, people };
-  }
-
-  // Pulse lists new repositories separately, newest first over 14 days.
-  const news: DeveloperActivitySnapshot["news"] = [];
-  const seen = new Set<string>();
-  for (const entry of data.news) {
-    if (!record(entry)) continue;
-    const item = project(entry.name, entry.group);
-    if (!item) continue;
-    const key = item.repo.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    news.push({ ...item, description: description(item.repo, entry.desc) });
-    if (news.length === 4) break;
-  }
   const month = monthStats(data.leaders.month);
   return {
     asOf: new Date(data.now).toISOString(),
     ...(month && { month }),
-    day: rankings(data.leaders.day), news,
+    day: rankings(data.leaders.day, groups), news: newProjects(data.news),
   };
 }

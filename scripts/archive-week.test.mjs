@@ -18,4 +18,7 @@ test('earlier gaps stay visible, late issues clear them, and future dates are ne
   assert.equal(result.archivedThisWeek, 6);
   assert.deepEqual(result.missing, ['2026-12-18', '2026-12-27']);
   assert.deepEqual(auditWeek(first.concat(files(18)), '2026-12-27').missing, []);
+  assert.deepEqual(result.missingWeeks, ['2026-12-27']);
+  const weekly = files(27).map(path => 'weekly/' + path.replace('Nervos-Today', 'Nervos-Weekly'));
+  assert.deepEqual(auditWeek(first.concat(weekly), '2027-01-03').missingWeeks, ['2027-01-03']);
 });

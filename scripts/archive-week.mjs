@@ -22,7 +22,13 @@ export function auditWeek(tracked, through) {
     if (!['analysis.json', ...['json', 'md', 'pdf'].map(ext => 'Nervos-Today-' + date + '.' + ext)]
       .every(file => paths.has(prefix + file))) missing.push(date);
   }
-  return { from: expected[0], through, archivedThisWeek: expected.filter(d => d >= first && !missing.includes(d)).length, missing };
+  const missingWeeks = [];
+  for (let end = '2026-12-27'; end <= through; end = iso(Date.parse(end) + 7 * day)) {
+    const prefix = 'weekly/' + end.slice(0, 4) + '/' + end.slice(5, 7) + '/' + end + '/';
+    if (!['analysis.json', ...['json', 'md', 'pdf'].map(ext => 'Nervos-Weekly-' + end + '.' + ext)]
+      .every(file => paths.has(prefix + file))) missingWeeks.push(end);
+  }
+  return { from: expected[0], through, archivedThisWeek: expected.filter(d => d >= first && !missing.includes(d)).length, missing, missingWeeks };
 }
 
 if (import.meta.main) {
@@ -36,8 +42,8 @@ if (import.meta.main) {
     await writeFile(report + '.tmp', log + '\n');
     await rename(report + '.tmp', report);
     console.log(log);
-    if (result.missing.length) {
-      console.error('Missing reporting dates. Recheck the public index on the next run and investigate older gaps.');
+    if (result.missing.length || result.missingWeeks.length) {
+      console.error('Missing days or weeks. Recheck the public indexes on the next run and investigate older gaps.');
       process.exitCode = 2;
     }
   }

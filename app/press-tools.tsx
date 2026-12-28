@@ -59,7 +59,7 @@ export function DownloadEdition({ files, showLabel = false }: { files: EditionFi
           <button className="share-dismiss" type="button" aria-label="Close" onClick={() => dialog.current?.close()}>
             <ToolIcon name="close" />
           </button>
-          <p className="share-dateline">Nervos Today · {formatBriefingDate(files.day)}</p>
+          <p className="share-dateline">{files.label ?? "Nervos Today · " + formatBriefingDate(files.day)}</p>
           <h2 id={headingId}>Download this edition</h2>
           {formats.map(({ id, label, detail, ext, href }) => (
             <a key={id} className="download-format" data-download={id} href={href} download={files.name + "." + ext}
@@ -123,7 +123,7 @@ function ShareEdition({ files }: { files: EditionFiles }) {
   const [failed, setFailed] = useState(false);
   const [opened, setOpened] = useState(false);
   const day = formatBriefingDate(files.day);
-  const title = "Nervos Today · " + day;
+  const title = files.label ?? "Nervos Today · " + day;
   const filename = files.name + ".jpg";
   const x = "https://x.com/intent/tweet?" + new URLSearchParams({ text: title, url: siteOrigin + files.permalink });
 

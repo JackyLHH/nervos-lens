@@ -51,16 +51,13 @@ export function dailyBriefingMarkdown(issue: PublishedDiscussionSummary, home = 
     ...(issue.cover ? ["", `![${text(issue.cover.alt)}](${siteOrigin}${editionArtworkPath(issue.windowStart)})`] : []),
   ];
   if (issue.sentiment) {
-    const { today, week } = issue.sentiment;
-    lines.push("", "## Community Sentiment", "");
-    for (const [label, w] of [["Today", today], ["Past 7 days", week]] as const) {
-      lines.push(`### Hot Topics · ${label}`, "",
-        ...w.topics.map(({ name, trend }, idx) => `${idx + 1}. ${text(name)}${trend ? " (" + trend + ")" : ""}`),
-        ...(w.topics.length ? [] : ["Insufficient topic data."]), "",
-        "#### Community Mood", "", w.mood
-          ? `Positive ${w.mood.positive}% · Neutral ${w.mood.neutral}% · Negative ${w.mood.negative}%`
-          : "Insufficient evidence for a mood estimate.", "");
-    }
+    const { topics, mood } = issue.sentiment.today;
+    lines.push("", "## Community Sentiment", "", "### Hot Topics", "",
+      ...topics.map(({ name, trend }, idx) => `${idx + 1}. ${text(name)}${trend ? " (" + trend + ")" : ""}`),
+      ...(topics.length ? [] : ["Insufficient topic data."]), "",
+      "### Community Mood", "", mood
+        ? `Positive ${mood.positive}% · Neutral ${mood.neutral}% · Negative ${mood.negative}%`
+        : "Insufficient evidence for a mood estimate.");
   }
   lines.push("", `## ${digestTitle}`);
 

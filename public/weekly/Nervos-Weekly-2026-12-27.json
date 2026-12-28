@@ -1,0 +1,470 @@
+{
+  "publication": "Nervos Lens",
+  "edition": "Nervos Weekly",
+  "start": "2026-12-21",
+  "end": "2026-12-27",
+  "lead": {
+    "headline": "CKAutomata narrowly wins DAO funding",
+    "sourceLabels": [
+      "Vote result",
+      "Nervos Talk #9",
+      "Nervos Talk #11"
+    ],
+    "detail": "CKAutomata won 51.36% of the weighted vote, just above the 51% threshold. The project would let Nervos DAO depositors collect compensation without withdrawing their original CKB. On Dec 23, CKB Service Runner reported deploying a backup executor to testnet. Scheduled payments had worked locally, but the first testnet payment was still pending.",
+    "urls": [
+      "https://talk.nervos.org/t/11454/15",
+      "https://talk.nervos.org/t/11454/9",
+      "https://talk.nervos.org/t/11454/11"
+    ],
+    "category": "DAOs & Funding",
+    "alt": "A clockwork vault dispenses a single coin while the original stack remains locked inside."
+  },
+  "highlights": [
+    {
+      "category": "Protocol & Infrastructure",
+      "detail": "Fiber’s development branch now lets apps find pending invoices after a restart and helps nodes resume tracking channels they force-closed.",
+      "urls": [
+        "https://www.reddit.com/r/NervosNetwork/comments/1ytan5r/",
+        "https://x.com/fiberdevs/status/2136072347094257847"
+      ]
+    },
+    {
+      "category": "Protocol & Infrastructure",
+      "detail": "Data.cell recovered a missing link between transactions by saving scan progress during a replay of 1,000 mainnet blocks. It now seeks independent verification.",
+      "urls": [
+        "https://talk.nervos.org/t/11526/7",
+        "https://talk.nervos.org/t/11526/8"
+      ]
+    },
+    {
+      "category": "Protocol & Infrastructure",
+      "detail": "The fiber_dart prototype lets Flutter developers start and inspect a Fiber node on an Android emulator. Payments remain on the roadmap.",
+      "urls": [
+        "https://talk.nervos.org/t/11556"
+      ]
+    },
+    {
+      "category": "Apps & Ecosystem Projects",
+      "detail": "Payung’s Jakarta demo reserves 65 testnet CKB upfront and pays a delivery rider if rainfall reaches a threshold. Rupiah payouts need a local partner.",
+      "urls": [
+        "https://talk.nervos.org/t/11586",
+        "https://talk.nervos.org/t/11586/3"
+      ]
+    },
+    {
+      "category": "Apps & Ecosystem Projects",
+      "detail": "ShareCut reported no missed or duplicate Fiber payouts in 21 failure tests on the public testnet. All ran on one machine.",
+      "urls": [
+        "https://talk.nervos.org/t/11218/15"
+      ]
+    },
+    {
+      "category": "Apps & Ecosystem Projects",
+      "detail": "Owl Pilot showed a passkey wallet with sponsored fees. Its developer and CrowdCell explored limiting a signing session to one campaign and one backer.",
+      "urls": [
+        "https://talk.nervos.org/t/11554",
+        "https://talk.nervos.org/t/11554/9"
+      ]
+    },
+    {
+      "category": "Apps & Ecosystem Projects",
+      "detail": "FiberContinuity released v1.6.0 to address a pairing outage and improve reconnection when devices switch networks. Its migration test used a stopped node with no channels.",
+      "urls": [
+        "https://talk.nervos.org/t/11396/12"
+      ]
+    },
+    {
+      "category": "DAOs & Funding",
+      "detail": "QuotaCell’s grant proposal failed its community vote. The developer will keep the shared spending app’s testnet version and source code available.",
+      "urls": [
+        "https://talk.nervos.org/t/11447/14",
+        "https://x.com/ckbdaoupdates/status/2135543280091668765"
+      ]
+    },
+    {
+      "category": "DAOs & Funding",
+      "detail": "The CKB Quantum Exposure Index received 62,015.6 CKB, the first 20% of its Spark grant, after accepting a revised award of $400 in CKB.",
+      "urls": [
+        "https://talk.nervos.org/t/11453/5",
+        "https://talk.nervos.org/t/11453/7"
+      ]
+    },
+    {
+      "category": "Community & Events",
+      "detail": "In a new Builder Story, Tea traced Quantum Purse’s origins to a post-quantum lock prototype and discussed connecting native wallets to browser apps.",
+      "urls": [
+        "https://talk.nervos.org/t/11594",
+        "https://x.com/yixiu_yx/status/2137209551502074056"
+      ]
+    },
+    {
+      "detail": "ckb-cycle-tools now flags changes in CKB script cycle usage on pull requests, with a flame graph showing where the cost changed.",
+      "urls": [
+        "https://talk.nervos.org/t/11446/6"
+      ],
+      "category": "Protocol & Infrastructure"
+    },
+    {
+      "detail": "Proba added custom test steps and signed confirmations from the apps under test on both mainnet and testnet.",
+      "urls": [
+        "https://talk.nervos.org/t/11510/2"
+      ],
+      "category": "Apps & Ecosystem Projects"
+    }
+  ],
+  "telegram": [
+    "Some saw quantum resistance as a reason to build on CKB. Others noted that rival networks could upgrade too, and asked what changing signatures would mean for wallets and users.",
+    "Members pointed to bill splitting and streaming payments as practical uses for Fiber. They also discussed adding more tokens to payment channels and testing cross-chain swaps.",
+    "Wallet users compared apps that support CKB and shared troubleshooting tips for a Neuron update problem on macOS.",
+    "Governance discussions covered QuotaCell’s failed vote and how a backup executor could keep CKAutomata payments running.",
+    "Members asked which ecosystem fund balances they could verify on-chain and what was public about the signers of multisig wallets.",
+    "How should projects balance long-term engineering with promotion? Members also asked how teams pay for outreach.",
+    "A discussion of CKB’s economic model explored how demand for block space affects transaction fees and why new CKB continues to be issued.",
+    "After CKB’s sharp drop, traders debated whether a recovery was in sight and how following large traders could expose them to liquidation."
+  ],
+  "weekAhead": {
+    "start": "2026-12-28",
+    "end": "2027-01-03",
+    "items": [
+      {
+        "scheduledFor": "2026-12-31T23:59:00Z",
+        "detail": "The Cais 7 open beta closes on CKB testnet.",
+        "urls": [
+          "https://talk.nervos.org/t/11595"
+        ]
+      },
+      {
+        "scheduledFor": null,
+        "detail": "CellCat plans to publish its source code and an offline tool for reclaiming CKB.",
+        "urls": [
+          "https://talk.nervos.org/t/11308/20"
+        ]
+      },
+      {
+        "scheduledFor": null,
+        "detail": "ShareCut aims to run at least ten test sales, each with a Fiber payout, in a public demo.",
+        "urls": [
+          "https://talk.nervos.org/t/11218/15"
+        ]
+      },
+      {
+        "scheduledFor": null,
+        "detail": "The ckb-cycle-tools developer plans to test cycle checks on a fork of cells-contracts.",
+        "urls": [
+          "https://talk.nervos.org/t/11446/6"
+        ]
+      }
+    ]
+  },
+  "number": 1,
+  "coverage": "Reddit and Telegram coverage was incomplete. Some posts were available only as summaries or headlines.",
+  "generatedAt": "2026-12-28T07:00:24.151Z",
+  "metrics": {
+    "days": [
+      {
+        "date": "2026-12-21",
+        "archive": "2026-12-22",
+        "x": 37,
+        "topics": 5,
+        "replies": 15,
+        "messages": 98,
+        "mood": {
+          "positive": 34,
+          "neutral": 35,
+          "negative": 31
+        },
+        "sample": 80
+      },
+      {
+        "date": "2026-12-22",
+        "archive": "2026-12-23",
+        "x": 30,
+        "topics": 2,
+        "replies": 19,
+        "messages": 101,
+        "mood": {
+          "positive": 24,
+          "neutral": 49,
+          "negative": 27
+        },
+        "sample": 61
+      },
+      {
+        "date": "2026-12-23",
+        "archive": "2026-12-24",
+        "x": 19,
+        "topics": 3,
+        "replies": 26,
+        "messages": 66,
+        "mood": {
+          "positive": 30,
+          "neutral": 50,
+          "negative": 20
+        },
+        "sample": 66
+      },
+      {
+        "date": "2026-12-24",
+        "archive": "2026-12-25",
+        "x": 31,
+        "topics": 5,
+        "replies": 30,
+        "messages": 50,
+        "mood": {
+          "positive": 33,
+          "neutral": 53,
+          "negative": 14
+        },
+        "sample": 76
+      },
+      {
+        "date": "2026-12-25",
+        "archive": "2026-12-26",
+        "x": 44,
+        "topics": 5,
+        "replies": 38,
+        "messages": 67,
+        "mood": {
+          "positive": 54,
+          "neutral": 34,
+          "negative": 12
+        },
+        "sample": 92
+      },
+      {
+        "date": "2026-12-26",
+        "archive": "2026-12-27",
+        "x": 19,
+        "topics": 1,
+        "replies": 7,
+        "messages": 47,
+        "mood": {
+          "positive": 55,
+          "neutral": 40,
+          "negative": 5
+        },
+        "sample": 25
+      },
+      {
+        "date": "2026-12-27",
+        "archive": "2026-12-28",
+        "x": 34,
+        "topics": 2,
+        "replies": 7,
+        "messages": 48,
+        "mood": {
+          "positive": 35,
+          "neutral": 48,
+          "negative": 17
+        },
+        "sample": 46
+      }
+    ],
+    "participants": 149,
+    "sentiment": {
+      "start": "2026-12-21",
+      "end": "2026-12-27",
+      "days": 7,
+      "sources": [
+        "x",
+        "nervos-talk",
+        "reddit",
+        "telegram"
+      ],
+      "sample": 439,
+      "topics": [
+        {
+          "name": "CKB market",
+          "trend": null
+        },
+        {
+          "name": "Post-quantum signatures",
+          "trend": null
+        },
+        {
+          "name": "DAO funding",
+          "trend": null
+        },
+        {
+          "name": "CKB promotion",
+          "trend": null
+        },
+        {
+          "name": "CKB adoption",
+          "trend": null
+        }
+      ],
+      "mood": {
+        "positive": 39,
+        "neutral": 41,
+        "negative": 20
+      },
+      "market": "Mixed",
+      "ecosystem": "Optimistic",
+      "note": ""
+    }
+  },
+  "url": "https://nervoslens.top/?edition=weekly&week=2026-12-27",
+  "artwork": "https://nervoslens.top/press/weekly-2026-12-27.png",
+  "developerActivity": {
+    "asOf": "2026-12-28T03:36:25.673Z",
+    "source": "https://pulse.lusocryptolabs.com/digest?p=week&lang=en",
+    "week": {
+      "projects": [
+        {
+          "repo": "RaheemJnr/pocket-node",
+          "organisation": null
+        },
+        {
+          "repo": "wraith-protocol/contracts",
+          "organisation": "wraith-protocol"
+        },
+        {
+          "repo": "ckb-devrel/offckb",
+          "organisation": "CKB DevRel"
+        },
+        {
+          "repo": "nervosnetwork/ckb",
+          "organisation": "Nervos core"
+        },
+        {
+          "repo": "nervosnetwork/fiber",
+          "organisation": "Nervos core"
+        }
+      ],
+      "people": [
+        "RaheemJnr",
+        "RetricSu",
+        "truthixify",
+        "gpBlockchain",
+        "chenyukang"
+      ]
+    },
+    "news": [
+      {
+        "repo": "chukwuma619/fiber-freight-pay",
+        "organisation": null,
+        "description": ""
+      },
+      {
+        "repo": "LusoCryptoLabs/sorus",
+        "organisation": "LusoCryptoLabs",
+        "description": ""
+      },
+      {
+        "repo": "ckb-service-runner/csr-services",
+        "organisation": "ckb-service-runner",
+        "description": ""
+      },
+      {
+        "repo": "Xcodes-chain/molecule-integration-tests",
+        "organisation": null,
+        "description": ""
+      },
+      {
+        "repo": "XuJiandong/ckb-lean-lock",
+        "organisation": null,
+        "description": ""
+      },
+      {
+        "repo": "Jumcee/droppay-zura",
+        "organisation": null,
+        "description": ""
+      },
+      {
+        "repo": "Rishiraj-Yadav/NervOS-Desktop",
+        "organisation": null,
+        "description": ""
+      },
+      {
+        "repo": "toastmanAu/pqr",
+        "organisation": null,
+        "description": ""
+      }
+    ]
+  },
+  "topicDays": {
+    "ckb market": [],
+    "post-quantum signatures": [
+      {
+        "date": "2026-12-27",
+        "stories": [
+          {
+            "detail": "A new Builder Story profiles Tea, the developer behind Quantum Purse. The interview traces the move from a post-quantum lock prototype to a wallet and discusses how the Khie protocol could connect native wallets with browser applications through CCC.",
+            "urls": [
+              "https://talk.nervos.org/t/11594",
+              "https://x.com/yixiu_yx/status/2137209551502074056"
+            ]
+          }
+        ]
+      }
+    ],
+    "dao funding": [
+      {
+        "date": "2026-12-26",
+        "stories": [
+          {
+            "detail": "A Nervos Talk contributor proposed that community members help CKB projects with promotion and maintenance funding. The same discussion pointed readers to an ecosystem directory, development reports and discussion analytics for tracking projects.",
+            "urls": [
+              "https://talk.nervos.org/t/11476/25",
+              "https://talk.nervos.org/t/11476/26"
+            ]
+          }
+        ]
+      }
+    ],
+    "ckb promotion": [],
+    "ckb adoption": []
+  },
+  "marketFigures": [
+    {
+      "label": "CLOSE PRICE",
+      "value": "$0.00125",
+      "change": {
+        "direction": "down",
+        "amount": "11.12%"
+      },
+      "source": "https://www.coingecko.com/en/coins/nervos-network/historical_data",
+      "description": "CKB closing price in USD · CoinGecko (UTC)"
+    },
+    {
+      "label": "MARKET CAP",
+      "value": "$62.8M",
+      "change": {
+        "direction": "down",
+        "amount": "9.00%"
+      },
+      "source": "https://www.coingecko.com/en/coins/nervos-network/historical_data",
+      "description": "CKB market cap in USD · CoinGecko (UTC)"
+    },
+    {
+      "label": "HASH RATE",
+      "value": "93.22 PH/S",
+      "change": {
+        "direction": "down",
+        "amount": "6.55%"
+      },
+      "source": "https://explorer.nervos.org/charts/hash-rate",
+      "description": "Average mining hash rate · CKB Explorer (UTC+8)"
+    }
+  ],
+  "downloads": {
+    "pdf": "https://nervoslens.top/weekly/Nervos-Weekly-2026-12-27.pdf",
+    "jpg": "https://nervoslens.top/weekly/Nervos-Weekly-2026-12-27.jpg",
+    "markdown": "https://nervoslens.top/weekly/Nervos-Weekly-2026-12-27.md"
+  },
+  "layout": {
+    "columns": [
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        3
+      ]
+    ],
+    "split": 50
+  },
+  "thumbnail": "/weekly/Nervos-Weekly-2026-12-27-16fd5dbd51fd.webp"
+}

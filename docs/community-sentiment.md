@@ -1,6 +1,6 @@
 # Community Sentiment
 
-The reader can switch between the reporting day and the seven UTC dates ending on that day. Markdown includes both periods. Print, A4 PDF and JPG show only the reporting day alongside the Top Story. An issue keeps its own aggregate snapshot for the same 60-day lifetime as its stories. Older editions can have no snapshot.
+Daily shows Hot Topics and Community Mood for the reporting day only. Weekly shows Monday through Sunday in UTC. Each issue uses the same period in the reader, Markdown, print, A4 PDF and JPG. Keep the seven-day calculation in each daily JSON snapshot. Weekly uses the snapshot ending on Sunday. A day’s aggregate snapshot has the same 60-day lifetime as its stories. Older editions can have no snapshot.
 
 ## Reading the linked charts
 

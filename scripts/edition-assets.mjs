@@ -8,9 +8,10 @@ const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 export async function renderKey(css) {
   const hash = createHash("sha256").update(css);
   for (const file of [
-    "app/today.tsx", "app/telegram-summary.tsx", "app/developer-activity.tsx",
+    "app/today.tsx", "app/sentiment-column.tsx", "app/telegram-summary.tsx", "app/developer-activity.tsx",
     "app/discussion-notes.tsx", "lib/discussion-notes.ts", "lib/watch-layout.ts", "lib/site-origins.ts",
     "lib/digest-layout.ts", "lib/edition.ts", "scripts/edition-markup.tsx", "scripts/render-editions.mjs",
+    "scripts/press-renderer.mjs",
     "public/press/edition.svg", "public/press/paper.svg", "public/press/chomsky.otf", "public/press/newsreader.ttf",
   ]) hash.update(await readFile(file));
   return hash.digest("hex");

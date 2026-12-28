@@ -16,11 +16,13 @@ export const telegramSummaries = telegramDailySummaries
 
 const generatedTimeFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC", year: "numeric", month: "short", day: "numeric",
-  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 
 export function formatSummaryGeneratedTime(generatedAt: string) {
-  return generatedTimeFormat.format(Date.parse(generatedAt));
+  // Safari and Node may choose different punctuation when date and time
+  // are formatted together. Use the same UTC dateline on every surface.
+  const instant = new Date(generatedAt);
+  return generatedTimeFormat.format(instant) + ", " + instant.toISOString().slice(11, 19);
 }
 
 export function getTodayContent(summary: PublishedDiscussionSummary | null, reportingDay?: string) {
@@ -29,7 +31,7 @@ export function getTodayContent(summary: PublishedDiscussionSummary | null, repo
   return { summary, telegram: telegram ?? null };
 }
 
-export function briefingHighlightGroups(summary: PublishedDiscussionSummary) {
+export function briefingHighlightGroups(summary: Pick<PublishedDiscussionSummary, "highlights">) {
   return discussionSummaryCategories.map((category) => ({
     category,
     highlights: summary.highlights.filter((item) => item.category === category),

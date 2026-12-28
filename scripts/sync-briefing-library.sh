@@ -5,7 +5,13 @@ umask 077
 cd "$(dirname "$0")/.."
 repo=$(cd "${1:?Pass the local nervos-lens-archive checkout}" && pwd -P)
 export GIT_TERMINAL_PROMPT=0
-through=${2:-$(node scripts/archive-week.mjs)}
+mode=all
+if [[ ${2:-} == --weekly-only ]]; then
+  mode=weekly
+  through=$(node scripts/archive-week.mjs)
+else
+  through=${2:-$(node scripts/archive-week.mjs)}
+fi
 report=${3:-"$repo/.git/archive-status.json"}
 echo "Starting weekly archive through $through UTC"
 archive() { git -C "$repo" "$@"; }
@@ -30,16 +36,28 @@ cleanup() {
 }
 trap cleanup EXIT
 archive worktree add --quiet --detach "$tree" HEAD
-node scripts/preserve-briefings.mjs --repo "$tree" --through "$through"
-node scripts/preserve-analysis.mjs --repo "$tree" --published
-node scripts/preserve-briefings.mjs --repo "$tree" --index-only
-git -C "$tree" add -- README.md '[0-9][0-9][0-9][0-9]/*'
+if [[ "$mode" == all ]]; then
+  node scripts/preserve-briefings.mjs --repo "$tree" --through "$through"
+  node scripts/preserve-analysis.mjs --repo "$tree" --published
+  node scripts/preserve-briefings.mjs --repo "$tree" --index-only
+  git -C "$tree" add -- README.md '[0-9][0-9][0-9][0-9]/*'
+fi
+# A late weekly issue or failed weekly download must not block the daily archive.
+weekly_status=0
+if node scripts/preserve-briefings.mjs --repo "$tree" --through "$through" --weekly-only; then
+  if [[ -f "$tree/weekly/README.md" ]]; then git -C "$tree" add -- README.md weekly/; fi
+else
+  weekly_status=$?
+  [[ "$mode" == all ]] || exit "$weekly_status"
+  echo 'Weekly archive incomplete. Keeping daily changes and retrying the weekly index next run.' >&2
+fi
 node scripts/verify-library.mjs "$tree"
 if ! git -C "$tree" diff --cached --quiet; then
-  git -C "$tree" commit -m "Archive verified public Nervos Today editions and daily figures"
+  git -C "$tree" commit -m "Archive verified Nervos Lens briefings and public figures through $through"
   git -C "$tree" push origin HEAD:refs/heads/main
   archive pull --ff-only origin main
 fi
 [[ "$(archive rev-parse HEAD)" == "$(archive ls-remote --exit-code origin refs/heads/main | cut -f1)" ]]
 archive log -1 --format='Verified archive on GitHub %H'
 node scripts/archive-week.mjs "$repo" "$through" "$report"
+exit "$weekly_status"

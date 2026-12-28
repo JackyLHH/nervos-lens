@@ -1,0 +1,145 @@
+{
+  "days": [
+    {
+      "date": "2026-12-21",
+      "archive": "2026-12-22",
+      "x": 37,
+      "topics": 5,
+      "replies": 15,
+      "messages": 98,
+      "mood": {
+        "positive": 34,
+        "neutral": 35,
+        "negative": 31
+      },
+      "sample": 80
+    },
+    {
+      "date": "2026-12-22",
+      "archive": "2026-12-23",
+      "x": 30,
+      "topics": 2,
+      "replies": 19,
+      "messages": 101,
+      "mood": {
+        "positive": 24,
+        "neutral": 49,
+        "negative": 27
+      },
+      "sample": 61
+    },
+    {
+      "date": "2026-12-23",
+      "archive": "2026-12-24",
+      "x": 19,
+      "topics": 3,
+      "replies": 26,
+      "messages": 66,
+      "mood": {
+        "positive": 30,
+        "neutral": 50,
+        "negative": 20
+      },
+      "sample": 66
+    },
+    {
+      "date": "2026-12-24",
+      "archive": "2026-12-25",
+      "x": 31,
+      "topics": 5,
+      "replies": 30,
+      "messages": 50,
+      "mood": {
+        "positive": 33,
+        "neutral": 53,
+        "negative": 14
+      },
+      "sample": 76
+    },
+    {
+      "date": "2026-12-25",
+      "archive": "2026-12-26",
+      "x": 44,
+      "topics": 5,
+      "replies": 38,
+      "messages": 67,
+      "mood": {
+        "positive": 54,
+        "neutral": 34,
+        "negative": 12
+      },
+      "sample": 92
+    },
+    {
+      "date": "2026-12-26",
+      "archive": "2026-12-27",
+      "x": 19,
+      "topics": 1,
+      "replies": 7,
+      "messages": 47,
+      "mood": {
+        "positive": 55,
+        "neutral": 40,
+        "negative": 5
+      },
+      "sample": 25
+    },
+    {
+      "date": "2026-12-27",
+      "archive": "2026-12-28",
+      "x": 34,
+      "topics": 2,
+      "replies": 7,
+      "messages": 48,
+      "mood": {
+        "positive": 35,
+        "neutral": 48,
+        "negative": 17
+      },
+      "sample": 46
+    }
+  ],
+  "participants": 149,
+  "sentiment": {
+    "start": "2026-12-21",
+    "end": "2026-12-27",
+    "days": 7,
+    "sources": [
+      "x",
+      "nervos-talk",
+      "reddit",
+      "telegram"
+    ],
+    "sample": 439,
+    "topics": [
+      {
+        "name": "CKB market",
+        "trend": null
+      },
+      {
+        "name": "Post-quantum signatures",
+        "trend": null
+      },
+      {
+        "name": "DAO funding",
+        "trend": null
+      },
+      {
+        "name": "CKB promotion",
+        "trend": null
+      },
+      {
+        "name": "CKB adoption",
+        "trend": null
+      }
+    ],
+    "mood": {
+      "positive": 39,
+      "neutral": 41,
+      "negative": 20
+    },
+    "market": "Mixed",
+    "ecosystem": "Optimistic",
+    "note": ""
+  }
+}
