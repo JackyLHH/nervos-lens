@@ -207,7 +207,7 @@ A missing required input or failed validation keeps the draft private. Leave the
 
 Work from a clean branch off main. Set `END` to the last completed Sunday in UTC. Check the seven dated issues and their approved public summaries, the daily source coverage, and the dated Mac snapshot under `~/Library/Application Support/Nervos Lens/WeeklyPulse/snapshots/`. Copy that snapshot to `data/weekly/$END-pulse.json`. The cutoff printed on the page must match Pulse, including any delay. Never substitute a later week's live rankings.
 
-Use the first issue as an editorial example. Prepare `data/weekly/$END.json` and a new illustration at `public/press/weekly-$END.png`. Number weeks consecutively from the Sunday of December 27, 2026. Only publish anonymous Telegram summaries and the deduplicated weekly count. Check The Week Ahead against the announcements and label incomplete coverage. Stop on a missing required input and report the gap. Do not overwrite another week or block a daily release.
+Use the first issue as an editorial example. Prepare `data/weekly/$END.json` and a new illustration at `public/press/weekly-$END.png`. Number weeks consecutively from the Sunday of December 27, 2026. Only publish anonymous Telegram summaries and the deduplicated weekly count. Check The Week Ahead against the announcements. Start the list directly under the heading and keep confirmed deadlines in the entries. Record sample size and coverage limits in the JSON files only. Stop on a missing required input and report the gap. Do not overwrite another week or block a daily release.
 
 ```sh
 node scripts/prepare-weekly.mjs "$END" --stamp

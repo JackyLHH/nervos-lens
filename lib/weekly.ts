@@ -59,7 +59,6 @@ export function weeklyReader(record: WeeklyRecord) {
       return { ...item, category: item.category };
     }),
     weekAhead: {
-      period: formatPeriod(weekAhead),
       items: weekAhead.items.map(item => {
         const date = item.scheduledFor;
         if (!date) return item;

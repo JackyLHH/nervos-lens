@@ -92,13 +92,9 @@ Past 7 days · As of Dec 28, 2026, 03:36:25 UTC · Source [CKB Pulse](https://pu
 
 ## The Week Ahead
 
-Dec 28, 2026–Jan 3, 2027 · UTC
-
 - Dec 31, 23:59 UTC · The Cais 7 open beta closes on CKB testnet. [Nervos Talk](https://talk.nervos.org/t/11595)
 - CellCat plans to publish its source code and an offline tool for reclaiming CKB. [Nervos Talk](https://talk.nervos.org/t/11308/20)
 - ShareCut aims to run at least ten test sales, each with a Fiber payout, in a public demo. [Nervos Talk](https://talk.nervos.org/t/11218/15)
 - The ckb-cycle-tools developer plans to test cycle checks on a fork of cells-contracts. [Nervos Talk](https://talk.nervos.org/t/11446/6)
-
-Weekly sentiment draws on 439 items. Reddit and Telegram coverage was incomplete. Some posts were available only as summaries or headlines.
 
 [Nervos Lens](https://nervoslens.top)

@@ -81,13 +81,11 @@ export function WeeklyOverview({ issue: weekly, issues, layout, archived = false
             {weekly.weekAhead.items.length > 0 && (
               <section className="follow-ups" aria-labelledby="week-ahead">
                 <div className="watch-heading"><h2 className="press-heading" id="week-ahead">The Week Ahead</h2></div>
-                <p className="ahead-dates">{weekly.weekAhead.period} · UTC</p>
                 <SummaryItems highlights={weekly.weekAhead.items} />
               </section>
             )}
           </div>
         </div>
-        <p className="weekly-coverage">Weekly sentiment draws on {sentiment.sample} items. {weekly.coverage}</p>
         <PaperFooter />
       </div>
       {neighbors.some(Boolean) && (
@@ -130,7 +128,6 @@ export function WeeklyArchive() {
                 <Image src={issue.thumbnail} fill alt="" loading={index === 0 ? "eager" : "lazy"} unoptimized />
               </span>
               <span className="digest-issue-title">
-                <small>Issue {String(issue.number).padStart(3, "0")}</small>
                 <time dateTime={issue.end}>{issue.dateline.period}</time><span aria-hidden="true">↗</span>
               </span>
               <span className="sr-only">Open weekly briefing in a new tab</span>
