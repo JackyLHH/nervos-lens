@@ -95,6 +95,7 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
     key, group === "mood" ? 100 : Math.max(1, ...rows.map(({ values }) => values[key] ?? 0)),
   ]));
   const pending = group === "discussion" && loading;
+  const incompleteSources = !loading && available.filter(s => s !== "telegram").length < 3;
   // Group only adjacent missing calendar dates in the current sort order.
   // A measured zero or partial reading always gets a row of its own.
   const runs: { missing: boolean; days: typeof rows }[] = [];
@@ -131,18 +132,16 @@ export function DailyFigures({ end, days, items, issues, available, loading, par
         {name}
       </button>)}
     </div>
-    <p className="report-intro">
-      {group === "discussion" ? "Nervos Talk topics and replies count on the day each was posted."
-        : group === "telegram" ? "Each user counts once per day across groups. Coverage changed to three groups on " + formatBriefingDate(analysisStart) + "."
-        : group === "coverage" ? "Each briefing story counts once in its category, including the lead."
-        : "Net mood is the positive share minus the negative share in percentage points (pp). Comparable data starts on " + formatBriefingDate(analysisStart) + "."}
-      {" "}{group !== "mood" && "Bars show each value relative to that metric’s peak. "}A dash means no data.
-    </p>
-    {pending && <p className="activity-note" role="status">Loading discussion sources… Figures may change.</p>}
+    {group !== "discussion" && <p className="report-intro">
+      {group === "telegram" ? "Users count once per day across groups. Three groups since " + formatBriefingDate(analysisStart) + "."
+        : group === "coverage" ? "Stories per category, including the lead."
+        : "Net mood = positive − negative (percentage points). Comparable since " + formatBriefingDate(analysisStart) + "."}
+    </p>}
+    {pending && <p className="activity-note" role="status">Loading discussions…</p>}
     {(!pending || runs.some(run => !run.missing)) && <>
-      {!activity[0].snapshot && group === "discussion" && <p className="activity-note">The oldest day may have partial coverage.</p>}
-      {group === "discussion" && !loading && available.filter(s => s !== "telegram").length < 3 &&
-        <p className="activity-note">Some sources have partial coverage.</p>}
+      {group === "discussion" && (incompleteSources || !activity[0].snapshot) && <p className="activity-note">
+        {incompleteSources && "Some sources have partial coverage. "}{!activity[0].snapshot && "The oldest day may be incomplete."}
+      </p>}
       <div className="figures-sort">
         <label>Sort by <select value={sort} onChange={e => sortBy(e.target.value, false)}>
           {fields.map(key => <option value={key} key={key}>{labels[key]}</option>)}

@@ -6,6 +6,7 @@ import { discussionSummaryArchiveDays } from "../lib/discussion-summary-categori
 import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { telegramSummaries } from "../lib/today-content";
 import { ReportLink, ReportTools, useAnalysisControls } from "./analysis-navigation";
+import { AnalysisHelp } from "./analysis-help";
 import { QuestionDialog } from "./discussion-notes";
 import "./question-tracker.css";
 
@@ -33,7 +34,9 @@ export function QuestionTracker({ issues, expanded = false }: {
     <section className="analysis-panel question-tracker" data-expanded={expanded}
       aria-labelledby={expanded ? undefined : heading} aria-label={expanded ? "Tracked items" : undefined}>
       {!expanded && <div className="analysis-heading">
-        <h2 id={heading}>What to Watch</h2>
+        <h2 id={heading}>What to Watch<AnalysisHelp label="About What to Watch" href="/?view=methodology#analysis">
+          Dates and statuses reflect the latest update. Open an item for its timeline and sources.
+        </AnalysisHelp></h2>
         <span>Past {discussionSummaryArchiveDays} days</span>
       </div>}
       <div className="tracker-filters" role="group" aria-label="Filter by latest status">
@@ -47,8 +50,6 @@ export function QuestionTracker({ issues, expanded = false }: {
           </button>;
         })}
       </div>
-      {!expanded && history.length > 0 && <p className="tracker-intro">Open a story for its timeline and sources. Dates show the latest update.</p>}
-      {expanded && <p className="report-intro">Select an item to see its history and sources. Dates show the latest update.</p>}
       {expanded && <ReportTools placeholder="Search items or updates" noun="items" count={rows.length} total={history.length}
         active={oldest || filter !== "all"} onReset={() => set({ watchFilter: "", q: "", sort: "" })}>
         <select aria-label="Sort by last update" value={oldest ? "oldest" : ""}
@@ -81,10 +82,10 @@ export function QuestionTracker({ issues, expanded = false }: {
           : !matches.length ? "No items match your search." : "No items with this status."}</p>
       )}
       {!expanded && end && <footer className="tracker-footer">
-        <span role="status">{visible.length < rows.length && `${visible.length} of ${rows.length} · `}Through <time dateTime={end}>{formatBriefingDate(end)}</time> UTC</span>
+        <span className="sr-only" role="status">{watchLabels[filter]} · Showing {visible.length} of {rows.length}</span>
+        <span>Through <time dateTime={end}>{formatBriefingDate(end)}</time> UTC</span>
         {rows.length > 0 && <ReportLink report="watch">
-          {rows.length === 1 ? "View watch list"
-            : "Browse all " + rows.length + (rows.length < history.length ? " matches" : " items")}
+          {filter === "all" ? "View full list" : "View matches"}
         </ReportLink>}
       </footer>}
       {active && <QuestionDialog thread={active} onClose={() => select(null)} />}

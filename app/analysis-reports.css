@@ -52,7 +52,7 @@
 .momentum-labels span { color: var(--subtle); font-weight: 500; }
 .momentum-board > p { margin-top: .7rem; color: var(--subtle); }
 .momentum-board + .momentum-board { margin-top: 1rem; }
-@container report-chart (min-width: 25rem) {
+@container report-chart (min-width: 23rem) {
   .momentum-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .momentum-board:first-child { padding-right: 2.5cqi; }
   .momentum-board + .momentum-board { margin-top: 0; padding-left: 2.5cqi; border-left: var(--rule); }
@@ -62,6 +62,10 @@
     .momentum-board { grid-row: 1 / span 6; }
     .momentum-ranking { grid-row: 2 / -1; }
   }
+}
+@container report-chart (23rem <= width < 31rem) {
+  .momentum-labels { align-items: flex-end; flex-wrap: nowrap; }
+  .momentum-labels h3 { max-width: 13ch; }
 }
 .momentum-ranking a {
   display: grid;
@@ -82,7 +86,6 @@
 .momentum-track { grid-area: 2 / 2 / 3 / -1; background: #544c3b16; height: .32rem; }
 .momentum-track i { display: block; height: 100%; background: var(--positive); }
 .momentum-ranking[data-list=contributors] i { background: var(--report-blue); }
-.momentum-description { flex-basis: 100%; }
 
 /* Daily stacks and their corresponding category totals. */
 .mix-overview { min-height: 2.75rem; margin-block: .45rem .2rem; }
@@ -215,6 +218,18 @@
 .price-point-layer, .price-net-layer { position: absolute; width: 100%; left: 0; pointer-events: none; }
 .price-point-layer { top: 0; height: var(--price-height); }
 .price-net-layer { bottom: 0; height: var(--balance-height); }
+.price-net-layer[data-missing=true], .price-coverage[data-gaps=true]::before {
+  background: repeating-linear-gradient(125deg, transparent 0 4px, #65574024 4px 5px);
+}
+.price-coverage[data-gaps=true]::before {
+  content: "";
+  display: inline-block;
+  width: 1.45em;
+  height: .88em;
+  margin-right: .45em;
+  border: var(--rule);
+  vertical-align: -.08em;
+}
 .price-targets i { position: absolute; left: 50%; }
 .price-point {
   background: var(--report-blue);

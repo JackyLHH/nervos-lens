@@ -138,3 +138,44 @@
 @container analysis (max-width: 19rem) {
   .report-nav svg { display: none; }
 }
+.report-picker { position: relative; margin-left: .65rem; }
+.report-picker summary, .report-picker a {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font: 585 .93rem/1.3 var(--font);
+  text-decoration: none;
+  min-height: 2.75rem;
+  padding: .48rem 1rem;
+}
+.report-picker summary { background: var(--ink); color: var(--surface); cursor: pointer; list-style: none; }
+.report-picker summary::-webkit-details-marker { display: none; }
+.report-picker summary span {
+  width: .43rem;
+  height: .43rem;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: translateY(-.12rem) rotate(45deg);
+  margin-left: .3rem;
+}
+.report-picker [open] summary span { transform: translateY(.1rem) rotate(225deg); }
+.report-picker details > div {
+  position: absolute;
+  z-index: 4;
+  background: var(--grain),var(--surface);
+  border: 1px solid var(--ink);
+  box-shadow: 0 .4rem 1.3rem #44341524;
+  right: 0;
+  top: calc(100% + .28rem);
+  width: min(15.75rem, 85vw);
+  padding: .3rem;
+}
+.report-picker a svg { color: var(--accent-dark); }
+.report-picker a:is(:hover, :focus-visible) { background: #ab977422; }
+@container analysis (max-width: 30rem) {
+  .report-picker { margin: 0; }
+  .report-picker summary { font-size: .84rem; padding: .48rem .72rem; }
+}
+@container analysis (max-width: 19rem) {
+  .report-picker summary svg { display: none; }
+}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { CommunityParticipation, DiscussionActivity, ForumFollowUps } from "./analysis-activity";
 import { DeveloperMomentum, EcosystemBreakdown, PriceSentiment } from "./analysis-reports";
 import { QuestionTracker } from "./question-tracker";
@@ -15,7 +15,7 @@ import type { PublishedDiscussionSummary } from "../lib/discussion-summary";
 import { telegramSummaries } from "../lib/today-content";
 import { TopicDialog, type TopicSelection } from "./discussion-notes";
 import { reports } from "../lib/analysis-navigation";
-import { MethodHelp } from "./sentiment-column";
+import { AnalysisHelp } from "./analysis-help";
 import { ReportNav, useAnalysisControls } from "./analysis-navigation";
 import { DailyFigures } from "./daily-figures";
 import { scrubDays } from "./chart-selection";
@@ -29,29 +29,23 @@ function moodLabel(day: AnalysisDay) {
   return mood ? tones.map(t => mood[t] + "% " + t).join(", ") : "Insufficient evidence";
 }
 
-function moodSummary({ positive, negative, neutral }: NonNullable<AnalysisDay["mood"]>) {
-  const gap = Math.abs(positive - negative);
-  if (neutral === 100) return "All sampled opinions were neutral.";
-  if (gap === 0) return "Positive and negative opinions had equal shares.";
-  return (positive > negative ? "Positive" : "Negative") + " views led " +
-    (positive > negative ? "negative" : "positive") + " views by " + gap + " percentage point" + (gap === 1 ? "." : "s.");
-}
-
 function MoodHistory({ days, selected, select }: {
   days: AnalysisDay[]; selected: string; select: (day: string) => void;
 }) {
   const group = useId();
   const current = days.find(d => d.date === selected);
-  const ready = days.length >= 30;
+  if (days.length < 30) return null;
   const slots = days.length;
   const changed = days.filter(day => day.previousAvailable && day.topics.length && day.topics[0].previousRank !== 1);
   return (
-    <section className="mood-history" aria-labelledby="trend-title">
+    <section className="analysis-panel mood-history" aria-labelledby="trend-title">
       <div className="analysis-heading">
-        <h2 id="trend-title">Community Mood Trend</h2>
+        <h2 id="trend-title">Community Mood Trend<AnalysisHelp label="About mood trends" href="/?view=methodology#mood">
+          Each bar shows the daily mix of opinions. Stripes mark missing estimates. Choose a day to update the overview.
+        </AnalysisHelp></h2>
         <span>{days.filter(day => day.mood).length} of {slots} days with data</span>
       </div>
-      <div className={ready ? "mood-chart" : "mood-progress"} style={{ gridTemplateColumns: `repeat(${slots}, minmax(0, 1fr))` }}
+      <div className="mood-chart" style={{ gridTemplateColumns: `repeat(${slots}, minmax(0, 1fr))` }}
         onPointerMove={scrubDays(days, select)} role="radiogroup" aria-label="Community mood by UTC date">
         {days.map(day => {
           const label = [formatDay(day.date), moodLabel(day), day.topics[0]?.name, day.partial && day.issueDay && "Partial coverage"].filter(Boolean).join(" · ");
@@ -59,9 +53,7 @@ function MoodHistory({ days, selected, select }: {
             <label key={day.date} title={label}>
               <input type="radio" name={group} value={day.date} checked={day.date === selected}
                 aria-label={label} onChange={() => select(day.date)} />
-              {!day.mood ? <i className="no-mood" /> : ready
-                ? tones.map(t => <i key={t} className={t} style={{ height: day.mood![t] + "%" }} />)
-                : <i className="observed" />}
+              {!day.mood ? <i className="no-mood" /> : tones.map(t => <i key={t} className={t} style={{ height: day.mood![t] + "%" }} />)}
             </label>
           );
         })}
@@ -70,9 +62,7 @@ function MoodHistory({ days, selected, select }: {
       {current && days.length > 1 && <div className="trend-selection" role="status">
         {formatDay(current.date)} · {moodLabel(current)}{current.topics[0] && " · No. 1 " + current.topics[0].name}
       </div>}
-      <p>{!ready && "Comparable coverage began on " + formatDay(analysisStart) + ". Daily percentages will appear here after 30 days. "}
-        {days.length > 1 && "Select a day to update the snapshot above. "}Stripes mark missing estimates.</p>
-      {ready && changed.length > 0 && <div className="lead-changes">
+      {changed.length > 0 && <div className="lead-changes">
         <h3>Changes at No. 1</h3>
         {changed.map(day => <button type="button" key={day.date} onClick={() => select(day.date)}>
           <time dateTime={day.date}>{formatDay(day.date)}</time> {day.topics[0].name}
@@ -86,18 +76,18 @@ function DailyOverview({ issues, history, dates, children }: {
   issues: readonly PublishedDiscussionSummary[];
   history: AnalysisDay[];
   dates: string[];
-  children: (date: string, select: (date: string) => void) => ReactNode;
+  children: (date: string, select: (date: string) => void, jump: () => void) => ReactNode;
 }) {
-  const snapshot = useRef<HTMLDivElement>(null);
-  const [selection, setSelection] = useState("");
+  const snapshotId = useId();
+  const { get, set } = useAnalysisControls();
+  const selection = get("date");
   const [topic, open] = useState<TopicSelection | null>(null);
   const latest = dates[dates.length - 1];
   const date = dates.includes(selection) ? selection : latest;
   const index = dates.indexOf(date);
-  const select = (next: string) => setSelection(next === latest ? "" : next);
+  const select = (next: string) => set({ date: next === latest ? "" : next });
   const day = snapshotForDate(date, history, issues);
   const { mood } = day;
-  const firstTopic = day.topics[0]?.name;
   const context = useMemo(() => discussionContext(issues, telegramSummaries, date), [issues, date]);
   const archive = useMemo(() => briefingArchive(issues), [issues]);
   const sources = day.sources.map(source => platformNames[source as keyof typeof platformNames]);
@@ -110,55 +100,42 @@ function DailyOverview({ issues, history, dates, children }: {
   return (
     <>
       <section className="daily-overview" aria-label="Activity, mood and topics">
-        <button type="button" className="snapshot-jump" aria-label={"Show mood and topics for " + formatDay(date) + ". " +
-          moodLabel(day) + (firstTopic ? ". Top topic " + firstTopic : ". No ranking")}
-          onClick={() => {
-            snapshot.current?.focus({ preventScroll: true });
-            snapshot.current?.scrollIntoView({ block: "start" });
-          }}>
-          <span>Mood</span>
-          {mood ? <span className="jump-meter" aria-hidden="true">
-            {tones.map(t => <i key={t} className={t} style={{ width: mood[t] + "%" }} />)}
-          </span> : <span>—</span>}
-          <span className="jump-topic">{firstTopic ? "#1 " + firstTopic : "No ranked topics"}</span>
-          <span aria-hidden="true">↓</span>
-        </button>
         <div className="analysis-lead">
-          {children(date, select)}
-          <div className="analysis-snapshot" ref={snapshot} tabIndex={-1} role="group" aria-live="polite"
-            aria-label={"Mood and topics for " + formatDay(date)} data-empty={empty}>
-            <section>
+          {children(date, select, () => {
+            const element = document.getElementById(snapshotId);
+            element?.focus({ preventScroll: true });
+            element?.scrollIntoView({ block: "start" });
+          })}
+          <div className="analysis-snapshot" id={snapshotId} tabIndex={-1} role="group" aria-live="polite"
+            aria-label={"Mood and topics for " + formatDay(date)}>
+            <section className="analysis-panel">
               <div className="analysis-heading">
-                <h2>Community Mood<MethodHelp section="mood" /></h2>
+                <h2>Community Mood<AnalysisHelp label="About Community Mood" href="/?view=methodology#mood">
+                  The percentages reflect weighted opinions from a separate sample. Activity filters don’t change them.
+                  {sources.length > 0 && " Sources include " + sources.join(", ") + "."}
+                  {day.partial && " Some discussions may be missing."}
+                  {history.length < 30 && " The trend chart appears after 30 days of comparable coverage."}
+                </AnalysisHelp></h2>
                 <time className="panel-date" dateTime={date}>{formatDay(date)}</time>
               </div>
               {mood ? <div className="analysis-distribution">
-                <div className="mood-wheel">
-                  <svg viewBox="0 0 100 100" aria-hidden="true">
-                    {tones.map((tone, i) => {
-                      const offset = tones.slice(0, i).reduce((sum, field) => sum + mood[field], 0);
-                      return mood[tone] > 0 && <circle key={tone} cx="50" cy="50" r="42" pathLength="100"
-                        stroke={`var(--${tone})`} strokeWidth="14" fill="none"
-                        strokeDasharray={`${mood[tone] === 100 ? 100 : mood[tone] - .5} 100`}
-                        strokeDashoffset={-offset} />;
-                    })}
-                  </svg>
-                  <span><b>{day.sample?.toLocaleString("en-US")}</b>sampled</span>
+                <div className="mood-strip" aria-hidden="true">
+                  {tones.map(t => <i key={t} className={t} style={{ width: mood[t] + "%" }} />)}
                 </div>
                 <dl>{tones.map(t => <div key={t}><dt><i className={t} />{t}</dt><dd>{mood[t]}%</dd></div>)}</dl>
-              </div> : <p>{day.sample ? "Insufficient evidence for a mood estimate." : "No mood estimate was published for this day."}</p>}
-              {mood && <p className="mood-summary">{moodSummary(mood)}</p>}
-              {date < analysisStart && (mood || day.topics.length > 0) && <p className="scope-note">Earlier Telegram coverage · Excluded from trends</p>}
-              {day.sample !== null && day.sample > 0 && <details className="analysis-coverage">
-                <summary>{day.partial ? "Partial coverage" : "Sample details"} · {sources.length} {sources.length === 1 ? "source" : "sources"}</summary>
-                <p>{sources.join(" · ")}</p>
-                <p>Activity counts posts, replies and messages. Mood and topics use a separate sample. The percentages reflect weighted opinions. {day.partial && "Some discussions may be missing. "}
-                  {history.length === 1 && date >= analysisStart && "The mood trend will appear after 30 days of comparable coverage."}</p>
-              </details>}
+              </div> : <p>{day.sample ? "Too few opinions to estimate mood." : "No mood data for this day."}</p>}
+              {!!day.sample && <div className="sample-line">
+                <span>{day.sample.toLocaleString("en-US")} sampled · {sources.length} {sources.length === 1 ? "source" : "sources"}</span>
+                {day.partial && <span className="analysis-flag">Partial coverage</span>}
+              </div>}
+              {date < analysisStart && !empty && <p className="scope-note">Earlier Telegram coverage · Excluded from trends</p>}
             </section>
-            <section>
+            <section className="analysis-panel">
               <div className="analysis-heading">
-                <h2>Hot Topics<MethodHelp section="topics" /></h2>
+                <h2>Hot Topics<AnalysisHelp label="About Hot Topics" href="/?view=methodology#topics">
+                  Arrows compare ranks with the previous UTC day. New topics were outside its top five.
+                  Open a linked topic for source material.
+                </AnalysisHelp></h2>
                 <time className="panel-date" dateTime={date}>{formatDay(date)}</time>
               </div>
               {day.topics.length ? <ol className="analysis-topics">
@@ -171,12 +148,11 @@ function DailyOverview({ issues, history, dates, children }: {
                       onClick={e => { e.currentTarget.focus({ preventScroll: true }); open({ name, start: date, end: date, days: coverage }); }}>
                       {name}
                     </button> : <strong>{name}</strong>}
-                    {day.previousAvailable && <small>{delta === null ? "New" : delta === 0 ? "–" : (delta > 0 ? "↑ " : "↓ ") + Math.abs(delta)}</small>}
+                    {day.previousAvailable && <small data-up={delta !== null && delta > 0}>{delta === null ? "New" : delta === 0 ? "–" : (delta > 0 ? "↑ " : "↓ ") + Math.abs(delta)}</small>}
                   </li>;
                 })}
               </ol> : <p>No topics were ranked for this day.</p>}
               {day.issueDay && <footer className="analysis-footnote">
-                {day.previousAvailable && day.topics.length > 0 && <span>Rank changes from the previous UTC day.</span>}
                 <a className="snapshot-briefing" href={archive.href(day.issueDay)} target="_blank" rel="noopener noreferrer"
                   aria-label={"Read the " + formatDay(date) + " briefing in a new tab"}>Read briefing ↗</a>
               </footer>}
@@ -190,11 +166,18 @@ function DailyOverview({ issues, history, dates, children }: {
           </div>
         </div>
       </section>
-      {history.length > 1 && <MoodHistory days={history} selected={date} select={select} />}
+      <MoodHistory days={history} selected={date} select={select} />
       {topic && <TopicDialog topic={topic} onClose={() => open(null)} />}
     </>
   );
 }
+
+const reportHints = {
+  projects: "Each post, reply or daily Telegram summary counts once per project. The source filter changes which projects appear. Totals include all sources.",
+  forum: "Replies posted after a topic’s opening day in UTC. Author replies come from the person who opened the topic.",
+  watch: "Dates show the latest update. Open an item for its timeline and sources. Search covers past updates.",
+  daily: "Select a heading to sort or a linked date to read its briefing. Bars compare counts within each column. A dash means no data.",
+};
 
 export function Analysis({ issues, activity, items, available, xLoading, redditLoading, forumLoading }: {
   issues: readonly PublishedDiscussionSummary[];
@@ -218,37 +201,44 @@ export function Analysis({ issues, activity, items, available, xLoading, redditL
   const loading = xLoading || redditLoading || forumLoading;
   const period = { end, days, issues, items, loading, available: sources, partialTelegram } as const;
   return (
-    <div className={report ? "analysis analysis-report" : "analysis"}>
+    <div className={report ? "analysis analysis-report" : "analysis analysis-overview"}>
       <header className="analysis-header">
-        <h1 tabIndex={-1}>{report ? reports[report] : "Analysis"}</h1>
+        <h1 tabIndex={-1}>{report ? reports[report] : "Analysis"}
+          {report && <AnalysisHelp label={"About " + reports[report]} href="/?view=methodology#analysis">
+            {reportHints[report]}
+          </AnalysisHelp>}
+        </h1>
         <div className="analysis-window">
           <span>{days} days · UTC</span>
           <time dateTime={end}>{formatDay(dates[0])} – {formatDay(end)}</time>
         </div>
+        {!report && <ReportNav report={null} />}
       </header>
-      <ReportNav report={report} />
+      {report && <ReportNav report={report} />}
       {report === "projects" ? <ProjectSpotlight {...period} expanded />
         : report === "forum" ? <ForumFollowUps {...period} loading={forumLoading} expanded />
         : report === "watch" ? <QuestionTracker issues={issues} expanded />
         : report === "daily" ? <DailyFigures {...period} history={history} />
         : <>
           <DailyOverview issues={issues} history={history} dates={dates}>
-            {(selected, select) => <DiscussionActivity {...period} selected={selected} select={select}
+            {(selected, select, jump) => <DiscussionActivity {...period} selected={selected} select={select} jump={jump}
               pending={{ x: xLoading, "nervos-talk": forumLoading, reddit: redditLoading }} />}
           </DailyOverview>
-          <div className="analysis-columns">
-            <EcosystemBreakdown issues={issues} dates={dates} />
-            <CommunityParticipation {...period} />
+          <div className="analysis-sections">
+            <div className="analysis-columns" role="group" aria-label="Community">
+              <EcosystemBreakdown issues={issues} dates={dates} />
+              <CommunityParticipation {...period} />
+            </div>
+            <div className="analysis-columns" role="group" aria-label="Projects">
+              <ProjectSpotlight {...period} />
+              <DeveloperMomentum activity={activity} />
+            </div>
+            <div className="analysis-columns" role="group" aria-label="Follow-ups">
+              <ForumFollowUps {...period} loading={forumLoading} />
+              <QuestionTracker issues={issues} />
+            </div>
+            <PriceSentiment dates={dates} history={history} />
           </div>
-          <div className="analysis-columns">
-            <ProjectSpotlight {...period} />
-            <DeveloperMomentum activity={activity} />
-          </div>
-          <div className="analysis-columns">
-            <ForumFollowUps {...period} loading={forumLoading} />
-            <QuestionTracker issues={issues} />
-          </div>
-          <PriceSentiment dates={dates} history={history} />
         </>}
       <footer className="report-end">
         <Link href="/?view=methodology#analysis">How we calculate these figures ↗</Link>

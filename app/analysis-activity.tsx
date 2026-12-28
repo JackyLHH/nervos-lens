@@ -9,7 +9,7 @@ import { forumFilters, selectReplies } from "../lib/analysis-follow-ups";
 import { ReportLink, ReportTools, useAnalysisControls } from "./analysis-navigation";
 import { TalkReplyText } from "./talk-reply-text";
 import { plotScale, recordedWindow, sumVisible } from "../lib/activity-plot";
-import { PlatformIcon } from "./source-stats";
+import { AnalysisHelp } from "./analysis-help";
 import { scrubDays } from "./chart-selection";
 import "./analysis-activity.css";
 import "./forum-follow-ups.css";
@@ -28,7 +28,7 @@ const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numer
 const changeLabel = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
 const count = (n: number | null) => n === null ? "—" : topicCountFormat.format(n);
 const stamp = (date: string) => shortDate.format(Date.parse(date));
-const units = { x: "posts", "nervos-talk": "topics & replies", reddit: "threads", telegram: "messages" };
+
 
 type Series = {
   name: string; color: SourceId; values: (number | null)[]; bars?: boolean;
@@ -65,7 +65,10 @@ function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
       {[4, 3, 2, 1, 0].map(i => <div key={i} className="activity-rule" style={{ bottom: i * 25 + "%" }} aria-hidden="true">
         <span>{count(step * i)}</span>
       </div>)}
-      {breakAt > 0 && <span className="activity-break" aria-hidden="true" style={{ left: breakAt * 100 / length + "%" }} />}
+      {breakAt > 0 && <span className="activity-break" data-left={breakAt * 2 >= length}
+        style={{ left: breakAt * 100 / length + "%" }}>
+        <span>Telegram · 3 groups</span>
+      </span>}
       {stacked ? <div className="activity-stacks" aria-hidden="true">
         {rows.map(({ date }, i) => <div key={date} data-current={date === selected} data-missing={sums[i] === null}>
           {series.map(({ color, values }) => values[i] ? <i key={color} data-color={color}
@@ -95,8 +98,7 @@ function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
         })}
       </div>
       {stacked && rows.map(({ date }, i) => date === selected &&
-        <span key={date} data-edge={i < 8 ? "left" : i >= rows.length - 8 ? "right" : undefined} className="selected-day-marker" aria-hidden="true"
-          style={{ left: center(i, length) + "%" }}><b>{stamp(date)}</b></span>)}
+        <span key={date} className="selected-day-marker" aria-hidden="true" style={{ left: center(i, length) + "%" }} />)}
       {hoverDay !== null && <div className="activity-tip" aria-hidden="true"
         style={{ [hoverDay < length / 2 ? "left" : "right"]:
           "min(" + (Math.min(hoverDay + 1, length - hoverDay) * 100 / length) + "% + .5rem, 100% - 11.2rem)" }}>
@@ -105,6 +107,8 @@ function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
         {series.map(s => <div key={s.name} data-color={s.color} data-bars={s.bars}>
           <i />{s.name}<strong>{count(s.values[hoverDay])}</strong>
         </div>)}
+        {stacked && series.some(s => s.color === "nervos-talk" && s.values[hoverDay] != null) &&
+          <small>Talk · {rows[hoverDay].topics} {rows[hoverDay].topics === 1 ? "topic" : "topics"} · {rows[hoverDay].replies} {rows[hoverDay].replies === 1 ? "reply" : "replies"}</small>}
       </div>}
       <div className="activity-axis" aria-hidden="true">
         {rows.map(({ date }, i) => ticks.has(i) &&
@@ -114,10 +118,11 @@ function DailyPlot({ rows, series, selected, select, label, stacked = false }: {
   );
 }
 
-export function DiscussionActivity({ end, days, items, available, loading, partialTelegram = [], issues, pending, selected, select }: ActivityProps & {
+export function DiscussionActivity({ end, days, items, available, loading, partialTelegram = [], issues, pending, selected, select, jump }: ActivityProps & {
   selected: string;
   select: (date: string) => void;
   pending: Partial<Record<SourceId, boolean>>;
+  jump: () => void;
 }) {
   const rows = useMemo(() => activityDays(items, telegramSummaries, end, days, issues, available.includes("reddit")), [items, end, days, issues, available]);
   const [hidden, hide] = useState<SourceId[]>([]);
@@ -141,69 +146,69 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
   }, { date: "", value: 0 });
   return (
     <section className="analysis-panel discussion-activity">
-      <div className="analysis-heading">
-        <h2>Discussion Activity</h2>
-        <span className="activity-total" aria-live="polite">{series.length
-          ? total === null ? (loading ? "Loading…" : "No counts") : count(total) + (total === 1 ? " item" : " items") + (loading ? " so far" : series.length < activitySources.length ? " shown" : " recorded")
-          : "Sources hidden"}</span>
-      </div>
-      <div className="activity-legend" role="group" aria-label="Sources shown on the chart" aria-live="polite" aria-busy={loading}>
-        {activitySources.map(id => {
-          const value = day.counts[id];
-          const delta = partial(id) || (i === 1 && usesFeed(rows[0], id)) ? null : dailyChange(day, rows[i - 1], id, analysisStart, partialTelegram);
-          const checked = !hidden.includes(id);
-          const share = checked && value !== null && total ? value * 100 / total : null;
-          return (
-            <label key={id} data-color={id} data-checked={checked} title={(checked ? "Hide " : "Show ") + sourceLabels[id]}>
-              <span><input type="checkbox" aria-label={sourceLabels[id]} checked={checked} onChange={() =>
-                hide(checked ? [...hidden, id] : hidden.filter(s => s !== id))} />
-                <PlatformIcon source={id} />{id !== "x" && sourceLabels[id]}
-                <svg className="activity-visible" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"
-                  stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" fill="none">
-                  <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
-                  {checked ? <circle cx="12" cy="12" r="3" /> : <path d="M3 3l18 18" />}
-                </svg>
-              </span>
-              <div className="activity-value">
-                <strong>{count(value)}</strong>
-                {!checked ? <small>Hidden</small>
-                  : pending[id] && usesFeed(day, id) ? <small>Loading…</small>
-                  : value === null ? <small>{partial(id) ? "Unavailable" : "No data"}</small>
-                  : partial(id) ? <small>Partial</small>
-                  : id === "reddit" && day.estimated ? <small>Est. date</small>
-                  : delta !== null && <small title="Change from the previous day">
-                    <span className="sr-only">Change from the previous day </span>{changeLabel.format(delta)}
-                  </small>}
-              </div>
-              <em>{id === "nervos-talk" && value !== null
-                ? day.topics + (day.topics === 1 ? " topic · " : " topics · ") + day.replies + (day.replies === 1 ? " reply" : " replies") : units[id]}</em>
-              <div className="activity-share" data-missing={value === null} aria-hidden="true">
-                {share !== null && <i style={{ width: share + "%" }} />}
-              </div>
-              {share !== null && <span className="sr-only">{Math.round(share)}% of visible items</span>}
-            </label>
-          );
-        })}
-      </div>
-      <div className="activity-guide">
-        <span>Select a day for mood and topics</span>
-        <span>% change from the day before</span>
+      <div className="activity-intro">
+        <div className="analysis-heading">
+          <h2>Discussion Activity<AnalysisHelp label="About Discussion Activity" href="/?view=methodology#analysis">
+            Select a day for mood and topics. Source filters affect activity only. Changes are from the previous day.
+            {day.counts["nervos-talk"] !== null && " Talk · " + day.topics + (day.topics === 1 ? " topic" : " topics")
+              + " and " + day.replies + (day.replies === 1 ? " reply." : " replies.")}
+            {showBreak && " Telegram switched to three groups on " + stamp(analysisStart) + "."}
+            {!rows[0].snapshot && " Early counts may be incomplete."}
+          </AnalysisHelp></h2>
+          <button type="button" className="snapshot-jump" onClick={jump}>Mood &amp; topics ↓</button>
+        </div>
+        <div className="activity-date">
+          <button type="button" aria-label="Previous day" disabled={i === 0} onClick={() => select(rows[i - 1].date)}>‹</button>
+          <time dateTime={day.date}>{formatBriefingDate(day.date)}</time>
+          <button type="button" aria-label="Next day" disabled={i === rows.length - 1} onClick={() => select(rows[i + 1].date)}>›</button>
+        </div>
+        <div className="activity-overview">
+          <div className="activity-total" aria-live="polite">
+            <strong>{count(total)}</strong>
+            <span>{!series.length ? "All hidden" : loading ? "Loading…" : total === null ? "No data"
+              : series.length < activitySources.length ? "Shown" : total === 1 ? "Item" : "Items"}</span>
+          </div>
+          <div className="activity-legend" role="group" aria-label="Sources shown on the chart" aria-live="polite" aria-busy={loading}>
+            {activitySources.map(id => {
+              const value = day.counts[id];
+              const delta = partial(id) || (i === 1 && usesFeed(rows[0], id)) ? null : dailyChange(day, rows[i - 1], id, analysisStart, partialTelegram);
+              const checked = !hidden.includes(id);
+              const share = checked && value !== null && total ? value * 100 / total : null;
+              return (
+                <label key={id} data-color={id} data-checked={checked} title={(checked ? "Hide " : "Show ") + sourceLabels[id]}>
+                  <span><input type="checkbox" aria-label={sourceLabels[id]} checked={checked} onChange={() =>
+                    hide(checked ? [...hidden, id] : hidden.filter(s => s !== id))} />
+                    <i aria-hidden="true" />{sourceLabels[id]}
+                  </span>
+                  <div className="activity-value">
+                    <strong>{count(value)}</strong>
+                    {!checked ? <small>Hidden</small>
+                      : pending[id] && usesFeed(day, id) ? <small>Loading…</small>
+                      : value === null ? <small>{partial(id) ? "Unavailable" : "No data"}</small>
+                      : partial(id) ? <small>Partial</small>
+                      : id === "reddit" && day.estimated ? <small>Est. date</small>
+                      : delta !== null && <small title="Change from the previous day">
+                        <span className="sr-only">Change from the previous day </span>{changeLabel.format(delta)}
+                      </small>}
+                  </div>
+                  {id === "nervos-talk" && value !== null && <span className="sr-only">
+                    {day.topics} topics · {day.replies} replies
+                  </span>}
+                  {share !== null && <span className="sr-only">{Math.round(share)}% of visible items</span>}
+                </label>
+              );
+            })}
+          </div>
+        </div>
       </div>
       {!series.length ? <p className="activity-note no-sources">Select a source above or <button type="button" onClick={() => hide([])}>show all sources</button>.</p>
         : <DailyPlot rows={rows} series={series} selected={day.date} select={select} label="Daily discussion counts" stacked />}
       <div className="activity-readout">
         {peak.date && !loading ? <button type="button" onClick={() => select(peak.date)}>
-          <span>Peak day</span> <b>{stamp(peak.date)}</b> · {count(peak.value)} {peak.value === 1 ? "item" : "items"}
+          <span>Peak</span> <b>{stamp(peak.date)}</b> · {count(peak.value)} {peak.value === 1 ? "item" : "items"}
         </button> : <span>{loading && "Loading activity…"}</span>}
-        <ReportLink report="daily">Compare daily figures</ReportLink>
+        <ReportLink report="daily">Daily figures</ReportLink>
       </div>
-      <details className="analysis-coverage">
-        <summary>How to read this chart</summary>
-        <p>Each column adds up one day’s activity. The bars under the source names show their share of the selected day.
-          Select a source to hide it or bring it back. A dash means no data.</p>
-        {!rows[0].snapshot && <p>The first day may be incomplete.</p>}
-      </details>
-      {showBreak && <p className="activity-note">The dashed line marks the switch to three Telegram groups on {stamp(analysisStart)}.</p>}
     </section>
   );
 }
@@ -223,7 +228,10 @@ export function CommunityParticipation({ end, days, partialTelegram = [] }: Pick
   return (
     <section className="analysis-panel community-participation">
       <div className="analysis-heading">
-        <h2>Telegram Participation</h2>
+        <h2>Telegram Participation<AnalysisHelp label="About Telegram Participation" href="/?view=methodology#analysis">
+          Bars count messages. The line counts each participant once per day across groups.
+          {rows[0].date < analysisStart && end >= analysisStart && " The dashed line marks the change to three groups on " + stamp(analysisStart) + "."}
+        </AnalysisHelp></h2>
         <time dateTime={day.date} aria-live="polite">{formatBriefingDate(day.date)}</time>
       </div>
       <dl className="activity-stats" aria-live="polite" aria-atomic="true">
@@ -232,11 +240,10 @@ export function CommunityParticipation({ end, days, partialTelegram = [] }: Pick
         <div><dt>Messages per user</dt><dd>{messages !== null && participants ? (messages / participants).toFixed(2) : "—"}</dd></div>
       </dl>
       <DailyPlot rows={rows} series={series} selected={day.date} select={select} label="Daily Telegram participation" />
-      <p className="activity-note" aria-live="polite">{messages === null ? "No summary for this day." : partialTelegram.includes(day.date)
-        ? "Some messages are missing for this date." : "Each person counts once across groups per day."}
-        {rows[0].date < analysisStart && end >= analysisStart && " The dashed line marks the move to three groups on " + stamp(analysisStart) + "."}</p>
-      <div className="analysis-footnote"><span>{rows.filter(d => d.counts.telegram !== null).length} days reported</span>
-        <ReportLink report="daily" metric="telegram">Compare daily participation</ReportLink></div>
+      <div className="analysis-footnote">
+        <span aria-live="polite">{messages === null ? "No summary" : partialTelegram.includes(day.date)
+          ? <span className="analysis-flag">Partial coverage</span> : rows.filter(d => d.counts.telegram !== null).length + " days reported"}</span>
+        <ReportLink report="daily" metric="telegram">Daily participation</ReportLink></div>
     </section>
   );
 }
@@ -275,7 +282,9 @@ export function ForumFollowUps({ end, days, items, available, loading, issues, e
   return (
     <section className="analysis-panel forum-follow-ups" data-expanded={expanded} aria-label="Forum follow-ups">
       {!expanded && <div className="analysis-heading">
-        <h2>Forum Follow-ups</h2>
+        <h2>Forum Follow-ups<AnalysisHelp label="About Forum Follow-ups" href="/?view=methodology#analysis">
+          Replies to older Nervos Talk topics. Totals include all follow-ups. The list shows the latest matching reply per topic.
+        </AnalysisHelp></h2>
         {selector}
       </div>}
       {loading && !replies.length ? <p className="activity-note">Loading Nervos Talk…</p>
@@ -286,9 +295,7 @@ export function ForumFollowUps({ end, days, items, available, loading, issues, e
             <div><dt>Replies</dt><dd>{total(replies.length)}</dd></div>
             <div><dt>Author replies</dt><dd>{total(authorReplies)}</dd></div>
           </dl>
-          <p className="activity-note">{!loaded && "Partial data. "}
-            {expanded ? "These replies came after the UTC day the topic opened. Author replies are from the people who started those topics."
-              : "Replies to older Nervos Talk topics. The counts include all follow-ups. The list below shows the latest match per topic."}</p>
+          {!loaded && <p className="activity-note">Partial coverage</p>}
           {expanded && <ReportTools placeholder="Search replies, topics or authors" noun="replies"
             count={filtered.length} total={replies.length} active={!!replyDate || oldest || filter !== "all"}
             onReset={() => set({ forumFilter: "", replyDate: "", q: "", sort: "" })}>
@@ -326,10 +333,9 @@ export function ForumFollowUps({ end, days, items, available, loading, issues, e
           </ul> : <p className="activity-note">No matching replies in this period.</p>}
           {!expanded && replies.length > 0 && <footer className="forum-footer">
             {filtered.length > 0
-              ? <span role="status">{visible.length < latestByTopic.size && `${visible.length} of `}
-                  {count(latestByTopic.size)} {latestByTopic.size === 1 ? "topic" : "topics"} · {count(filtered.length)}{" "}
-                  {filter === "briefings" && "cited "}{filtered.length === 1 ? "reply" : "replies"}
-                </span>
+              ? <span role="status">{filter === "all" ? "Latest replies" :
+                  count(filtered.length) + (filtered.length === 1 ? " reply" : " replies") + " · " + count(latestByTopic.size) +
+                  (latestByTopic.size === 1 ? " topic" : " topics")}</span>
               : <button type="button" onClick={() => set({ forumFilter: "all" })}>Show all replies</button>}
             {!!browseCount && <ReportLink report="forum">
               {browseCount === 1 ? "View reply list"
