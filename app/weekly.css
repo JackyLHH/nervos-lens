@@ -33,14 +33,6 @@
 .weekly-developer { min-width: 0; }
 .weekly-developer .developer-activity { border-top: 0; }
 .weekly-developer .follow-ups { margin-top: 1.1rem; }
-.weekly-developer .ahead-dates {
-  margin: .62rem 0 0;
-  text-align: center;
-  font: 630 .78rem/1.25 var(--font);
-  letter-spacing: .07em;
-  text-transform: uppercase;
-  color: var(--accent-dark);
-}
 .weekly-paper .edition-pair > .edition-community {
   justify-content: flex-start;
   margin-top: 0;
@@ -63,15 +55,8 @@
     .weekly-developer { margin-top: 1rem; border-top: 5px double var(--ink); }
   }
 }
-.weekly-paper .weekly-coverage { margin-top: .95rem; }
 @container edition (max-width: 46rem) {
   .weekly-paper .paper-name { font-size: 13.65cqi; }
-}
-.weekly-coverage {
-  border-top: 1px solid var(--border);
-  padding-top: 1em;
-  font: italic 480 .99rem/1.35 var(--serif);
-  color: var(--subtle);
 }
 @media print {
   .newsprint:has(.weekly-paper) .today-content.weekly-paper { zoom: .85; --body-zoom: 1; }
@@ -84,8 +69,6 @@
   .weekly-paper .today-summary-items p { line-height: 1.18; }
   .weekly-paper .summary-columns { --section-space: 2.4mm; }
   .weekly-developer .follow-ups { margin-top: 1.8mm; }
-  .weekly-developer .ahead-dates { margin-top: 1.2mm; font-size: 7pt; }
   .weekly-paper .nl-new li:nth-child(n+3) { padding-top: .8mm; }
-  .weekly-paper .weekly-coverage { margin-top: 1.8mm; padding-top: 1.45mm; font-size: 7.7pt; }
   .weekly-paper .paper-domain { margin-top: 1.5mm; padding-top: 1.5mm; font-size: 8pt; }
 }

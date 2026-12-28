@@ -81,13 +81,11 @@ export function WeeklyOverview({ issue: weekly, issues, layout, archived = false
             {weekly.weekAhead.items.length > 0 && (
               <section className="follow-ups" aria-labelledby="week-ahead">
                 <div className="watch-heading"><h2 className="press-heading" id="week-ahead">The Week Ahead</h2></div>
-                <p className="ahead-dates">{weekly.weekAhead.period} · UTC</p>
                 <SummaryItems highlights={weekly.weekAhead.items} />
               </section>
             )}
           </div>
         </div>
-        <p className="weekly-coverage">Weekly sentiment draws on {sentiment.sample} items. {weekly.coverage}</p>
         <PaperFooter />
       </div>
       {neighbors.some(Boolean) && (

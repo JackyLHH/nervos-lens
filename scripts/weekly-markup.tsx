@@ -40,7 +40,7 @@ function activityMarkdown({ week, news, source, asOf }: WeeklyRecord["developerA
 }
 
 export function markdown(weekly: ReturnType<typeof weeklyReader>, layout: DigestLayout) {
-  const { lead, start, end, sentiment, coverage, participants, dateline } = weekly;
+  const { lead, start, end, sentiment, participants, dateline } = weekly;
   const mood = sentiment.mood!;
   const groups = briefingHighlightGroups(weekly);
   const market = weekly.marketFigures.map(({ label, value, change, source }) => {
@@ -62,8 +62,7 @@ export function markdown(weekly: ReturnType<typeof weeklyReader>, layout: Digest
     weekly.telegram.map(line => "- " + line).join("\n"),
     ...activityMarkdown(weekly.activity),
     ...(weekly.weekAhead.items.length
-      ? ["## The Week Ahead", weekly.weekAhead.period + " · UTC", list(weekly.weekAhead.items)] : []),
-    "Weekly sentiment draws on " + sentiment.sample + " items. " + coverage,
+      ? ["## The Week Ahead", list(weekly.weekAhead.items)] : []),
     "[Nervos Lens](" + siteOrigin + ")\n",
   ].join("\n\n");
 }
