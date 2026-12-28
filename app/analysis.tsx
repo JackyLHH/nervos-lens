@@ -1,3 +1,4 @@
+import { AnalysisSharing, ShareButton, useSharePanel } from "./analysis-share";
 import Link from "next/link";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { CommunityParticipation, DiscussionActivity, ForumFollowUps } from "./analysis-activity";
@@ -34,6 +35,7 @@ function MoodHistory({ days, selected, select }: {
 }) {
   const group = useId();
   const current = days.find(d => d.date === selected);
+  useSharePanel("trend", () => ({ days, selected }));
   if (days.length < 30) return null;
   const slots = days.length;
   const changed = days.filter(day => day.previousAvailable && day.topics.length && day.topics[0].previousRank !== 1);
@@ -88,6 +90,7 @@ function DailyOverview({ issues, history, dates, children }: {
   const select = (next: string) => set({ date: next === latest ? "" : next });
   const day = snapshotForDate(date, history, issues);
   const { mood } = day;
+  useSharePanel("snapshot", () => day);
   const context = useMemo(() => discussionContext(issues, telegramSummaries, date), [issues, date]);
   const archive = useMemo(() => briefingArchive(issues), [issues]);
   const sources = day.sources.map(source => platformNames[source as keyof typeof platformNames]);
@@ -108,14 +111,14 @@ function DailyOverview({ issues, history, dates, children }: {
           })}
           <div className="analysis-snapshot" id={snapshotId} tabIndex={-1} role="group" aria-live="polite"
             aria-label={"Mood and topics for " + formatDay(date)}>
-            <section className="analysis-panel">
+            <section className="analysis-panel" id="analysis-snapshot">
               <div className="analysis-heading">
                 <h2>Community Mood<AnalysisHelp label="About Community Mood" href="/?view=methodology#mood">
                   The percentages reflect weighted opinions from a separate sample. Activity filters don’t change them.
                   {sources.length > 0 && " Sources include " + sources.join(", ") + "."}
                   {day.partial && " Some discussions may be missing."}
                   {history.length < 30 && " The trend chart appears after 30 days of comparable coverage."}
-                </AnalysisHelp></h2>
+                </AnalysisHelp>{!empty && <ShareButton target="snapshot" />}</h2>
                 <time className="panel-date" dateTime={date}>{formatDay(date)}</time>
               </div>
               {mood ? <div className="analysis-distribution">
@@ -203,6 +206,7 @@ export function Analysis({ issues, activity, items, available, xLoading, redditL
   const loading = xLoading || redditLoading || forumLoading;
   const period = { end, days, issues, items, loading, available: sources, partialTelegram } as const;
   return (
+    <AnalysisSharing start={dates[0]} end={end} loading={loading}>
     <div className={report ? "analysis analysis-report" : "analysis analysis-overview"}>
       <header className="analysis-header">
         <h1 tabIndex={-1}>{report ? reports[report] : "Analysis"}
@@ -214,7 +218,10 @@ export function Analysis({ issues, activity, items, available, xLoading, redditL
           <span>{days} days · UTC</span>
           <time dateTime={end}>{report && sameYear ? startLabel.split(",")[0] : startLabel} – {formatDay(end)}</time>
         </div>
-        <ReportNav report={report} />
+        <div className="analysis-actions">
+          {!report && <ShareButton target="overview" />}
+          <ReportNav report={report} />
+        </div>
       </header>
       {report === "projects" ? <ProjectSpotlight {...period} expanded />
         : report === "forum" ? <ForumFollowUps {...period} loading={forumLoading} expanded />
@@ -245,5 +252,6 @@ export function Analysis({ issues, activity, items, available, xLoading, redditL
         <Link href="/?view=methodology#analysis">How we calculate these figures ↗</Link>
       </footer>
     </div>
+    </AnalysisSharing>
   );
 }

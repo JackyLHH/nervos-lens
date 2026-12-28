@@ -1,3 +1,4 @@
+import { ShareButton, useSharePanel } from "./analysis-share";
 import { useId, useMemo, useState } from "react";
 import { analysisStart, reportingDates, type AnalysisWindow } from "../lib/analysis";
 import { activityDays, activitySources, dailyChange, forumFollowUps, type ActivityDay } from "../lib/analysis-activity";
@@ -125,7 +126,12 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
   jump: () => void;
 }) {
   const rows = useMemo(() => activityDays(items, telegramSummaries, end, days, issues, available.includes("reddit")), [items, end, days, issues, available]);
-  const [hidden, hide] = useState<SourceId[]>([]);
+  const { get } = useAnalysisControls();
+  const [hidden, hide] = useState<SourceId[]>(() => {
+    const shown = get("sources").split(",");
+    if (shown[0] === "none") return [...activitySources];
+    return activitySources.some(id => shown.includes(id)) ? activitySources.filter(id => !shown.includes(id)) : [];
+  });
   const day = rows.find(d => d.date === selected) ?? rows[rows.length - 1];
   const i = rows.indexOf(day);
   const series = activitySources.filter(id => !hidden.includes(id)).map(id => ({
@@ -134,18 +140,26 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
   const total = sumVisible(series.map(s => s.values[i]));
   const usesFeed = (row: ActivityDay, id: SourceId) => id !== "telegram" &&
     (!row.snapshot || (id === "reddit" && (row.snapshot.reddit === null || row.counts.reddit !== row.snapshot.reddit)));
-  const partial = (id: SourceId) => {
-    if (id === "telegram") return partialTelegram.includes(day.date);
-    if (usesFeed(day, id)) return !available.includes(id) || i === 0;
-    return (id === "nervos-talk" && day.snapshot?.repliesPartial) || (id === "reddit" && day.snapshot?.redditPartial);
+  const partial = (id: SourceId, row = day) => {
+    if (id === "telegram") return partialTelegram.includes(row.date);
+    if (usesFeed(row, id)) return !available.includes(id) || row === rows[0];
+    return !!((id === "nervos-talk" && row.snapshot?.repliesPartial) || (id === "reddit" && row.snapshot?.redditPartial));
   };
+  useSharePanel("activity", () => {
+    const colors = { x: "#1d1c18", "nervos-talk": "#b33220", reddit: "#3c6081", telegram: "#256956" };
+    return {
+      dates: rows.map(row => row.date), selected: day.date, estimated: !hidden.includes("reddit") && day.estimated,
+      partial: series.some(s => rows.some(row => partial(s.color, row) || row.counts[s.color] === null)),
+      series: series.map(({ color: id, ...s }) => ({ ...s, id, color: colors[id], partial: partial(id) })),
+    };
+  });
   const showBreak = !hidden.includes("telegram") && rows[0].date < analysisStart && end >= analysisStart;
   const peak = rows.reduce((best, row, index) => {
     const value = sumVisible(series.map(s => s.values[index]));
     return value !== null && value > best.value ? { date: row.date, value } : best;
   }, { date: "", value: 0 });
   return (
-    <section className="analysis-panel discussion-activity">
+    <section className="analysis-panel discussion-activity" id="analysis-activity">
       <div className="activity-intro">
         <div className="analysis-heading">
           <h2>Discussion Activity<AnalysisHelp label="About Discussion Activity" href="/?view=methodology#analysis">
@@ -154,7 +168,7 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
               + " and " + day.replies + (day.replies === 1 ? " reply." : " replies.")}
             {showBreak && " Telegram switched to three groups on " + stamp(analysisStart) + "."}
             {!rows[0].snapshot && " Early counts may be incomplete."}
-          </AnalysisHelp></h2>
+          </AnalysisHelp>{series.length > 0 && <ShareButton target="activity" />}</h2>
           <button type="button" className="snapshot-jump" onClick={jump}>Mood &amp; topics ↓</button>
         </div>
         <div className="activity-date">
@@ -215,8 +229,13 @@ export function DiscussionActivity({ end, days, items, available, loading, parti
 
 export function CommunityParticipation({ end, days, partialTelegram = [] }: Pick<ActivityProps, "end" | "days" | "partialTelegram">) {
   const rows = useMemo(() => recordedWindow(activityDays([], telegramSummaries, end, days), row => row.counts.telegram !== null), [end, days]);
-  const [selected, select] = useState("");
+  const { get } = useAnalysisControls();
+  const [selected, select] = useState(() => get("telegramDate"));
   const day = rows.find(d => d.date === selected) ?? rows[rows.length - 1];
+  useSharePanel("telegram", () => ({
+    selected: day?.date ?? end, partial: !!day && partialTelegram.includes(day.date),
+    rows: rows.map(row => ({ date: row.date, people: row.participants, messages: row.counts.telegram })),
+  }));
   if (!day) return <section className="analysis-panel community-participation">
     <div className="analysis-heading"><h2>Telegram Participation</h2></div>
     <p>No Telegram summaries for this period.</p></section>;
@@ -273,6 +292,11 @@ export function ForumFollowUps({ end, days, items, available, loading, issues, e
   const topics = new Set(replies.map(r => r.id));
   const authorReplies = replies.filter(r => r.reply.isTopicAuthor).length;
   const total = (value: number) => loaded ? count(value) : value ? count(value) + "+" : "—";
+  useSharePanel("forum", () => ({
+    totals: [topics.size, replies.length, authorReplies].map(total), partial: !loaded,
+    items: visible.map(({ title, date, reply }) => ({ title, date, author: reply.author || "" })),
+    choice: filter, filter: forumFilters.find(([key]) => key === filter)?.[1] ?? "",
+  }));
   const selector = (
     <select className="activity-filter" value={filter} aria-label="Filter forum replies"
       onChange={event => set({ forumFilter: event.target.value })}>

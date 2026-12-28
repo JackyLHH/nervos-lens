@@ -1,0 +1,67 @@
+.analysis-actions { display: flex; align-items: center; gap: .55rem; }
+.analysis-actions .report-picker { margin: 0; }
+.analysis-share, .chart-share {
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--ink);
+}
+.analysis-share {
+  display: inline-flex;
+  gap: .45rem;
+  min-height: 2.75rem;
+  padding: .48rem .9rem;
+  border: 1px solid;
+  font: 585 .93rem/1.3 var(--font);
+}
+.chart-share {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 1.95rem;
+  height: 1.95rem;
+  color: var(--subtle);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+.analysis-share svg { width: 1.06rem; }
+.chart-share svg { width: 1rem; height: 1rem; }
+.analysis-share:hover, .chart-share:hover, .chart-share:focus-visible {
+  color: var(--accent-dark);
+  background: var(--wash);
+}
+.analysis [id^="analysis-"] { scroll-margin-top: 1rem; }
+.analysis-share-dialog { width: min(51rem, 100% - 2rem); }
+.analysis-share-dialog .share-sheet { min-height: min(24rem, 70dvh); grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr); }
+.analysis-share-dialog .share-thumbnail { padding: 1.4rem; }
+.analysis-share-dialog .share-thumbnail a { transform: none; }
+.analysis-share-dialog .share-thumbnail img { object-fit: contain; width: auto; max-width: 100%; max-height: 72dvh; }
+.analysis-share-dialog .share-resolution { font: 500 .85rem/1.3 var(--font); color: var(--subtle); }
+.analysis-share-dialog .share-dismiss { z-index: 1; }
+@container analysis (max-width: 54rem) {
+  .analysis-overview .analysis-header .analysis-window {
+    order: 3; flex-basis: 100%; display: flex; align-items: baseline; gap: .5rem 1rem;
+    flex-wrap: wrap; font-size: .84rem; text-align: left;
+  }
+}
+@container analysis (max-width: 33rem) {
+  .analysis-share { padding: .4rem; min-width: 2.65rem; }
+  .analysis-actions { gap: .35rem; }
+  .analysis-share span { display: none; }
+}
+@container analysis (max-width: 23rem) {
+  .newsprint .analysis.analysis-overview .analysis-header h1 { font-size: 9.45cqi; }
+  .analysis-actions .report-picker summary { padding-inline: .55rem; font-size: .82rem; }
+  .analysis-overview .report-picker summary svg { display: none; }
+  .analysis-actions { margin-left: auto; }
+  .analysis-overview .analysis-header .analysis-window { column-gap: .4rem; font-size: .78rem; }
+  .analysis-overview .analysis-heading h2 { font-size: 1.16rem; }
+}
+@media (max-width: 40rem) {
+  .analysis-share-dialog .share-sheet { grid-template-columns: 1fr; }
+  .analysis-share-dialog .share-thumbnail { padding: 1rem 2.25rem; }
+  .analysis-share-dialog .share-thumbnail img { max-height: 33dvh; }
+  .analysis-share-dialog .share-options { padding-block: 1rem; }
+}
+@media print { .analysis-share, .chart-share { display: none; } }

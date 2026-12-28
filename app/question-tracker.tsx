@@ -1,3 +1,4 @@
+import { useSharePanel } from "./analysis-share";
 import { useId, useMemo, useState } from "react";
 import { selectWatchItems, watchFilters, watchLabels } from "../lib/analysis-follow-ups";
 import { formatBriefingDate } from "../lib/daily-briefing-date";
@@ -30,6 +31,11 @@ export function QuestionTracker({ issues, expanded = false }: {
     expanded, choice: get("watchFilter"), q: get("q"), sort: get("sort"),
   });
   const visible = expanded ? rows : rows.slice(0, 3);
+  useSharePanel("watch", () => ({
+    choice: filter, filter: watchLabels[filter], items: visible.map(({ thread, status }) => ({
+      title: thread.question, status: watchLabels[status], date: thread.updates[0].date,
+    })),
+  }));
   return (
     <section className="analysis-panel question-tracker" data-expanded={expanded}
       aria-labelledby={expanded ? undefined : heading} aria-label={expanded ? "Tracked items" : undefined}>
