@@ -101,8 +101,11 @@ export function ReportNav({ report }: { report: Report | null }) {
         event.currentTarget.open = false;
         event.currentTarget.querySelector("summary")?.focus();
       }
-    }} onBlur={event => {
-      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+    }} onBlur={({ currentTarget, relatedTarget }) => {
+      // WebKit can focus the enclosing <main tabIndex={-1}> between pointerdown
+      // and click on a link. Keep it mounted until the click reaches the link.
+      if (!(relatedTarget instanceof Node) || currentTarget.contains(relatedTarget) || relatedTarget.contains(currentTarget)) return;
+      currentTarget.open = false;
     }}>
       <summary data-origin="reports">
         <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
