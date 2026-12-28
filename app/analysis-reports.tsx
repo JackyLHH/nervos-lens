@@ -22,7 +22,7 @@ function MomentumRanking({ ranking, list, peak }: {
   peak: number;
 }) {
   const project = list === "repos";
-  const label = project ? "Most active projects" : "Most active people";
+  const label = project ? "Active projects" : "Active people";
   return <div className="momentum-board">
     <div className="momentum-labels">
       <h3>{label}</h3>
