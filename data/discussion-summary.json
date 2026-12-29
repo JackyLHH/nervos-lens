@@ -1,6 +1,243 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-28T00:00:00.000Z",
+      "windowEnd": "2026-12-29T00:00:00.000Z",
+      "generatedAt": "2026-12-29T00:59:29.372Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "cover": {
+        "headline": "FiberLatch tests pay-per-use access on Fiber mainnet",
+        "alt": "A braided fiber enters an engraved meter with a vermilion gear and three service tabs."
+      },
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "In a controlled Fiber mainnet test, FiberLatch used a 1 CKB payment to unlock three calls to an example service. A fourth call was denied, and retrying a call after a lost response recovered the saved result without using another credit.",
+          "urls": [
+            "https://talk.nervos.org/t/10414/9"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "FiberNuts published its hosted liquidity milestone. On CKB testnet, users can fund private RUSD channels and sign updates in the browser while the provider runs the Fiber node. The release improves recovery after interrupted channel openings and payments.",
+          "urls": [
+            "https://talk.nervos.org/t/11051/17"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Vowd opened a pull request for optional Sorus guest badges on testnet. The badges are non-transferable, with Spore still the default. The developer wants to measure guest uptake before expanding the feature.",
+          "urls": [
+            "https://talk.nervos.org/t/11512/4",
+            "https://talk.nervos.org/t/11512/3"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "A DAO forum update said the committee was notified on the day CKAutomata’s funding vote passed. The initial payout was still awaiting multisig completion at the time of the reply.",
+          "urls": [
+            "https://talk.nervos.org/t/11454/34"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "Nervos Lens announced its Nervos Weekly recap and a redesigned Analysis page with interactive charts.",
+          "urls": [
+            "https://x.com/jackylhh/status/2137509099617366517"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "ckautomata-funded-milestones",
+            "question": "CKAutomata’s initial grant payment awaits the committee multisig",
+            "status": "updated",
+            "sources": [
+              "https://talk.nervos.org/t/11454/34"
+            ]
+          },
+          {
+            "id": "vowd-sorus-guest-badges",
+            "question": "Vowd prepares testnet trials for optional Sorus guest badges",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11512/4"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "DAO funding",
+            "sources": [
+              "https://talk.nervos.org/t/11454/34"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-28",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:pending",
+          "x:summary-only"
+        ],
+        "today": {
+          "start": "2026-12-28",
+          "end": "2026-12-28",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk"
+          ],
+          "sample": 24,
+          "topics": [
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "CKB infrastructure",
+              "trend": null
+            },
+            {
+              "name": "Cell model",
+              "trend": null
+            },
+            {
+              "name": "Token economics",
+              "trend": null
+            },
+            {
+              "name": "Nervos DAO",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 49,
+            "neutral": 51,
+            "negative": 0
+          },
+          "market": "Limited data",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-22",
+          "end": "2026-12-28",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit"
+          ],
+          "sample": 302,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "CKB adoption",
+              "trend": null
+            },
+            {
+              "name": "CKB promotion",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 41,
+            "neutral": 46,
+            "negative": 13
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 21,
+        "topics": 0,
+        "replies": 8,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      },
+      "developerActivity": {
+        "asOf": "2026-12-29T01:03:49.122Z",
+        "day": {
+          "projects": [
+            {
+              "repo": "nix-dyn-drv/mars",
+              "organisation": "nix-dyn-drv"
+            },
+            {
+              "repo": "RaheemJnr/pocket-node",
+              "organisation": null
+            },
+            {
+              "repo": "JackyLHH/nervos-lens",
+              "organisation": null
+            },
+            {
+              "repo": "nervosnetwork/ckb",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "leothatguy/fiber-offers",
+              "organisation": null
+            }
+          ],
+          "people": [
+            "lisanna-dettwyler",
+            "JackyLHH",
+            "RaheemJnr",
+            "leothatguy",
+            "RetricSu"
+          ]
+        },
+        "news": [
+          {
+            "repo": "mfahriferdiansyah/ckbuilder",
+            "organisation": null,
+            "description": "Dev log and exercises for the CKBuilders programme (Nervos CKB)"
+          },
+          {
+            "repo": "chukwuma619/fiber-freight-pay",
+            "organisation": null,
+            "description": ""
+          },
+          {
+            "repo": "LusoCryptoLabs/sorus",
+            "organisation": "LusoCryptoLabs",
+            "description": "Badges, tickets and collectibles on Nervos CKB that nobody locks CKB to hold"
+          },
+          {
+            "repo": "ckb-service-runner/csr-services",
+            "organisation": "ckb-service-runner",
+            "description": "Source code of services for the CKB Service Runner (CSR)."
+          }
+        ]
+      }
+    },
+    {
       "windowStart": "2026-12-27T00:00:00.000Z",
       "windowEnd": "2026-12-28T00:00:00.000Z",
       "generatedAt": "2026-12-28T01:05:09.837Z",

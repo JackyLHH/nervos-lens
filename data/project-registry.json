@@ -273,6 +273,17 @@
         "https://talk.nervos.org/t/11556",
         "https://github.com/Abdulrasheed1729/fiber_dart"
       ]
+    },
+    {
+      "day": "2026-12-28",
+      "name": "FiberLatch",
+      "aliases": [
+        "FiberLatch Access"
+      ],
+      "sources": [
+        "https://talk.nervos.org/t/10414/9",
+        "https://github.com/Ticoworld/fiber-latch"
+      ]
     }
   ]
 }
