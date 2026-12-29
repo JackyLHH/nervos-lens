@@ -79,98 +79,6 @@
           }
         ]
       },
-      "sentiment": {
-        "end": "2026-12-28",
-        "partial": true,
-        "gaps": [
-          "reddit:headline-only",
-          "reddit:limited-search",
-          "reddit:partial-comments",
-          "telegram:pending",
-          "x:summary-only"
-        ],
-        "today": {
-          "start": "2026-12-28",
-          "end": "2026-12-28",
-          "days": 1,
-          "sources": [
-            "x",
-            "nervos-talk"
-          ],
-          "sample": 24,
-          "topics": [
-            {
-              "name": "Post-quantum signatures",
-              "trend": null
-            },
-            {
-              "name": "CKB infrastructure",
-              "trend": null
-            },
-            {
-              "name": "Cell model",
-              "trend": null
-            },
-            {
-              "name": "Token economics",
-              "trend": null
-            },
-            {
-              "name": "Nervos DAO",
-              "trend": null
-            }
-          ],
-          "mood": {
-            "positive": 49,
-            "neutral": 51,
-            "negative": 0
-          },
-          "market": "Limited data",
-          "ecosystem": "Optimistic",
-          "note": ""
-        },
-        "week": {
-          "start": "2026-12-22",
-          "end": "2026-12-28",
-          "days": 7,
-          "sources": [
-            "x",
-            "nervos-talk",
-            "reddit"
-          ],
-          "sample": 302,
-          "topics": [
-            {
-              "name": "CKB market",
-              "trend": null
-            },
-            {
-              "name": "Post-quantum signatures",
-              "trend": null
-            },
-            {
-              "name": "DAO funding",
-              "trend": null
-            },
-            {
-              "name": "CKB adoption",
-              "trend": null
-            },
-            {
-              "name": "CKB promotion",
-              "trend": null
-            }
-          ],
-          "mood": {
-            "positive": 41,
-            "neutral": 46,
-            "negative": 13
-          },
-          "market": "Mixed",
-          "ecosystem": "Optimistic",
-          "note": ""
-        }
-      },
       "dailyActivity": {
         "x": 21,
         "topics": 0,
@@ -235,6 +143,100 @@
             "description": "Source code of services for the CKB Service Runner (CSR)."
           }
         ]
+      },
+      "sentiment": {
+        "end": "2026-12-28",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only"
+        ],
+        "today": {
+          "start": "2026-12-28",
+          "end": "2026-12-28",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 40,
+          "topics": [
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "Quantum Purse",
+              "trend": null
+            },
+            {
+              "name": "CKB adoption",
+              "trend": null
+            },
+            {
+              "name": "Fiber applications",
+              "trend": null
+            },
+            {
+              "name": "CKB testnet apps",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 43,
+            "neutral": 51,
+            "negative": 6
+          },
+          "market": "Limited data",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-22",
+          "end": "2026-12-28",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 394,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "CKB adoption",
+              "trend": null
+            },
+            {
+              "name": "CKB promotion",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 38,
+            "neutral": 43,
+            "negative": 19
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        }
       }
     },
     {
