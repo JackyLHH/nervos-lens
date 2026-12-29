@@ -5,16 +5,25 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-28T01:32:03.199Z";
+export const telegramSummaryUpdatedAt = "2026-12-29T02:17:48.965Z";
 
 // Counts only. Never publish the sender keys used to merge groups or dates.
 export const telegramWindowParticipants = {
-  through: "2026-12-27",
-  last7Days: { count: 149, matchedDays: 7 },
-  last30Days: { count: 181, matchedDays: 9 },
+  through: "2026-12-28",
+  last7Days: { count: 148, matchedDays: 7 },
+  last30Days: { count: 197, matchedDays: 10 },
 };
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    "date": "2026-12-28",
+    "messageCount": 50,
+    "participantCount": 24,
+    "paragraphs": [
+      "Developers shared progress on payment-based access and applications that offer rewards. Market discussion focused on recent price declines and whether support would hold.",
+      "Participants discussed trade-offs between hash-based and lattice-based post-quantum signatures, including long-term storage, signature size and speed. They also raised wallet support, migration, backup and recovery as factors in adoption."
+    ]
+  },
   {
     "date": "2026-12-27",
     "messageCount": 48,
