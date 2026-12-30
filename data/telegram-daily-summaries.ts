@@ -5,16 +5,25 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2026-12-29T02:17:48.965Z";
+export const telegramSummaryUpdatedAt = "2026-12-30T01:12:34.708Z";
 
 // Counts only. Never publish the sender keys used to merge groups or dates.
 export const telegramWindowParticipants = {
-  through: "2026-12-28",
+  through: "2026-12-29",
   last7Days: { count: 148, matchedDays: 7 },
-  last30Days: { count: 197, matchedDays: 10 },
+  last30Days: { count: 209, matchedDays: 11 },
 };
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    "date": "2026-12-29",
+    "messageCount": 38,
+    "participantCount": 24,
+    "paragraphs": [
+      "Participants speculated about a possible price recovery, with some concerned that a failure to rebound could lead to further losses.",
+      "A separate discussion touched on funding for a decentralized organization working on web technologies."
+    ]
+  },
   {
     "date": "2026-12-28",
     "messageCount": 50,
