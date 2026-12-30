@@ -126,98 +126,6 @@
           }
         ]
       },
-      "sentiment": {
-        "end": "2026-12-29",
-        "partial": true,
-        "gaps": [
-          "reddit:headline-only",
-          "reddit:limited-search",
-          "reddit:partial-comments",
-          "telegram:pending",
-          "x:summary-only"
-        ],
-        "today": {
-          "start": "2026-12-29",
-          "end": "2026-12-29",
-          "days": 1,
-          "sources": [
-            "x",
-            "nervos-talk"
-          ],
-          "sample": 36,
-          "topics": [
-            {
-              "name": "Fiber hackathon",
-              "trend": null
-            },
-            {
-              "name": "Cell model",
-              "trend": null
-            },
-            {
-              "name": "CKB builders",
-              "trend": null
-            },
-            {
-              "name": "CKB security",
-              "trend": null
-            },
-            {
-              "name": "CKB market",
-              "trend": null
-            }
-          ],
-          "mood": {
-            "positive": 48,
-            "neutral": 46,
-            "negative": 6
-          },
-          "market": "Limited data",
-          "ecosystem": "Optimistic",
-          "note": ""
-        },
-        "week": {
-          "start": "2026-12-23",
-          "end": "2026-12-29",
-          "days": 7,
-          "sources": [
-            "x",
-            "nervos-talk",
-            "reddit"
-          ],
-          "sample": 289,
-          "topics": [
-            {
-              "name": "CKB market",
-              "trend": null
-            },
-            {
-              "name": "Post-quantum signatures",
-              "trend": null
-            },
-            {
-              "name": "Fiber applications",
-              "trend": null
-            },
-            {
-              "name": "DAO funding",
-              "trend": null
-            },
-            {
-              "name": "Cell model",
-              "trend": null
-            }
-          ],
-          "mood": {
-            "positive": 45,
-            "neutral": 46,
-            "negative": 9
-          },
-          "market": "Mixed",
-          "ecosystem": "Optimistic",
-          "note": ""
-        }
-      },
       "dailyActivity": {
         "x": 20,
         "topics": 5,
@@ -282,6 +190,100 @@
             "description": ""
           }
         ]
+      },
+      "sentiment": {
+        "end": "2026-12-29",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only"
+        ],
+        "today": {
+          "start": "2026-12-29",
+          "end": "2026-12-29",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 42,
+          "topics": [
+            {
+              "name": "CKB builders",
+              "trend": null
+            },
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            },
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Cell model",
+              "trend": null
+            },
+            {
+              "name": "CKB testnet apps",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 54,
+            "neutral": 41,
+            "negative": 5
+          },
+          "market": "Limited data",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-23",
+          "end": "2026-12-29",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 371,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "CKB adoption",
+              "trend": null
+            },
+            {
+              "name": "Fiber applications",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 43,
+            "neutral": 42,
+            "negative": 15
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        }
       }
     },
     {
