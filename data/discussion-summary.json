@@ -1,6 +1,290 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-29T00:00:00.000Z",
+      "windowEnd": "2026-12-30T00:00:00.000Z",
+      "generatedAt": "2026-12-30T00:58:36.332Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "highlights": [
+        {
+          "category": "Community & Events",
+          "detail": "Nervos Community Catalyst reported 239 submissions to the Fiber Network Product Hackathon, spanning payroll, pay-per-use AI, gaming and connectivity. Judges are screening entries for product value, market potential, completeness and user experience before a technical review of the strongest submissions.",
+          "urls": [
+            "https://talk.nervos.org/t/11600"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Trycove opened prepared CKB testnet trials for QuotaCell payments and CrowdCell fundraising. The builder reported that its first external CrowdCell test paired a wallet, retried a rejected transaction and created a campaign on Pudge. Testers can start without a Trycove account or faucet setup.",
+          "urls": [
+            "https://talk.nervos.org/t/11425/7"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "A forum proposal would let sponsors lend CKB cell capacity for time-limited mainnet deployments. CrowdCell reported that its five testnet contracts lock about 142,000 CKB and raised the question of how existing users would regain access if deployment cells were reclaimed.",
+          "urls": [
+            "https://talk.nervos.org/t/11599",
+            "https://talk.nervos.org/t/11599/3"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Walk previewed an Android fitness app with shared challenges. The builder documented a controlled 0.1 testnet CKB reward payment over Fiber after a reviewer approved the activity evidence.",
+          "urls": [
+            "https://talk.nervos.org/t/11606"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "The Sorus team showed how its testnet SDK can issue a limited run of event badges that holders can receive without funding their wallets with CKB. A separate local experiment tested turning a game outcome receipt into a badge.",
+          "urls": [
+            "https://talk.nervos.org/t/11602",
+            "https://talk.nervos.org/t/11587/6"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The treasury discussion opened a nonbinding poll on whether to launch with one-off proposals or fixed-term recurring funding. CellCat separately submitted its final Spark milestone for review, with a testnet demo and a standalone CKB redemption tool.",
+          "urls": [
+            "https://talk.nervos.org/t/11489/25",
+            "https://talk.nervos.org/t/11308/23"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "DiCoBa introduced a testnet prototype for community savings groups. Its developer described pooling savings on CKB and settling routine payments over Fiber, with code signing, payout controls and production integrations still ahead of mainnet.",
+          "urls": [
+            "https://talk.nervos.org/t/11605"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "Fiber product hackathon moves to judging after 239 submissions",
+        "alt": "An engraved test bench with a game controller and receipt terminal connected to a payment fixture by one vermilion coupler."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "fiber-product-hackathon-results",
+            "question": "Fiber Product Hackathon begins preliminary judging",
+            "status": "updated",
+            "sources": [
+              "https://talk.nervos.org/t/11600"
+            ]
+          },
+          {
+            "id": "mainnet-sponsor-lock-user-access",
+            "question": "How would a sponsored deployment protect access to user cells after the sponsor exits?",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11599",
+              "https://talk.nervos.org/t/11599/3"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Fiber hackathon",
+            "sources": [
+              "https://talk.nervos.org/t/11600",
+              "https://talk.nervos.org/t/11606"
+            ]
+          },
+          {
+            "name": "Cell model",
+            "sources": [
+              "https://talk.nervos.org/t/11599",
+              "https://talk.nervos.org/t/11599/3"
+            ]
+          },
+          {
+            "name": "CKB builders",
+            "sources": [
+              "https://talk.nervos.org/t/11599",
+              "https://talk.nervos.org/t/11600"
+            ]
+          },
+          {
+            "name": "CKB security",
+            "sources": [
+              "https://talk.nervos.org/t/11587/6",
+              "https://talk.nervos.org/t/11599/3"
+            ]
+          },
+          {
+            "name": "Fiber applications",
+            "sources": [
+              "https://talk.nervos.org/t/11600",
+              "https://talk.nervos.org/t/11605",
+              "https://talk.nervos.org/t/11606"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-29",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:pending",
+          "x:summary-only"
+        ],
+        "today": {
+          "start": "2026-12-29",
+          "end": "2026-12-29",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk"
+          ],
+          "sample": 36,
+          "topics": [
+            {
+              "name": "Fiber hackathon",
+              "trend": null
+            },
+            {
+              "name": "Cell model",
+              "trend": null
+            },
+            {
+              "name": "CKB builders",
+              "trend": null
+            },
+            {
+              "name": "CKB security",
+              "trend": null
+            },
+            {
+              "name": "CKB market",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 48,
+            "neutral": 46,
+            "negative": 6
+          },
+          "market": "Limited data",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-23",
+          "end": "2026-12-29",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit"
+          ],
+          "sample": 289,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "Fiber applications",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "Cell model",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 45,
+            "neutral": 46,
+            "negative": 9
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 20,
+        "topics": 5,
+        "replies": 14,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      },
+      "developerActivity": {
+        "asOf": "2026-12-30T01:02:19.528Z",
+        "day": {
+          "projects": [
+            {
+              "repo": "nervosnetwork/fiber",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "nervosnetwork/fiber-py-integration-test",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "RaheemJnr/pocket-node",
+              "organisation": null
+            },
+            {
+              "repo": "nervosnetwork/ckb",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "nix-dyn-drv/mars",
+              "organisation": "nix-dyn-drv"
+            }
+          ],
+          "people": [
+            "quake",
+            "chenyukang",
+            "jjyr",
+            "RaheemJnr",
+            "Xcodes-chain"
+          ]
+        },
+        "news": [
+          {
+            "repo": "TTT9954/EVPass",
+            "organisation": null,
+            "description": "Verifiable EV Battery Passport built on Nervos CKB"
+          },
+          {
+            "repo": "cool007zqw/cellcat",
+            "organisation": null,
+            "description": "CellCat — Fully on-chain genetic cat game on Nervos CKB (CCC / JoyID + Rust RISC-V contracts)"
+          },
+          {
+            "repo": "mfahriferdiansyah/ckbuilder",
+            "organisation": null,
+            "description": "Dev log and exercises for the CKBuilders programme (Nervos CKB)"
+          },
+          {
+            "repo": "chukwuma619/fiber-freight-pay",
+            "organisation": null,
+            "description": ""
+          }
+        ]
+      }
+    },
+    {
       "windowStart": "2026-12-28T00:00:00.000Z",
       "windowEnd": "2026-12-29T00:00:00.000Z",
       "generatedAt": "2026-12-29T00:59:29.372Z",
