@@ -284,6 +284,41 @@
         "https://talk.nervos.org/t/10414/9",
         "https://github.com/Ticoworld/fiber-latch"
       ]
+    },
+    {
+      "day": "2026-12-29",
+      "name": "Walk on Fiber",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11606"
+      ]
+    },
+    {
+      "day": "2026-12-29",
+      "name": "DiCoBa",
+      "aliases": [
+        "Digital Community Bank"
+      ],
+      "sources": [
+        "https://talk.nervos.org/t/11605"
+      ]
+    },
+    {
+      "day": "2026-12-29",
+      "name": "Hourfast",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11600/4"
+      ]
+    },
+    {
+      "day": "2026-12-29",
+      "name": "WOOV",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11527/3",
+        "https://github.com/RetricSu/ckb-wots-lock"
+      ]
     }
   ]
 }
