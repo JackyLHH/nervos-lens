@@ -11,12 +11,25 @@ async function request(apiKey: string, params?: Record<string, string>) {
   // or underlying exception (the account response also contains the key).
   const endpoint = new URL(params ? "https://serpapi.com/search.json" : "https://serpapi.com/account");
   endpoint.search = new URLSearchParams({ ...params, api_key: apiKey }).toString();
+  // Searches run in parallel. Leave time in the 45s route for the account
+  // check (6s) and three storage operations (4s each). Never spend a second
+  // credit on a slow search. Its window remains open for the next pass.
+  const signal = AbortSignal.timeout(params ? 20_000 : 6_000);
+  function fail(error: unknown): never {
+    if (signal.aborted || (error instanceof Error && error.name === "TimeoutError")) {
+      throw new DOMException("SerpApi deadline exceeded.", "TimeoutError");
+    }
+    throw new Error("SerpApi request failed.");
+  }
   const response = await fetch(endpoint.href, {
-    redirect: "error", cache: "no-store", signal: AbortSignal.timeout(params ? 12_000 : 6_000),
-  }).catch(() => { throw new Error("SerpApi request failed."); });
+    redirect: "error", cache: "no-store", signal,
+  }).catch(fail);
   if (response.status === 429) return null;
   if (!response.ok) throw new Error(`SerpApi returned HTTP ${response.status}.`);
-  const data = await response.json().catch(() => null);
+  const data = await response.json().catch(error => {
+    if (error instanceof SyntaxError && !signal.aborted) return null;
+    return fail(error);
+  });
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid SerpApi response.");
   return data;
 }
