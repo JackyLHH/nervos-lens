@@ -319,6 +319,31 @@
         "https://talk.nervos.org/t/11527/3",
         "https://github.com/RetricSu/ckb-wots-lock"
       ]
+    },
+    {
+      "day": "2026-12-30",
+      "name": "Hasp",
+      "aliases": [],
+      "sources": [
+        "https://github.com/hicksonhaziel/Hasp",
+        "https://x.com/hicksonbuilds/status/2138411079902334986"
+      ]
+    },
+    {
+      "day": "2026-12-30",
+      "name": "CKB Handover Log",
+      "aliases": [],
+      "sources": [
+        "https://github.com/baronguyen001/ckb-handover-log"
+      ]
+    },
+    {
+      "day": "2026-12-30",
+      "name": "EVPass",
+      "aliases": [],
+      "sources": [
+        "https://github.com/TTT9954/EVPass"
+      ]
     }
   ]
 }
