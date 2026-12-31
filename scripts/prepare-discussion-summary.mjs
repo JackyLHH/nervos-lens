@@ -303,7 +303,11 @@ function collectReddit(snapshot, window, now) {
 
   const inWindow = items.filter(({ published }) => published >= window.start && published < window.end);
   const partialCoverage = snapshot.coverageLimited === true || collectionStatus !== 'active' || collected < window.end || !snapshot.collectionStarted;
-  const status = { collectionStatus, lastCollectedAt: snapshot.lastCollectedAt };
+  const status = {
+    collectionStatus, lastCollectedAt: snapshot.lastCollectedAt,
+    ...(['normal', 'limited', 'unknown'].includes(snapshot.searchCoverage)
+      ? { searchCoverage: snapshot.searchCoverage, pendingReviews: snapshot.pendingReviews ?? null } : {}),
+  };
   if (partialCoverage && !inWindow.length) {
     return { status: { ...status, status: 'unavailable', reason: 'Reddit has no retained posts for the window and current collection coverage is unconfirmed.' } };
   }
@@ -315,7 +319,7 @@ function collectReddit(snapshot, window, now) {
       source: 'reddit', lastCollectedAt: snapshot.lastCollectedAt, publishedInWindow: inWindow.length,
       estimatedDates: inWindow.some(item => item.publishedAtEstimated),
       evidenceCount: evidence.length, evidence,
-      scope: 'Public Reddit topic titles and metadata found by the website collector. Search coverage is limited, dates from search engines are estimated UTC calendar days, score is not a like count, and body or comment text is unavailable in this snapshot.',
+      scope: 'Public Reddit topic titles and metadata found by the website collector. Even completed searches may miss posts. Search dates are estimated UTC calendar days. Score differs from likes. This snapshot omits bodies and comments.',
     },
   };
 }

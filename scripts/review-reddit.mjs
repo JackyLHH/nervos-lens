@@ -8,15 +8,21 @@ import { siteOrigin } from "../lib/site-origins.ts";
 import { signRedditReview } from "../lib/reddit-review-auth.ts";
 
 async function main([flag, file, ...extra]) {
-  const action = flag?.slice(2);
+  const action = flag?.startsWith("--") ? flag.slice(2) : undefined;
   const retry = action === "retry-failed";
-  if (!["--queue", "--plan", "--apply", "--retry-failed"].includes(flag) || extra.length
-    || Boolean(file) !== (action === "plan" || action === "apply")) {
-    throw new Error("Usage: node scripts/review-reddit.mjs --queue | --plan FILE | --apply FILE | --retry-failed");
+  const decision = action === "decisions-plan" || action === "decisions-apply";
+  if ((!decision && !["--queue", "--plan", "--apply", "--retry-failed"].includes(flag)) || extra.length
+    || Boolean(file) !== (action === "plan" || action === "apply" || decision)) {
+    throw new Error("Usage: node scripts/review-reddit.mjs --queue | --plan FILE | --apply FILE | --decisions-plan FILE | --decisions-apply FILE | --retry-failed");
   }
 
   const rows = file ? JSON.parse(await readFile(file, "utf8")) : undefined;
-  if (file && (!Array.isArray(rows) || !rows.length || rows.length > 50 || rows.some(row =>
+  if (decision && (!Array.isArray(rows) || !rows.length || rows.length > 50 || rows.some(row =>
+    !row || typeof row.url !== "string" || !["pending", "excluded"].includes(row.status)
+    || Object.keys(row).some(field => !["url", "status"].includes(field))))) {
+    throw new Error("Expected 1–50 thread URLs with pending or excluded status.");
+  }
+  if (!decision && file && (!Array.isArray(rows) || !rows.length || rows.length > 50 || rows.some(row =>
     !row || typeof row.url !== "string" || typeof row.title !== "string" || typeof row.published !== "string"
     || Object.keys(row).some(field => !["url", "title", "published", "score", "replyCount"].includes(field))
     || (row.score != null && !Number.isSafeInteger(row.score))

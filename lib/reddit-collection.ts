@@ -266,13 +266,14 @@ export async function runRedditSearches<T extends { scope: Scope }>(
 
 type SearchResult = Awaited<ReturnType<typeof runRedditSearches>>;
 
-export function mergeRedditSearches(retained: RedditTopic[], results: SearchResult[], pending: string[]) {
+export function mergeRedditSearches(retained: RedditTopic[], results: SearchResult[], pending: string[], excluded: ReadonlySet<string> = new Set()) {
   const merged = new Map(retained.map(item => [item.id, item]));
   const found = new Set<string>();
   const matches = new Set<string>();
   let providerMatches = 0;
   for (const { items } of results) {
     for (const item of items) {
+      if (excluded.has(item.url.toLowerCase())) continue;
       found.add(item.id);
       matches.add(item.id);
       providerMatches++;
@@ -290,7 +291,7 @@ export function mergeRedditSearches(retained: RedditTopic[], results: SearchResu
     const urls = [...result.candidateUrls].sort((a, b) => Number(prior.has(a)) - Number(prior.has(b)));
     for (const url of urls) {
       const link = threadLink(url);
-      if (!link || results.some(other => other.excludedIds.has(link.id))) continue;
+      if (!link || excluded.has(link.url.toLowerCase()) || results.some(other => other.excludedIds.has(link.id))) continue;
       providerMatches++;
       matches.add(link.id);
       if (merged.has(link.id) || queued.has(link.id)) continue;

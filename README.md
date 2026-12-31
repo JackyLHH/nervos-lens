@@ -67,10 +67,14 @@ The [daily index](https://nervoslens.top/editions/briefings.json) lists availabl
 | --- | --- | --- |
 | [X](https://nervoslens.top/?view=feed&source=x) | English summaries in List view and original-language X embeds in Cards view. Sort by views, replies, likes, reposts or date. | 00:00 and 12:00 |
 | [Nervos Talk](https://nervoslens.top/?view=feed&source=nervos-talk) | **Active Topics** opens in order of **Last Activity**. Switch to **New Topics** for threads opened in the selected period, ranked by views by default. | Hourly |
-| [Reddit](https://nervoslens.top/?view=feed&source=reddit) | Threads from r/NervosNetwork and across Reddit, ranked by score. Codex [checks for missed threads and verifies dates](docs/operations.md#reddit). The site and Codex share one feed, deduplicated by thread ID. | Tavily and Google via SerpApi run in parallel at 00:00 and 12:00 when configured and within free quotas. Codex checks at 01:00 and 02:00. |
+| [Reddit](https://nervoslens.top/?view=feed&source=reddit) | Threads from r/NervosNetwork and across Reddit, ranked by score. The site and Codex share one feed, deduplicated by thread ID. | Tavily and Google via SerpApi search at 00:00 and 12:00 within their free quotas. Codex [checks for missed threads](docs/operations.md#reddit) at 01:00 and 02:00, then revisits only pending reviews at 04:00. |
 | [Telegram](https://nervoslens.top/?view=feed&source=telegram) | Daily summaries and 1-, 7- and 30-day message and distinct user counts. | Bot exports at 00:00 for all three groups, with authorized Telegram Desktop supplements for gaps |
 
 The daily editorial task starts at 01:00 UTC for the previous UTC day. Publication follows source checks, illustration and layout review. A separate 02:00 UTC check looks for late collection, publication gaps and problems with the deployed issue. See the [operating schedule](docs/operations.md#operating-schedule). The newspaper uses UTC for reporting dates and generation times. The discussion feed shows timestamps in your local time zone. Original posts and forum titles retain their own language.
+
+### Read the Reddit indicators
+
+**Search coverage** shows how the scheduled searches ran. **Normal** means both providers completed their searches, though they can still miss posts. **Pending reviews** counts distinct threads awaiting a date or relevance check. A thread with an estimated date may already be visible. A dash means the corresponding value is unknown. The [public feed](https://nervoslens.top/api/reddit) reports these separately as `searchCoverage` and `pendingReviews`.
 
 ### Follow a forum thread
 

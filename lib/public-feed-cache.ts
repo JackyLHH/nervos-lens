@@ -15,7 +15,7 @@ export function publicFeedCache<T extends object>(
   load: () => Promise<T | null>,
   cacheable: (value: T) => boolean = () => true,
 ) {
-  const tag = "nervos-lens-public-" + source + "-v1";
+  const tag = "nervos-lens-public-" + source + (source === "reddit" ? "-v2" : "-v1");
   let generation = 0;
   let bypassUntil = 0;
   let active: { scope: string; until: number; promise: Promise<T | null> } | undefined;

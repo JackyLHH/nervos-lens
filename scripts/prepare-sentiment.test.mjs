@@ -322,3 +322,17 @@ test('one private bundle shares counts and text across jobs and flags partial im
     await rm(dir, { recursive: true });
   }
 });
+
+test('Reddit search coverage and pending reviews produce independent evidence gaps', async () => {
+  for (const [searchCoverage, pendingReviews, searchGap, pendingGap] of [
+    ['normal', 2, false, true], ['limited', 0, true, false], ['limited', 1, true, true],
+    ['unknown', null, true, false], ['normal', 0, false, false],
+  ]) {
+    const { gaps } = await prepareSentiment({ end, now, ...fixture(), snapshots: {
+      reddit: { items: [reddit], lastCollectedAt: new Date(now).toISOString(),
+        searchCoverage, pendingReviews, coverageLimited: searchGap || pendingGap },
+    } });
+    assert.equal(gaps.includes('reddit:limited-search'), searchGap);
+    assert.equal(gaps.includes('reddit:pending-review'), pendingGap);
+  }
+});

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, type SourceId, type Topic } from "../lib/briefing";
+import { findDiscussionOverviewEvent, publishedDiscussionEvents, sourceLabels, topicCountFormat, type SourceId, type Topic } from "../lib/briefing";
 import { readReport, reports } from "../lib/analysis-navigation";
 import { siteArchiveIssues } from "../lib/briefing-archive";
 import { isRetainedBriefingDate } from "../lib/daily-briefing-date";
@@ -13,6 +13,7 @@ import type { DeveloperActivitySnapshot } from "../lib/developer-activity";
 import { discussionDayMs, isInDiscussionWindow } from "../lib/discussion-window";
 import { countTalkActivity, countTalkReplies, matchesTalkTopic, selectTalkTopics, type TalkMode } from "../lib/talk-feed";
 import { Analysis } from "./analysis";
+import { AnalysisHelp } from "./analysis-help";
 import { Methodology } from "./methodology";
 import { DailyDigest } from "./daily-digest";
 import { AudienceTracker } from "./audience-tracker";
@@ -47,7 +48,11 @@ type XSnapshot = {
   countsAsOf: string | null;
   countsArePartial: boolean;
 };
-type RedditSnapshot = {
+type RedditIndicators = {
+  searchCoverage?: "normal" | "limited" | "unknown";
+  pendingReviews?: number | null;
+};
+type RedditSnapshot = RedditIndicators & {
   status: "active" | "pending" | "degraded" | "paused";
   items: (Topic & { source: "reddit"; subreddit: string })[];
   lastCollectedAt: string | null;
@@ -58,7 +63,7 @@ type RedditSnapshot = {
   trial: { completedDays: number; totalDays: number; completedRuns?: number; totalRuns?: number; ended?: boolean } | null;
   preview: boolean;
 };
-type RedditResult = { snapshot: RedditSnapshot | null; failed: boolean; visitKey: string };
+type RedditResult = { snapshot: RedditSnapshot | null; indicators?: RedditIndicators; failed: boolean; visitKey: string };
 
 const feedTitles = {
   x: "X posts",
@@ -79,6 +84,36 @@ const hourMs = 60 * 60 * 1000;
 
 function isSource(value: string | null): value is SourceId {
   return platforms.some((source) => source === value);
+}
+
+function RedditCollectionStatus({ searchCoverage, pendingReviews }: RedditIndicators) {
+  const unavailable = <><span aria-hidden="true">—</span><span className="sr-only">Unavailable</span></>;
+  return (
+    <dl className="notice reddit-indicators" aria-label="Reddit collection" aria-live="polite">
+      <div>
+        <dt>
+          Search coverage
+          <AnalysisHelp label="About Reddit search coverage">
+            Normal means both providers completed their scheduled searches. Even successful searches can miss Reddit threads.
+          </AnalysisHelp>
+        </dt>
+        <dd data-limited={searchCoverage === "limited"}>
+          {searchCoverage === "normal" ? "Normal" : searchCoverage === "limited" ? "Limited" : unavailable}
+        </dd>
+      </div>
+      <div>
+        <dt>
+          Pending reviews
+          <AnalysisHelp label="About pending Reddit reviews">
+            Each thread awaiting a date or relevance check in the current review window counts once.
+            Threads with estimated dates may already appear in the feed.
+          </AnalysisHelp>
+        </dt>
+        <dd>{typeof pendingReviews === "number" && Number.isSafeInteger(pendingReviews) && pendingReviews >= 0
+          ? topicCountFormat.format(pendingReviews) : unavailable}</dd>
+      </div>
+    </dl>
+  );
 }
 
 function countSourceTopics(items: readonly Topic[], source: SourceId, now: number): CollectionCounts {
@@ -202,6 +237,8 @@ export default function Dashboard({ publishedIssues, activity }: {
           setRedditResult((current) => ({
             snapshot: data.status === "degraded" && !data.collectionStarted && !data.trial
               ? current?.snapshot ?? data : data,
+            // A failed refresh may keep old posts, but only the latest response can report collection status.
+            indicators: { searchCoverage: data.searchCoverage, pendingReviews: data.pendingReviews },
             failed: data.status === "degraded",
             visitKey,
           }));
@@ -423,7 +460,7 @@ export default function Dashboard({ publishedIssues, activity }: {
       : redditState === "degraded" ? "Reddit collection is temporarily unavailable."
         : redditState === "pending" ? "Waiting for the first Reddit collection."
           : normalizedQuery ? "No threads match. Try another search or a longer time range."
-            : "No threads in this period. Try a longer time range.";
+            : "No threads found for this period. Try a longer time range.";
     const emptyMessage = isXView
       ? xLoading ? "Loading X posts…" : xFailed ? "Please try again later." : "The X source is pending setup."
       : isRedditView ? emptyRedditMessage : !isForumView ? "This source is pending setup."
@@ -586,9 +623,7 @@ export default function Dashboard({ publishedIssues, activity }: {
               {isRedditView && redditAvailable && redditState !== "paused" && !redditSnapshot?.preview && !redditCollectionStarted && (
                 <p className="notice" role="status">Showing the initial Reddit snapshot while waiting for the first scheduled search.</p>
               )}
-              {isRedditView && redditState === "active" && redditSnapshot?.coverageLimited && (
-                <p className="notice" role="status">Search coverage is limited. Some recent Reddit threads may be missing.</p>
-              )}
+              {isRedditView && <RedditCollectionStatus {...redditResult?.indicators} />}
               {isRedditView && redditSnapshot?.trial && !redditSnapshot.trial.ended && (
                 <p className="notice" role="status">
                   First week of Reddit collection ·{" "}
