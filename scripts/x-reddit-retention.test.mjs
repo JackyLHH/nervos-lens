@@ -550,6 +550,9 @@ function mockRedditProviders() {
     const results = scenario.serpapiBatches?.[scenario.googleRanges.length] ?? scenario.serpapi;
     scenario.googleRanges.push(url.searchParams.get("tbs"));
     await scenario.wait;
+    if (scenario.timeoutCommunity && url.searchParams.get("q") === "site:reddit.com/r/NervosNetwork/comments/") {
+      throw new DOMException("Timeout at " + url, "TimeoutError");
+    }
     if (scenario.failGoogle) throw new Error("Network failure at " + url);
     return Response.json({ search_metadata: { status: "Success" }, organic_results: results });
   });
@@ -829,6 +832,34 @@ test("each provider can fill twenty candidate slots after cross-provider duplica
   assert.equal((await runReddit()).added, 0);
   const queue = await (await review("queue")).json();
   assert.deepEqual(queue.undated.sort(), [...shared, ...ids("extra")].map(threadUrl).sort());
+});
+
+test("a SerpApi community timeout is redacted and recovers next slot without extra searches", async t => {
+  const mock = mockRedditProviders();
+  const warn = t.mock.method(console, "warn", () => {});
+  mock.timeoutCommunity = true;
+  mock.serpapi = [googlePost("abc")];
+  const outcome = await runReddit();
+  const feed = await readReddit();
+  assert.equal(feed.status, "active");
+  assert.equal(feed.searchCoverage, "limited");
+  assert.equal(feed.providers.tavily.status, "success");
+  assert.equal(feed.providers.tavily.completedSearches, 4);
+  assert.equal(feed.providers.serpapi.status, "failed");
+  assert.equal(feed.providers.serpapi.completedSearches, 2);
+  assert.deepEqual(warn.mock.calls.map(c => c.arguments), [["Incomplete Reddit search", "serpapi", "community:timeout"]]);
+  assert.doesNotMatch(JSON.stringify([outcome, feed, await stored(redditPath)]), /private-serpapi|api_key|serpapi\.com|community:timeout/);
+  assert.equal((await runReddit()).status, "already-attempted");
+  assert.deepEqual([mock.tavilyStarts.length, mock.googleRanges.length, mock.calls], [4, 3, 9]);
+
+  mock.timeoutCommunity = false;
+  t.mock.timers.tick(day / 2);
+  await runReddit();
+  const recovered = await readReddit();
+  assert.equal(recovered.searchCoverage, "normal");
+  assert.equal(recovered.providers.serpapi.completedSearches, 3);
+  assert.deepEqual([mock.tavilyStarts.length, mock.googleRanges.length, mock.calls], [8, 6, 18]);
+  assert.equal(warn.mock.callCount(), 1);
 });
 
 test("SerpApi failures leave Tavily active and the next Google pass recovers its own outstanding window", async t => {

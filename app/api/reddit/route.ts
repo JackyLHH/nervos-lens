@@ -293,10 +293,10 @@ async function runProvider(provider: Provider, apiKey: string | undefined, snaps
     // Never pass upstream messages, request URLs or account data to logs.
     const status = error instanceof Error
       ? /^(?:SerpApi|Tavily usage) returned HTTP (\d{3})\.$/.exec(error.message)?.[1] : undefined;
-    console.warn("Reddit provider unavailable", provider, status ? `HTTP ${status}` : "Free allowance or request check failed");
     report.status = "failed";
-    const issue = status ? `http-${status}` : error instanceof Error && error.message.includes("free plan")
-      ? "free-plan-unverified" : "allowance-check-failed";
+    const issue = status ? `http-${status}` : error instanceof Error && error.name === "TimeoutError" ? "timeout"
+      : error instanceof Error && error.message.includes("free plan") ? "free-plan-unverified" : "allowance-check-failed";
+    console.warn("Reddit provider unavailable", provider, issue);
     return { report, result: null, issue };
   }
 }

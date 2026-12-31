@@ -195,7 +195,8 @@ export async function runRedditSearches<T extends { scope: Scope }>(
       // known status code or category for the private operator receipt.
       const reason = batch.reason instanceof Error ? batch.reason.message : "";
       const code = /^(?:Tavily Reddit search|SerpApi) returned HTTP (\d{3})\.$/.exec(reason)?.[1];
-      const issue = code ? `http-${code}` : /invalid|incomplete/i.test(reason) ? "invalid-response" : "request-failed";
+      const issue = code ? `http-${code}` : batch.reason?.name === "TimeoutError" ? "timeout"
+        : /invalid|incomplete/i.test(reason) ? "invalid-response" : "request-failed";
       failures.add(`${scope}:${issue}`);
       continue;
     }
