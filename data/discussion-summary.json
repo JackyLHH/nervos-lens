@@ -1,6 +1,287 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-30T00:00:00.000Z",
+      "windowEnd": "2026-12-31T00:00:00.000Z",
+      "generatedAt": "2026-12-31T01:01:45.983Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Cellula reported that its wallet is running on testnet and is targeting January 19 for a web and Android mainnet release. The wallet uses face verification for payments below a user-set limit and a post-quantum key for larger transactions. Separately, its Nucleus service opened its first public Fiber channel with the Fiber team's Tokyo node.",
+          "urls": [
+            "https://talk.nervos.org/t/11089/36"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "CKB Pulse added optional GitHub sign-in and CKB wallet linking. Free claims for its 2026 contributor badge are scheduled for January 8–31 on testnet. The badge uses public CKB contributions and can publicly link the receiving wallet to a GitHub account.",
+          "urls": [
+            "https://talk.nervos.org/t/11268/7",
+            "https://talk.nervos.org/t/11268/9"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Hasp is testing refundable attendance deposits with Fiber hold invoices on CKB testnet. A guest reserves a seat with a payment hold that the organizer can release on check-in. The builder announced a January 7 live demo.",
+          "urls": [
+            "https://x.com/hicksonbuilds/status/2138222770169237771",
+            "https://x.com/hicksonbuilds/status/2138411079902334986"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "The on-chain treasury discussion turned to oversight and staged payments. A proposal author said one-off grants would need extra design for installments and outlined options for verifying delivery. Voters could reduce or end a recipient’s allocation under the recurring model.",
+          "urls": [
+            "https://talk.nervos.org/t/11489/26",
+            "https://talk.nervos.org/t/11489/27"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "DiCoBa’s builder plans to add peer-backed collateral to its community savings prototype. Group members would be able to pledge part of their own shares to back a borrower alongside the existing design for borrower-funded collateral.",
+          "urls": [
+            "https://talk.nervos.org/t/11605/2",
+            "https://talk.nervos.org/t/11605/3"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "Nervos Network called for testnet volunteers across seven community projects, including Fiber Studio Mobile, with several trials focused on running Fiber nodes or making payments.",
+          "urls": [
+            "https://x.com/nervosnetwork/status/2138088401517912518"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "Cellula tests its Fiber wallet and targets January 19 for mainnet",
+        "alt": "A black-ink cutaway of a phone with a wireframe face on its screen and a vermilion signing component."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "cellula-fiber-wallet-mainnet",
+            "question": "Cellula targets January 19 for its mainnet wallet release",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11089/36"
+            ]
+          },
+          {
+            "id": "hasp-january-attendance-demo",
+            "question": "Hasp plans a January 7 demo of refundable Fiber attendance deposits",
+            "status": "open",
+            "sources": [
+              "https://x.com/hicksonbuilds/status/2138222770169237771"
+            ]
+          },
+          {
+            "id": "ckb-pulse-2026-badge-claim",
+            "question": "CKB Pulse plans to open 2026 badge claims on January 8",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11268/7"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Fiber applications",
+            "sources": [
+              "https://talk.nervos.org/t/11605/2",
+              "https://x.com/nervosnetwork/status/2138088401517912518",
+              "https://x.com/hicksonbuilds/status/2138222770169237771",
+              "https://talk.nervos.org/t/11605/3",
+              "https://x.com/hicksonbuilds/status/2138411079902334986"
+            ]
+          },
+          {
+            "name": "DeFi",
+            "sources": [
+              "https://talk.nervos.org/t/11605/2",
+              "https://talk.nervos.org/t/11605/3"
+            ]
+          },
+          {
+            "name": "Post-quantum signatures",
+            "sources": [
+              "https://talk.nervos.org/t/11089/36"
+            ]
+          },
+          {
+            "name": "DAO funding",
+            "sources": [
+              "https://talk.nervos.org/t/11489/26",
+              "https://talk.nervos.org/t/11489/27"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-30",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:limited-search",
+          "reddit:partial-comments",
+          "telegram:partial",
+          "x:summary-only"
+        ],
+        "today": {
+          "start": "2026-12-30",
+          "end": "2026-12-30",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 63,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Exchange listings",
+              "trend": null
+            },
+            {
+              "name": "Fiber applications",
+              "trend": null
+            },
+            {
+              "name": "DeFi",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 46,
+            "neutral": 36,
+            "negative": 18
+          },
+          "market": "Optimistic",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-24",
+          "end": "2026-12-30",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 372,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "Fiber applications",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "Cell model",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 45,
+            "neutral": 40,
+            "negative": 15
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        }
+      },
+      "dailyActivity": {
+        "x": 26,
+        "topics": 1,
+        "replies": 13,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      },
+      "developerActivity": {
+        "asOf": "2026-12-31T01:13:14.355Z",
+        "day": {
+          "projects": [
+            {
+              "repo": "nervosnetwork/fiber",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "nervosnetwork/ckb-explorer-backend",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "nervosnetwork/ckb",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "nervosnetwork/fiber-py-integration-test",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "ckb-devrel/offckb",
+              "organisation": "CKB DevRel"
+            }
+          ],
+          "people": [
+            "quake",
+            "Xcodes-chain",
+            "RetricSu",
+            "chenyukang",
+            "gpBlockchain"
+          ]
+        },
+        "news": [
+          {
+            "repo": "baronguyen001/ckb-handover-log",
+            "organisation": null,
+            "description": "A signed condition record for rented cameras on Nervos CKB (testnet prototype)"
+          },
+          {
+            "repo": "baronguyen001/ckb-counter-dapp",
+            "organisation": null,
+            "description": "A counter type script for Nervos CKB with a small wallet page (testnet)"
+          },
+          {
+            "repo": "TTT9954/EVPass",
+            "organisation": null,
+            "description": "Verifiable EV Battery Passport built on Nervos CKB"
+          },
+          {
+            "repo": "cool007zqw/cellcat",
+            "organisation": null,
+            "description": "CellCat — Fully on-chain genetic cat game on Nervos CKB (CCC / JoyID + Rust RISC-V contracts)"
+          }
+        ]
+      }
+    },
+    {
       "windowStart": "2026-12-29T00:00:00.000Z",
       "windowEnd": "2026-12-30T00:00:00.000Z",
       "generatedAt": "2026-12-30T00:58:36.332Z",
