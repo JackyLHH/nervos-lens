@@ -98,6 +98,28 @@
   border-inline-start: 2px solid var(--border);
   border-radius: 0;
 }
+.reddit-indicators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem clamp(1.5rem, 4cqi, 3rem);
+  margin-top: 0;
+}
+.reddit-indicators > div, .reddit-indicators dt {
+  display: flex;
+  align-items: center;
+}
+.reddit-indicators dd {
+  margin: 0 0 0 .4rem;
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.reddit-indicators dd[data-limited="true"] { color: var(--accent-dark); }
+@container (max-width: 30rem) {
+  .reddit-indicators { display: grid; }
+  .reddit-indicators > div { justify-content: space-between; }
+}
 
 @container source (max-width: 14.75rem) {
   .discussion-page .source-card-top { gap: .25rem; }

@@ -138,7 +138,9 @@ test("truncation outside the 30-day window does not freeze card counts", async t
 });
 
 test("Reddit backfill and legacy snapshots expire on the same rolling boundary, even while paused", async t => {
-  const { items } = await (await reddit.GET(new Request(local))).json();
+  const { items, searchCoverage, pendingReviews } = await readReddit();
+  assert.equal(searchCoverage, "unknown");
+  assert.equal(pendingReviews, null); // No real snapshot yet.
   assert.ok(items.length > 0 && items.some(item => Date.parse(item.publishedAt) < now - 30 * day));
   const edge = [cutoff, cutoff + 1].map((age, i) => ({ ...items[i], publishedAt: ago(age), updatedAt: ago(age) }));
   await store.put(redditPath, JSON.stringify({
@@ -152,6 +154,7 @@ test("Reddit backfill and legacy snapshots expire on the same rolling boundary, 
   t.mock.method(globalThis, "fetch", async () => Response.json({}, { status: 432 }));
   const paused = await reddit.GET(new Request(local, { headers: cron }));
   assert.equal((await paused.json()).status, "quota-paused");
+  assert.equal((await readReddit()).searchCoverage, "limited");
   assert.equal((await stored(redditPath)).items.length, 0);
 });
 
@@ -167,6 +170,7 @@ test("legacy 100-day snapshots remain readable and are pruned on authenticated c
   assert.deepEqual((await readX()).items.map(item => item.id), ["x:1"]);
   const feed = await readReddit();
   assert.equal(feed.status, "active");
+  assert.equal(feed.searchCoverage, "unknown");
   assert.deepEqual(feed.items.map(item => item.id), [items[1].id]);
   assert.equal((await stored(xPath)).items.length, 2);
   assert.equal((await stored(redditPath)).items.length, 2);
@@ -379,7 +383,11 @@ test("failed or expired reads use normal degraded responses and recover immediat
   await store.put(xPath, "invalid");
   await store.put(redditPath, "invalid");
   assert.equal((await x.GET(new Request(local))).status, 503);
-  assert.equal((await readReddit()).status, "degraded");
+  const degraded = await readReddit();
+  assert.equal(degraded.status, "degraded");
+  assert.equal(degraded.searchCoverage, "unknown");
+  assert.equal(degraded.pendingReviews, null);
+  assert.equal(degraded.coverageLimited, true);
   await store.put(xPath, JSON.stringify(snapshot([xPost(2, day)])));
   await seedReddit();
   assert.equal((await readX()).items[0].id, "x:2");
@@ -430,6 +438,7 @@ test("verified metadata upgrades estimates once, preserving the Tavily cursor an
       publishedAt:dated, updatedAt:dated, publishedAtEstimated:true, replyCount:3 },
   ] }));
   const before = await readReddit();
+  assert.equal(before.pendingReviews, 2);
   assert.equal(before.coverageLimited, true);
   assert.doesNotMatch(JSON.stringify(before),/candidateUrls|comments\/def/);
   const q = await (await review("queue")).json();
@@ -444,6 +453,9 @@ test("verified metadata upgrades estimates once, preserving the Tavily cursor an
   assert.equal(store.writes.at(-1).options.ifMatch, redditPath);
   const after = await readReddit();
   assert.equal(after.lastCollectedAt, before.lastCollectedAt);
+  assert.equal(after.pendingReviews, 0);
+  assert.equal(after.searchCoverage, "limited");
+  assert.equal(after.coverageLimited, true);
   assert.deepEqual((await stored(redditPath)).runs, runs);
   assert.equal(after.items.length, 2);
   assert.equal(after.items[0].publishedAtEstimated, false);
@@ -572,6 +584,9 @@ test("both providers search concurrently under one claim and merge IDs without c
   const feed = await readReddit();
   assert.equal(feed.providers.tavily.status, "success");
   assert.equal(feed.providers.serpapi.status, "success");
+  assert.equal(feed.searchCoverage, "normal");
+  assert.equal(feed.pendingReviews, 3);
+  assert.equal(feed.coverageLimited, true);
   assert.equal(feed.lastSearch.completedSearches, 7);
   assert.equal(feed.lastSearch.added, 2);
   assert.deepEqual(feed.items.map(row => row.id).sort(), ["reddit:abc", "reddit:def", "reddit:ghi"]);
@@ -601,11 +616,157 @@ test("overlapping search hits and undated variants of existing Reddit links leav
   assert.equal(after.providers.serpapi.found, 1);
   assert.equal(result.found, 2);
   assert.equal(result.added, 0);
+  assert.equal(after.searchCoverage, "normal");
+  assert.equal(after.pendingReviews, 0);
+  assert.equal(after.coverageLimited, false);
   assert.deepEqual(after.items, before);
   assert.deepEqual(await (await review("queue")).json(), { undated: [], estimated: [] });
 });
 
 const threadUrl = id => reviewed.url.replace("abc/ckb/", id + "/");
+
+test("two empty searches limit coverage independently of reviews, and hits on known posts restore it", async t => {
+  const mock = mockRedditProviders();
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  await seedReddit();
+  assert.equal((await review("apply", [reviewed])).status, 200);
+  assert.equal((await runReddit()).returned, 0);
+  t.mock.timers.tick(day / 2);
+  assert.equal((await runReddit()).returned, 0);
+  const empty = await readReddit();
+  assert.equal(empty.pendingReviews, 0);
+  assert.equal(empty.searchCoverage, "limited");
+  assert.equal(empty.coverageLimited, true);
+
+  t.mock.timers.tick(day / 2);
+  mock.tavily = [{ ...reviewed, published_date: reviewed.published }];
+  mock.serpapi = [googlePost("abc")];
+  assert.equal((await runReddit()).added, 0);
+  const recovered = await readReddit();
+  assert.equal(recovered.searchCoverage, "normal");
+  assert.equal(recovered.coverageLimited, false);
+});
+
+test("signed decisions keep web links private, deduplicate rediscovery and yield to verified imports", async t => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const mock = mockRedditProviders();
+  const excluded = threadUrl("skip123");
+  const pending = threadUrl("web456");
+  mock.tavily = [{ url: excluded, title: reviewed.title }];
+  mock.serpapi = [googlePost("SKIP123", "yesterday")];
+  await runReddit();
+  const before = await readReddit();
+  assert.equal(before.pendingReviews, 1);
+  assert.equal(before.searchCoverage, "normal");
+  const decisions = [
+    { url: excluded, status: "excluded" },
+    { url: threadUrl("WEB456") + "slug/?utm_source=private", status: "pending" },
+  ];
+  const writes = store.writes.length;
+  const plan = await review("decisions-plan", decisions);
+  assert.equal(plan.status, 200);
+  assert.equal((await plan.json()).pendingReviews, 1);
+  assert.equal(store.writes.length, writes);
+  assert.deepEqual(await (await review("queue")).json(), { undated: [excluded], estimated: [] });
+
+  assert.equal((await review("decisions-apply", decisions)).status, 200);
+  assert.equal(store.writes.at(-1).options.ifMatch, redditPath);
+  assert.deepEqual(await (await review("queue")).json(), { undated: [pending], estimated: [] });
+  const after = await readReddit();
+  assert.equal(after.pendingReviews, 1);
+  assert.equal(after.coverageLimited, true);
+  assert.equal(after.lastCollectedAt, before.lastCollectedAt);
+  assert.equal(after.lastWebImportAt, before.lastWebImportAt);
+  assert.deepEqual(after.items, before.items);
+  const privateFields = /skip123|web456|candidateUrls|decisions|excluded|utm_source/i;
+  assert.doesNotMatch(JSON.stringify(after), privateFields);
+  for (const { value } of cache.entries.values()) {
+    assert.doesNotMatch(gunzipSync(Buffer.from(value.body, "base64")).toString(), privateFields);
+  }
+
+  t.mock.timers.tick(day / 2);
+  mock.serpapi.push(googlePost("web456", "yesterday"));
+  const result = await runReddit();
+  assert.deepEqual(await (await review("queue")).json(), { undated: [pending], estimated: [] });
+  const repeated = await readReddit();
+  assert.equal(repeated.pendingReviews, 1);
+  assert.doesNotMatch(JSON.stringify([result, repeated]), privateFields);
+
+  assert.equal((await review("apply", [{ ...reviewed, url: pending }])).status, 200);
+  assert.deepEqual(await (await review("queue")).json(), { undated: [], estimated: [] });
+  const verified = await readReddit();
+  assert.equal(verified.items.find(item => item.url === pending).publishedAtEstimated, false);
+  assert.equal(verified.pendingReviews, 0);
+  assert.equal(verified.searchCoverage, "normal");
+  assert.equal(verified.coverageLimited, false);
+});
+
+test("excluding an estimate clears the last pending review even if both providers find it again", async t => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const mock = mockRedditProviders();
+  mock.tavily = [{ ...reviewed, published_date: reviewed.published }];
+  mock.serpapi = [googlePost("ABC")];
+  await runReddit();
+  const url = threadUrl("abc");
+  assert.deepEqual(await (await review("queue")).json(), { undated: [], estimated: [url] });
+  const before = await readReddit();
+  assert.equal(before.pendingReviews, 1);
+  assert.equal(before.searchCoverage, "normal");
+  assert.equal(before.coverageLimited, true);
+  assert.equal((await review("decisions-apply", [{ url, status: "excluded" }])).status, 200);
+  assert.equal((await readReddit()).pendingReviews, 0);
+  t.mock.timers.tick(day / 2);
+  await runReddit();
+  const after = await readReddit();
+  assert.deepEqual(after.items, before.items.filter(item => item.url !== url));
+  assert.equal(after.pendingReviews, 0);
+  assert.equal(after.coverageLimited, false);
+  assert.deepEqual(await (await review("queue")).json(), { undated: [], estimated: [] });
+});
+
+test("repeating a manual pending decision does not restart its seven-day UTC window", async t => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  await seedReddit();
+  const pending = { url: threadUrl("manual1"), status: "pending" };
+  assert.equal((await review("decisions-apply", [pending])).status, 200);
+  t.mock.timers.tick(7 * day);
+  const repeated = await review("decisions-apply", [pending]);
+  assert.equal(repeated.status, 200);
+  assert.equal((await repeated.json()).changed, 0);
+  assert.deepEqual((await (await review("queue")).json()).undated, [pending.url]);
+  t.mock.timers.tick(day / 2);
+  assert.deepEqual(await (await review("queue")).json(), { undated: [], estimated: [] });
+  assert.equal((await readReddit()).pendingReviews, 0);
+});
+
+test("decisions reject invalid signatures, private fields, verified exclusions and concurrent writes", async () => {
+  process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
+  const pending = { url: threadUrl("web456"), status: "pending" };
+  for (const action of ["decisions-plan", "decisions-apply"]) {
+    assert.equal((await review(action, [pending], () => signRedditReview(reviewerKey, '{"action":"queue"}'))).status, 401);
+  }
+  assert.equal(store.reads.length, 0);
+  await seedReddit();
+  assert.equal((await review("apply", [reviewed])).status, 200);
+  const before = await stored(redditPath);
+  const writes = store.writes.length;
+  for (const patch of [
+    { author: "private" }, { text: "private" }, { title: "private" }, { status: "verified" },
+    { url: "https://example.invalid/" }, { url: threadUrl("WEB456") }, { status: "excluded" },
+    { url: threadUrl("ABC"), status: "excluded" }, { url: reviewed.url, status: "pending" },
+  ]) {
+    const rows = [pending, { ...pending, url: threadUrl("other"), ...patch }];
+    assert.equal((await review("decisions-apply", rows)).status, 400);
+  }
+  assert.equal(store.writes.length, writes);
+  store.controls.conflict = true;
+  assert.equal((await review("decisions-apply", [pending])).status, 409);
+  assert.deepEqual(await stored(redditPath), before);
+  const active = { ...before, runs: [...before.runs, { startedAt: ago(0), status: "running" }] };
+  await store.put(redditPath, JSON.stringify(active));
+  assert.equal((await review("decisions-apply", [pending])).status, 409);
+  assert.deepEqual(await stored(redditPath), active);
+});
 
 test("irrelevant dated hits cannot drop undated community candidates, but expired and future dates still exclude them", async () => {
   process.env.NERVOS_LENS_ADMIN_KEY = reviewerKey;
@@ -680,6 +841,7 @@ test("SerpApi failures leave Tavily active and the next Google pass recovers its
   const feed = await readReddit();
   assert.equal(feed.status, "active");
   assert.equal(feed.coverageLimited, true);
+  assert.equal(feed.searchCoverage, "limited");
   assert.equal(feed.providers.serpapi.status, "failed");
   assert.equal(feed.providers.serpapi.lastCollectedAt, ago(0));
   assert.equal(feed.providers.tavily.lastCollectedAt, feed.lastCollectedAt);
@@ -705,6 +867,7 @@ test("one provider can continue when the other has no free credits or no key", a
   assert.equal(feed.status, "active");
   assert.equal(feed.providers.tavily.status, "quota-paused");
   assert.equal(feed.providers.serpapi.status, "success");
+  assert.equal(feed.searchCoverage, "limited");
   assert.equal(feed.coverageLimited, true);
   assert.ok(feed.items.some(row => row.id === "reddit:abc"));
   assert.equal(mock.tavilyStarts.length, 0);

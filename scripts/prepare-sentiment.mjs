@@ -196,7 +196,11 @@ async function snapshot(source, ctx) {
   try {
     const data = ctx.snapshots[source] ?? await json(fetcher, siteOrigin + path);
     if (!Array.isArray(data.items) || data.preview) throw new Error();
-    if (source === 'reddit' && data.coverageLimited === true) gaps.add('reddit:limited-search');
+    if (source === 'reddit') {
+      const incomplete = data.searchCoverage == null ? data.coverageLimited === true : data.searchCoverage !== 'normal';
+      if (incomplete) gaps.add('reddit:limited-search');
+      if (data.pendingReviews > 0) gaps.add('reddit:pending-review');
+    }
     if (!(timestamp(data.lastCollectedAt ?? data.asOf) >= window.stop)
       || data.status && data.status !== 'active' || data.collection?.complete === false) gaps.add(source + ':stale');
     if (data.hasMore && !data.items.some(row => timestamp(row?.publishedAt) <= window.start)) gaps.add(source + ':truncated');

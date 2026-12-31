@@ -1,7 +1,8 @@
 export const coverageLabels = {
   "x:summary-only": "Some X posts were available as summaries only.",
   "x:legacy": "Earlier X searches excluded price calls.",
-  "reddit:limited-search": "Reddit search coverage was limited.",
+  "reddit:limited-search": "Reddit search coverage was limited or unconfirmed.",
+  "reddit:pending-review": "Some Reddit threads were still awaiting verification.",
   "reddit:headline-only": "Some Reddit posts were available as headlines only.",
   "reddit:partial-comments": "Reddit replies were incomplete.",
   "telegram:pending": "Telegram was unavailable for the issue date.",

@@ -5,7 +5,7 @@ import { discussionDayMs, discussionRetentionDays, isInDiscussionWindow } from "
 import { localPreviewFeed } from "../../../lib/local-preview-feed";
 import { publicFeedCache } from "../../../lib/public-feed-cache";
 import { verifiedRedditReview } from "../../../lib/reddit-review-auth";
-import { mergeReview, reviewQueue } from "../../../lib/reddit-review";
+import { decideReviews, excludedThreads, mergeReview, readDecisions, reviewQueue, type ReviewDecision } from "../../../lib/reddit-review";
 import { mergeRedditSearches, readRedditTopic, readTavilySearchBudget, searchRedditTopics, type RedditTopic } from "../../../lib/reddit-collection";
 import { searchSerpApiReddit } from "../../../lib/reddit-serpapi";
 
@@ -45,7 +45,7 @@ type Run = {
   candidateUrls?: string[];
   providers?: Record<Provider, ProviderReport>;
 };
-type Snapshot = { lastWebImportAt?: string; runs: Run[]; items: RedditTopic[]; pilotStartedAt?: string; lastCollectedAt?: string };
+type Snapshot = { decisions?: ReviewDecision[]; lastWebImportAt?: string; runs: Run[]; items: RedditTopic[]; pilotStartedAt?: string; lastCollectedAt?: string };
 type Stored = { snapshot: Snapshot; etag: string };
 
 const emptySnapshot: Snapshot = { runs: [], items: [] };
@@ -96,6 +96,7 @@ function readSnapshot(value: unknown): Snapshot {
     ? lastCollectedAt : undefined;
   return {
     runs,
+    decisions: readDecisions((value as Partial<Snapshot>).decisions, Date.now()),
     items: [...topics.values()],
     lastWebImportAt: isTimestamp(lastWebImportAt) ? lastWebImportAt : undefined,
     pilotStartedAt: isTimestamp(pilotStartedAt) ? pilotStartedAt : runs[0].startedAt,
@@ -157,6 +158,22 @@ function publicReport(report: ProviderReport) {
   return { status, lastCollectedAt: isTimestamp(lastCollectedAt) ? lastCollectedAt : null, completedSearches, found };
 }
 
+// Search health is independent of how many results still need human or
+// public-page verification. A normal run does not guarantee exhaustive coverage.
+function coverage(runs: Run[], now: number) {
+  const run = runs.at(-1);
+  if (!run) return "unknown";
+  if (run.status === "running") return now - Date.parse(run.startedAt) > maxDuration * 1000 ? "limited" : "unknown";
+  if (run.status !== "success" || now - Date.parse(run.startedAt) > collectionIntervalMs + 3600000
+    || (runs.length >= 2 && runs.slice(-2).every(r => r.status === "success" && searchCounts(r)?.returned === 0))) {
+    return "limited";
+  }
+  const providers = [run.providers?.tavily, run.providers?.serpapi];
+  if (providers.some(p => p && p.status !== "success")) return "limited";
+  if (!providers.every(p => p && publicReport(p) && p.completedSearches > 0 && isTimestamp(p.lastCollectedAt))) return "unknown";
+  return "normal";
+}
+
 function projectFeed(snapshot: Snapshot) {
   const now = Date.now();
   const { runs, items, pilotStartedAt } = snapshot;
@@ -176,6 +193,9 @@ function projectFeed(snapshot: Snapshot) {
   const hasBackfill = visibleItems.some(({ publishedAtEstimated }) => publishedAtEstimated === false);
   const lastCollectedAt = snapshot.lastCollectedAt ?? (hasBackfill ? redditBackfillCollectedAt : null);
   const interrupted = latestRun?.status === "running" && now - Date.parse(latestRun.startedAt) > maxDuration * 1000;
+  const searchCoverage = coverage(runs, now);
+  const queue = reviewQueue(visibleItems, runs, now, snapshot.decisions);
+  const pendingReviews = runs.length ? queue.undated.length + queue.estimated.length : null;
   const status = latestRun?.status === "failed" || interrupted ? "degraded"
     : latestRun?.status === "quota-paused" ? "paused" : lastCollectedAt ? "active" : "pending";
   return {
@@ -188,11 +208,10 @@ function projectFeed(snapshot: Snapshot) {
       tavily: publicReport(reports.tavily), serpapi: publicReport(reports.serpapi),
     } : null,
     lastWebImportAt: snapshot.lastWebImportAt ?? null,
-    coverageLimited: status === "degraded" || status === "paused"
-      || Boolean(reports && Object.values(reports).some(p => p.status === "failed" || p.status === "quota-paused"))
-      || (runs.length >= 2 && runs.slice(-2).every(run =>
-      run.status === "success" && searchCounts(run)?.returned === 0))
-      || reviewQueue(visibleItems, runs, now).undated.length > 0,
+    searchCoverage,
+    pendingReviews,
+    // Conservative combined flag for legacy snapshots and statistical comparisons.
+    coverageLimited: searchCoverage !== "normal" || pendingReviews !== 0,
     collectionStarted: Boolean(pilotStartedAt),
     trial: trialInProgress ? {
       completedDays: Math.min(completedDays, trialDays),
@@ -351,7 +370,8 @@ async function collect(mode: "scheduled" | "retry-failed", signedSlot?: number) 
     const providers = { tavily: tavily.report, serpapi: serpapi.report };
     const statuses = Object.values(providers).map(report => report.status);
     const results = [tavily.result, serpapi.result].filter(result => result !== null);
-    const merged = mergeRedditSearches(retained, results, reviewQueue(retained, runs, now).undated);
+    const merged = mergeRedditSearches(retained, results, reviewQueue(retained, runs, now, snapshot.decisions).undated,
+      excludedThreads(snapshot.decisions ?? []));
     const complete: Run = {
       ...run, providers,
       status: statuses.includes("success") ? "success" : statuses.includes("failed") ? "failed" : "quota-paused",
@@ -378,7 +398,7 @@ async function collect(mode: "scheduled" | "retry-failed", signedSlot?: number) 
       status: complete.status, ...searchCounts(complete),
       ...(retry && {
         providers: { tavily: operatorReport(tavily), serpapi: operatorReport(serpapi) },
-        overlap: tavily.report.found + serpapi.report.found - merged.found,
+        overlap: tavily.result?.items.filter(a => serpapi.result?.items.some(b => a.id === b.id)).length ?? 0,
       }),
     });
   } catch (error) {
@@ -406,24 +426,34 @@ export async function POST(request: Request) {
     if (Object.keys(payload).length !== 2 || !Number.isSafeInteger(payload.slot)) return collectionResponse(400, {});
     return collect("retry-failed", payload.slot);
   }
-  if (action !== "queue" && action !== "plan" && action !== "apply") return collectionResponse(400, {});
+  const decision = action === "decisions-plan" || action === "decisions-apply";
+  const apply = action === "apply" || action === "decisions-apply";
+  if (!decision && action !== "queue" && action !== "plan" && action !== "apply") return collectionResponse(400, {});
   try {
-    const current = await readStored(action === "apply");
+    const current = await readStored(apply);
     if (!current) return collectionResponse(503, { error: "Existing Reddit snapshot required." });
     const { snapshot, etag } = current;
     const now = Date.now();
     if (action === "queue") {
-      return collectionResponse(200, reviewQueue(snapshot.items, snapshot.runs, now));
+      return collectionResponse(200, reviewQueue(snapshot.items, snapshot.runs, now, snapshot.decisions));
     }
-    const merged = mergeReview(snapshot.items, payload.rows, now);
+    const merged = decision
+      ? decideReviews(snapshot.items, snapshot.runs, snapshot.decisions ?? [], payload.rows, now)
+      : mergeReview(snapshot.items, payload.rows, now);
     if (!merged || merged.items.length > 5000) return collectionResponse(400, { error: "Invalid or conflicting Reddit records." });
     const { receipt, items } = merged;
-    if (action === "apply" && (receipt.added || receipt.updated)) {
+    if (apply && ("changed" in receipt ? receipt.changed : receipt.added || receipt.updated)) {
       const latest = snapshot.runs.at(-1);
       if (latest?.status === "running" && now - Date.parse(latest.startedAt) < maxDuration * 1000) {
         return collectionResponse(409, { error: "Collection in progress. Retry after it finishes." });
       }
-      await writeStored({ ...snapshot, items, lastWebImportAt: new Date(now).toISOString() }, etag);
+      if ("decisions" in merged) {
+        await writeStored({ ...snapshot, items, decisions: merged.decisions }, etag);
+      } else {
+        const verified = new Set(items.filter(item => !item.publishedAtEstimated).map(item => item.url.toLowerCase()));
+        const decisions = snapshot.decisions?.filter(row => !verified.has(row.url.toLowerCase()));
+        await writeStored({ ...snapshot, items, decisions, lastWebImportAt: new Date(now).toISOString() }, etag);
+      }
     }
     return collectionResponse(200, { action, ...receipt });
   } catch (error) {
