@@ -1,6 +1,302 @@
 {
   "issues": [
     {
+      "windowStart": "2026-12-31T00:00:00.000Z",
+      "windowEnd": "2027-01-01T00:00:00.000Z",
+      "generatedAt": "2027-01-01T01:00:42.624Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Four tools for AI agents opened in public CKB testnet preview. Pinchers lists paid work, ARSC scores agent reputation, and Beakn lists agents and tools. Shidō lets an agent make payments within an operator’s limits and can hold larger payments for approval. A forum follow-up asked whether Shidō plans to support Fiber payments.",
+          "urls": [
+            "https://talk.nervos.org/t/11619",
+            "https://talk.nervos.org/t/11619/2"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "CKB Handover Log showed a camera-rental prototype in which the shop and renter sign pickup and return records. Photos stay off chain while CKB records a fingerprint of the agreed material. A forum reply suggested narrowing the contract’s dependencies to reduce its size.",
+          "urls": [
+            "https://talk.nervos.org/t/11616",
+            "https://talk.nervos.org/t/11616/2"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "A noncustodial poker prototype on CKB testnet now lets one player cash out while the others keep playing. The change applies to tables using the updated script.",
+          "urls": [
+            "https://talk.nervos.org/t/11467/2"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "PayMOD reported that its game integration and second milestone were complete on Pudge testnet and requested its midpoint Spark installment. The KeyMe team submitted its first payment request after the review period closed. Committee signatures are pending.",
+          "urls": [
+            "https://talk.nervos.org/t/11421/8",
+            "https://talk.nervos.org/t/11421/9",
+            "https://talk.nervos.org/t/11258/31"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "Nervos All-Stars proposed starting its composability work with one page per project describing what other builders can read or change. Separately, a community developer shared an unofficial gallery for browsing Fiber hackathon entries and their demos.",
+          "urls": [
+            "https://talk.nervos.org/t/11518/3",
+            "https://x.com/hicksonbuilds/status/2138602480749686793"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "Project Commons published an open research outline on how people and digital agents might form institutions and work together. The authors trace part of the project’s starting point to discussions about Nervos CKB.",
+          "urls": [
+            "https://talk.nervos.org/t/11618"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "Four AI agent tools open for testing on CKB",
+        "alt": "An engraved conveyor with a large payment disk waiting at a vermilion swing gate."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "shido-fiber-payment-support",
+            "question": "Will Shidō support Fiber payments?",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11619/2"
+            ]
+          },
+          {
+            "id": "keyme-authorship-confirmation",
+            "question": "KeyMe requests its first DAO payment after review closes",
+            "status": "updated",
+            "sources": [
+              "https://talk.nervos.org/t/11258/31"
+            ]
+          },
+          {
+            "id": "paymod-midpoint-spark-payment",
+            "question": "PayMOD requests its midpoint Spark payment",
+            "status": "open",
+            "sources": [
+              "https://talk.nervos.org/t/11421/9"
+            ]
+          },
+          {
+            "id": "nervos-all-stars-first-project",
+            "question": "Nervos All-Stars proposes a one-page integration guide per project",
+            "status": "updated",
+            "sources": [
+              "https://talk.nervos.org/t/11518/3"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "CKB adoption",
+            "sources": [
+              "https://talk.nervos.org/t/11619"
+            ]
+          },
+          {
+            "name": "CKB testnet apps",
+            "sources": [
+              "https://talk.nervos.org/t/11467/2",
+              "https://talk.nervos.org/t/11616",
+              "https://talk.nervos.org/t/11421/8",
+              "https://talk.nervos.org/t/11616/2",
+              "https://talk.nervos.org/t/11619",
+              "https://talk.nervos.org/t/11619/2"
+            ]
+          },
+          {
+            "name": "DAO funding",
+            "sources": [
+              "https://talk.nervos.org/t/11258/31",
+              "https://talk.nervos.org/t/11421/9"
+            ]
+          },
+          {
+            "name": "Fiber applications",
+            "sources": [
+              "https://x.com/hicksonbuilds/status/2138602480749686793",
+              "https://talk.nervos.org/t/11619/2"
+            ]
+          },
+          {
+            "name": "CKB builders",
+            "sources": [
+              "https://talk.nervos.org/t/11518/3"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2026-12-31",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:partial-comments",
+          "reddit:pending-review",
+          "telegram:partial"
+        ],
+        "today": {
+          "start": "2026-12-31",
+          "end": "2026-12-31",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 50,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Trading",
+              "trend": null
+            },
+            {
+              "name": "CKB adoption",
+              "trend": null
+            },
+            {
+              "name": "CKB testnet apps",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 53,
+            "neutral": 38,
+            "negative": 9
+          },
+          "market": "Optimistic",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-25",
+          "end": "2026-12-31",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 346,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "Fiber applications",
+              "trend": null
+            },
+            {
+              "name": "DAO funding",
+              "trend": null
+            },
+            {
+              "name": "CKB builders",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 45,
+            "neutral": 40,
+            "negative": 15
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        }
+      },
+      "developerActivity": {
+        "asOf": "2027-01-01T01:01:32.896Z",
+        "day": {
+          "projects": [
+            {
+              "repo": "RaheemJnr/pocket-node",
+              "organisation": null
+            },
+            {
+              "repo": "nervosnetwork/fiber",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "nervosnetwork/ckb-explorer-backend",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "nervosnetwork/ckb",
+              "organisation": "Nervos core"
+            },
+            {
+              "repo": "RetricSu/fiber-pay",
+              "organisation": null
+            }
+          ],
+          "people": [
+            "RaheemJnr",
+            "quake",
+            "RetricSu",
+            "gpBlockchain",
+            "nkysg"
+          ]
+        },
+        "news": [
+          {
+            "repo": "baronguyen001/ckb-handover-log",
+            "organisation": null,
+            "description": "A signed condition record for rented cameras on Nervos CKB (testnet prototype)"
+          },
+          {
+            "repo": "baronguyen001/ckb-counter-dapp",
+            "organisation": null,
+            "description": "A counter type script for Nervos CKB with a small wallet page (testnet)"
+          },
+          {
+            "repo": "TTT9954/EVPass",
+            "organisation": null,
+            "description": "Verifiable EV Battery Passport built on Nervos CKB"
+          },
+          {
+            "repo": "cool007zqw/cellcat",
+            "organisation": null,
+            "description": "CellCat — Fully on-chain genetic cat game on Nervos CKB (CCC / JoyID + Rust RISC-V contracts)"
+          }
+        ]
+      },
+      "dailyActivity": {
+        "x": 26,
+        "topics": 4,
+        "replies": 14,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-30T00:00:00.000Z",
       "windowEnd": "2026-12-31T00:00:00.000Z",
       "generatedAt": "2026-12-31T01:01:45.983Z",
