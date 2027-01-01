@@ -344,6 +344,52 @@
       "sources": [
         "https://github.com/TTT9954/EVPass"
       ]
+    },
+    {
+      "day": "2026-12-31",
+      "name": "Pinchers",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11619"
+      ]
+    },
+    {
+      "day": "2026-12-31",
+      "name": "ARSC",
+      "aliases": [
+        "Agent Reputation Scoring"
+      ],
+      "sources": [
+        "https://talk.nervos.org/t/11619"
+      ]
+    },
+    {
+      "day": "2026-12-31",
+      "name": "Shidō",
+      "aliases": [
+        "Shido"
+      ],
+      "sources": [
+        "https://talk.nervos.org/t/11619",
+        "https://talk.nervos.org/t/11619/2"
+      ]
+    },
+    {
+      "day": "2026-12-31",
+      "name": "Beakn",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11619",
+        "https://talk.nervos.org/t/11619/2"
+      ]
+    },
+    {
+      "day": "2026-12-31",
+      "name": "etra",
+      "aliases": [],
+      "sources": [
+        "https://talk.nervos.org/t/11600"
+      ]
     }
   ]
 }
