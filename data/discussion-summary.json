@@ -1,6 +1,257 @@
 {
   "issues": [
     {
+      "windowStart": "2027-01-01T00:00:00.000Z",
+      "windowEnd": "2027-01-02T00:00:00.000Z",
+      "generatedAt": "2027-01-02T00:57:34.383Z",
+      "sources": [
+        "x",
+        "nervos-talk"
+      ],
+      "highlights": [
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "Ridge, an on-chain farming game, announced that its fourth version is live in beta on CKB mainnet. Each farm has its own Cell, and a shared Town Cell records community construction. Players can earn stamps by farming and filling orders, then contribute them to town upgrades such as repairing a windmill to unlock a seven-day forecast.",
+          "urls": [
+            "https://talk.nervos.org/t/11623"
+          ]
+        },
+        {
+          "category": "Protocol & Infrastructure",
+          "detail": "Luso Crypto Labs cut two Sorus scripts from 162,144 to 113,872 bytes by adjusting the Rust build. It retested and deployed them on testnet, where they need about 48,000 less CKB capacity to publish.",
+          "urls": [
+            "https://talk.nervos.org/t/11620"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "FiberContinuity passed live pairing and revocation checks and public testnet migration tests in Chromium, Firefox and WebKit. It fixed QR scanning and recovery when browser storage fills.",
+          "urls": [
+            "https://talk.nervos.org/t/11396/13"
+          ]
+        },
+        {
+          "category": "Apps & Ecosystem Projects",
+          "detail": "In its six-month update, Scryve said direct tips have gone entirely to authors since November. It added editor version recovery and keyboard support, and fixed email delivery for sign-in.",
+          "urls": [
+            "https://talk.nervos.org/t/10467/2"
+          ]
+        },
+        {
+          "category": "Community & Events",
+          "detail": "Nervos All-Stars published its first one-page CKB integration guide. It covers what Sorus does, where it runs and what apps can build with it.",
+          "urls": [
+            "https://talk.nervos.org/t/11518/4"
+          ]
+        },
+        {
+          "category": "DAOs & Funding",
+          "detail": "CKB Community Fund DAO Updates said Tranfr received three of the 30 likes needed in seven days. The proposal will not go to a vote.",
+          "urls": [
+            "https://x.com/ckbdaoupdates/status/2138918734203101207"
+          ]
+        }
+      ],
+      "featuredDiscussions": [],
+      "cover": {
+        "headline": "Ridge brings its on-chain farming game to CKB mainnet",
+        "alt": "An engraving of neighboring farm plots connected to a shared windmill with vermilion sails."
+      },
+      "discussionNotes": {
+        "followUps": [
+          {
+            "id": "nervos-all-stars-first-project",
+            "question": "All-Stars publishes its Sorus integration guide",
+            "status": "updated",
+            "sources": [
+              "https://talk.nervos.org/t/11518/4"
+            ]
+          },
+          {
+            "id": "tranfr-mainnet-grant",
+            "question": "Tranfr proposal ends in discussion",
+            "status": "resolved",
+            "sources": [
+              "https://x.com/ckbdaoupdates/status/2138918734203101207"
+            ]
+          }
+        ],
+        "topics": [
+          {
+            "name": "Sorus",
+            "sources": [
+              "https://talk.nervos.org/t/11518/4",
+              "https://talk.nervos.org/t/11620"
+            ]
+          },
+          {
+            "name": "CKB adoption",
+            "sources": [
+              "https://talk.nervos.org/t/11623"
+            ]
+          }
+        ]
+      },
+      "sentiment": {
+        "end": "2027-01-01",
+        "partial": true,
+        "gaps": [
+          "reddit:headline-only",
+          "reddit:partial-comments",
+          "reddit:pending-review",
+          "telegram:partial"
+        ],
+        "today": {
+          "start": "2027-01-01",
+          "end": "2027-01-01",
+          "days": 1,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "telegram"
+          ],
+          "sample": 36,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "CKB security",
+              "trend": null
+            },
+            {
+              "name": "DeFi",
+              "trend": null
+            },
+            {
+              "name": "Sorus",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 50,
+            "neutral": 41,
+            "negative": 9
+          },
+          "market": "Optimistic",
+          "ecosystem": "Optimistic",
+          "note": ""
+        },
+        "week": {
+          "start": "2026-12-26",
+          "end": "2027-01-01",
+          "days": 7,
+          "sources": [
+            "x",
+            "nervos-talk",
+            "reddit",
+            "telegram"
+          ],
+          "sample": 300,
+          "topics": [
+            {
+              "name": "CKB market",
+              "trend": null
+            },
+            {
+              "name": "Post-quantum signatures",
+              "trend": null
+            },
+            {
+              "name": "Fiber applications",
+              "trend": null
+            },
+            {
+              "name": "CKB adoption",
+              "trend": null
+            },
+            {
+              "name": "Cell model",
+              "trend": null
+            }
+          ],
+          "mood": {
+            "positive": 47,
+            "neutral": 41,
+            "negative": 12
+          },
+          "market": "Mixed",
+          "ecosystem": "Optimistic",
+          "note": ""
+        }
+      },
+      "developerActivity": {
+        "asOf": "2027-01-02T00:58:27.373Z",
+        "day": {
+          "projects": [
+            {
+              "repo": "RaheemJnr/pocket-node",
+              "organisation": null
+            },
+            {
+              "repo": "WGlynn/noesis",
+              "organisation": null
+            },
+            {
+              "repo": "wraith-protocol/contracts",
+              "organisation": "wraith-protocol"
+            },
+            {
+              "repo": "ckb-devrel/ckb-faucet",
+              "organisation": "CKB DevRel"
+            },
+            {
+              "repo": "nervosnetwork/CkbGuardian",
+              "organisation": "Nervos core"
+            }
+          ],
+          "people": [
+            "RaheemJnr",
+            "WGlynn",
+            "Ticoworld",
+            "gpBlockchain",
+            "JackyLHH"
+          ]
+        },
+        "news": [
+          {
+            "repo": "toastmanAu/s31-nervos",
+            "organisation": null,
+            "description": "Touch-screen CKB/Fiber payment terminal on a 7-inch ESP32-S31 running Linux."
+          },
+          {
+            "repo": "baronguyen001/ckb-handover-log",
+            "organisation": null,
+            "description": "A signed condition record for rented cameras on Nervos CKB (testnet prototype)"
+          },
+          {
+            "repo": "baronguyen001/ckb-counter-dapp",
+            "organisation": null,
+            "description": "A counter type script for Nervos CKB with a small wallet page (testnet)"
+          },
+          {
+            "repo": "TTT9954/EVPass",
+            "organisation": null,
+            "description": "Verifiable EV Battery Passport built on Nervos CKB"
+          }
+        ]
+      },
+      "dailyActivity": {
+        "x": 27,
+        "topics": 2,
+        "replies": 7,
+        "repliesPartial": false,
+        "reddit": null,
+        "redditPartial": false,
+        "redditEstimated": false
+      }
+    },
+    {
       "windowStart": "2026-12-31T00:00:00.000Z",
       "windowEnd": "2027-01-01T00:00:00.000Z",
       "generatedAt": "2027-01-01T01:00:42.624Z",
