@@ -390,6 +390,25 @@
       "sources": [
         "https://talk.nervos.org/t/11600"
       ]
+    },
+    {
+      "day": "2027-01-01",
+      "name": "Ridge",
+      "aliases": [
+        "垄上"
+      ],
+      "sources": [
+        "https://talk.nervos.org/t/11623",
+        "https://github.com/tianlitao/qq-farm"
+      ]
+    },
+    {
+      "day": "2027-01-01",
+      "name": "S31 Nervos Terminal",
+      "aliases": [],
+      "sources": [
+        "https://github.com/toastmanAu/s31-nervos"
+      ]
     }
   ]
 }
