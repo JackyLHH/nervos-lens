@@ -18,35 +18,35 @@
         },
         {
           "category": "Protocol & Infrastructure",
-          "detail": "Luso Crypto Labs reported that changes to its Rust build reduced two Sorus scripts from 162,144 to 113,872 bytes without changing the source. The smaller binaries were retested and deployed on testnet, where they need about 48,000 less CKB capacity to publish.",
+          "detail": "Luso Crypto Labs cut two Sorus scripts from 162,144 to 113,872 bytes by adjusting the Rust build. It retested and deployed them on testnet, where they need about 48,000 less CKB capacity to publish.",
           "urls": [
             "https://talk.nervos.org/t/11620"
           ]
         },
         {
           "category": "Apps & Ecosystem Projects",
-          "detail": "FiberContinuity reported successful live pairing and revocation checks and public testnet migration tests in Chromium, Firefox and WebKit. The team also fixed two problems affecting QR scanning and recovery when browser storage was full.",
+          "detail": "FiberContinuity passed live pairing and revocation checks and public testnet migration tests in Chromium, Firefox and WebKit. It fixed QR scanning and recovery when browser storage fills.",
           "urls": [
             "https://talk.nervos.org/t/11396/13"
           ]
         },
         {
           "category": "Apps & Ecosystem Projects",
-          "detail": "Scryve’s six-month update said authors have received the full value of direct tips since November. The publishing app also added version recovery and keyboard support to its editor, and reported fixing an email delivery problem that affected sign-in.",
+          "detail": "In its six-month update, Scryve said direct tips have gone entirely to authors since November. It added editor version recovery and keyboard support, and fixed email delivery for sign-in.",
           "urls": [
             "https://talk.nervos.org/t/10467/2"
           ]
         },
         {
           "category": "Community & Events",
-          "detail": "Nervos All-Stars published the first of its one-page guides to building on CKB projects. The Sorus example documents what the protocol does, where it runs and what another app can build with it.",
+          "detail": "Nervos All-Stars published its first one-page CKB integration guide. It covers what Sorus does, where it runs and what apps can build with it.",
           "urls": [
             "https://talk.nervos.org/t/11518/4"
           ]
         },
         {
           "category": "DAOs & Funding",
-          "detail": "CKB Community Fund DAO Updates reported that Tranfr received three of the 30 likes needed during its seven-day discussion period. The proposal will not proceed to a vote.",
+          "detail": "CKB Community Fund DAO Updates said Tranfr received three of the 30 likes needed in seven days. The proposal will not go to a vote.",
           "urls": [
             "https://x.com/ckbdaoupdates/status/2138918734203101207"
           ]
@@ -69,7 +69,7 @@
           },
           {
             "id": "tranfr-mainnet-grant",
-            "question": "Tranfr proposal ends at the DAO discussion stage",
+            "question": "Tranfr proposal ends at the discussion stage",
             "status": "resolved",
             "sources": [
               "https://x.com/ckbdaoupdates/status/2138918734203101207"
