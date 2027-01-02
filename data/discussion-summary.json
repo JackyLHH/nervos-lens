@@ -61,7 +61,7 @@
         "followUps": [
           {
             "id": "nervos-all-stars-first-project",
-            "question": "Nervos All-Stars publishes its first integration guide for Sorus",
+            "question": "All-Stars publishes its Sorus integration guide",
             "status": "updated",
             "sources": [
               "https://talk.nervos.org/t/11518/4"
@@ -69,7 +69,7 @@
           },
           {
             "id": "tranfr-mainnet-grant",
-            "question": "Tranfr proposal ends at the discussion stage",
+            "question": "Tranfr proposal ends in discussion",
             "status": "resolved",
             "sources": [
               "https://x.com/ckbdaoupdates/status/2138918734203101207"
