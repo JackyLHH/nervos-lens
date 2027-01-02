@@ -5,16 +5,25 @@ type TelegramDailySummary = {
   paragraphs: readonly string[];
 };
 
-export const telegramSummaryUpdatedAt = "2027-01-01T01:02:19.590Z";
+export const telegramSummaryUpdatedAt = "2027-01-02T00:58:31.487Z";
 
 // Counts only. Never publish the sender keys used to merge groups or dates.
 export const telegramWindowParticipants = {
-  through: "2026-12-31",
-  last7Days: { count: 135, matchedDays: 7 },
-  last30Days: { count: 231, matchedDays: 13 },
+  through: "2027-01-01",
+  last7Days: { count: 132, matchedDays: 7 },
+  last30Days: { count: 241, matchedDays: 14 },
 };
 
 export const telegramDailySummaries: readonly TelegramDailySummary[] = [
+  {
+    "date": "2027-01-01",
+    "messageCount": 43,
+    "participantCount": 19,
+    "paragraphs": [
+      "A community member shared a hardware payment terminal running embedded Linux, prompting interest in creative ways to promote the technology. A question about missing decentralized finance data drew an explanation that the tracking service had previously covered only one part of the ecosystem.",
+      "Participants debated whether a new term for artificial intelligence would better describe machine capabilities. Some questioned the lack of open discussion around the change, while others speculated that fresh branding could broaden its appeal. Whether the term would catch on remained uncertain."
+    ]
+  },
   {
     "date": "2026-12-31",
     "messageCount": 37,
